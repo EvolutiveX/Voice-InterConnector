@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "avi-stt"
+name = "evolutivex-voice-interconnector-stt"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
@@ -15,29 +15,29 @@ publish = false
 # Bindings de ONNX Runtime vía el crate `ort` en modo `load-dynamic`: no enlaza
 # nada en build-time; carga la librería dinámica (`onnxruntime.dll` / `.so` /
 # `.dylib`) en runtime desde el directorio del binario. CT2 (ct2rs) vive solo
-# en avi-translation. `ort =2.0.0-rc.13` apareja con ONNX Runtime 1.28, cuya
+# en evolutivex-voice-interconnector-translation. `ort =2.0.0-rc.13` apareja con ONNX Runtime 1.28, cuya
 # librería se empaqueta junto al binario en los artefactos de release. Opcional
 # tras el feature `native-stt` (off por default): así `cargo test`/`cargo
 # llvm-cov` compilan el crate sin ONNX Runtime; los builds de release lo activan
 # para conservar el motor real.
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["load-dynamic"], optional = true }
-avi-core = { path = "../core" }
-# Módulo compartido `avi_shared::onnx_runtime`, la carga única de ONNX Runtime
+evolutivex-voice-interconnector-core = { path = "../core" }
+# Módulo compartido `evolutivex_voice_interconnector_shared::onnx_runtime`, la carga única de ONNX Runtime
 # que precede a crear cualquier sesión; su feature `native-ort` se activa con
 # `native-stt` de abajo.
-avi-shared = { path = "../shared" }
+evolutivex-voice-interconnector-shared = { path = "../shared" }
 anyhow = "1.0"
 
 [features]
 # Activa el motor STT real (ort → onnxruntime dinámico vía `load-dynamic`).
-native-stt = ["dep:ort", "avi-shared/native-ort"]
+native-stt = ["dep:ort", "evolutivex-voice-interconnector-shared/native-ort"]
 
 [dev-dependencies]
 # Normalización de WAV a PCM 16 kHz mono, reutilizado por el test de paridad
 # de ParakeetEngine.
-avi-audio = { path = "../audio", features = ["test-support"] }
+evolutivex-voice-interconnector-audio = { path = "../audio", features = ["test-support"] }
 # Carpeta de los modelos reales que cargan las pruebas.
-avi-store = { path = "../store", features = ["test-support"] }
+evolutivex-voice-interconnector-store = { path = "../store", features = ["test-support"] }
 # Solo para los tests: distancia entre palabras con la que se mide la fidelidad
 # de la transcripción.
-avi-core = { path = "../core", features = ["test-support"] }
+evolutivex-voice-interconnector-core = { path = "../core", features = ["test-support"] }

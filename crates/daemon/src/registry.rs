@@ -12,12 +12,14 @@
 //! disco es siempre el estado de este proceso. Si el usuario borra el fichero, el
 //! siguiente cambio lo recrea.
 
-use avi_process::registry::{
+use evolutivex_voice_interconnector_process::registry::{
     classify_registered, now_rfc3339, observe_pid_file, write_pid_file, PidFile,
     PidFileObservation, Registered,
 };
-use avi_process::{observe_identity, pid_alive_exact, process_identity, ProcessIdentity};
-use avi_tts::ResidentRegistry;
+use evolutivex_voice_interconnector_process::{
+    observe_identity, pid_alive_exact, process_identity, ProcessIdentity,
+};
+use evolutivex_voice_interconnector_tts::ResidentRegistry;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -152,7 +154,7 @@ impl ResidentRegistry for DaemonRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_process::registry::pid_path;
+    use evolutivex_voice_interconnector_process::registry::pid_path;
 
     fn addr() -> SocketAddr {
         "127.0.0.1:7001".parse().unwrap()

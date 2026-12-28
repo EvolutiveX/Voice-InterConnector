@@ -1,4 +1,4 @@
-# Guía de uso de AI Voice-InterConnector
+# Guía de uso de EvolutiveX Voice-InterConnector
 
 ## Tabla de contenidos
 
@@ -34,7 +34,7 @@
 - [Clonación de voz: recorrido completo](#clonación-de-voz-recorrido-completo)
 - [Experiencia unificada entre sistemas operativos](#experiencia-unificada-entre-sistemas-operativos)
 - [Formato de audio](#formato-de-audio)
-- [Variables de entorno (`AVI_*`)](#variables-de-entorno-avi_)
+- [Variables de entorno (`EVOLUTIVEX_VOICE_INTERCONNECTOR_*`)](#variables-de-entorno-evolutivex_voice_interconnector_)
 - [Solución de problemas](#solución-de-problemas)
   - ["El nombre de voz '…' no es válido" (exit 2)](#el-nombre-de-voz--no-es-válido-exit-2)
   - [`speech synthesize` sale con exit 6 `label_exists`](#speech-synthesize-sale-con-exit-6-label_exists)
@@ -50,7 +50,7 @@
   - [Sin audio de salida](#sin-audio-de-salida)
   - [El sistema bloquea el primer arranque (binarios sin firmar)](#el-sistema-bloquea-el-primer-arranque-binarios-sin-firmar)
 
-AI Voice-InterConnector es un sistema de voz con IA 100 % local en español e inglés:
+EvolutiveX Voice-InterConnector es un sistema de voz con IA 100 % local en español e inglés:
 transcripción, síntesis con clonación de voz, traducción y doblaje. Esta guía recorre cada caso de uso desde la perspectiva
 del usuario: qué comando ejecutar, qué ocurre y qué salida esperar.
 
@@ -60,7 +60,7 @@ por plataforma (backend de reproducción, nombres de dispositivo, ubicación de
 datos, señales del daemon, rendimiento de la traducción y dependencias del
 sistema) se detallan en [Experiencia unificada entre sistemas operativos](#experiencia-unificada-entre-sistemas-operativos).
 
-Para instalar, ver [Instalación en el README](README.md#instalación). Si trabajas desde el código fuente, sustituye `ai-voice-interconnector` por `cargo run --`; ver [CONTRIBUTING.md](CONTRIBUTING.md).
+Para instalar, ver [Instalación en el README](README.md#instalación). Si trabajas desde el código fuente, sustituye `evolutivex-voice-interconnector` por `cargo run --`; ver [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Modelos (`setup`)
 
@@ -71,23 +71,23 @@ Para instalar, ver [Instalación en el README](README.md#instalación). Si traba
 
 | Modelo | Repo HF | Uso |
 |---|---|---|
-| `opus-mt-tc-big-es-en` | `CristianRojaas/opus-mt-tc-big-es-en-ct2-int8` | Traducción español → inglés (derivado int8 de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0, ya convertido a CTranslate2) |
-| `opus-mt-tc-big-en-es` | `CristianRojaas/opus-mt-tc-big-en-es-ct2-int8` | Traducción inglés → español (derivado int8 de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0, ya convertido a CTranslate2) |
-| `parakeet-tdt-v3` | `CristianRojaas/parakeet-tdt-0.6b-v3-onnx-int8` | STT (ONNX int8, derivado de NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0) |
-| `dpdfnet2` | `CristianRojaas/dpdfnet2-48khz-hr-f16` | Limpieza de ruido de todo audio que entra: transcripción, doblaje, sesión en vivo, clonación y `speech denoise` (pesos de DPDFNet, de Ceva-IP, convertidos a 16 bits; Apache-2.0) |
-| `qwen3-tts-0.6b-base` | `CristianRojaas/qwen3-tts-12hz-0.6b-base` | Clonado de voz y síntesis de todas las voces (copia sin cambios de Qwen3-TTS 0.6B Base, Apache-2.0) |
-| `silero-vad-v6.3` | `CristianRojaas/silero-vad-v6.3-onnx` | Detector de actividad vocal (VAD) de la sesión en vivo (copia sin cambios de Silero VAD v6.3, MIT) |
+| `opus-mt-tc-big-es-en` | `EvolutiveX/opus-mt-tc-big-es-en-ct2-int8` | Traducción español → inglés (derivado int8 de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0, ya convertido a CTranslate2) |
+| `opus-mt-tc-big-en-es` | `EvolutiveX/opus-mt-tc-big-en-es-ct2-int8` | Traducción inglés → español (derivado int8 de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0, ya convertido a CTranslate2) |
+| `parakeet-tdt-v3` | `EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8` | STT (ONNX int8, derivado de NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0) |
+| `dpdfnet2` | `EvolutiveX/dpdfnet2-48khz-hr-f16` | Limpieza de ruido de todo audio que entra: transcripción, doblaje, sesión en vivo, clonación y `speech denoise` (pesos de DPDFNet, de Ceva-IP, convertidos a 16 bits; Apache-2.0) |
+| `qwen3-tts-0.6b-base` | `EvolutiveX/qwen3-tts-12hz-0.6b-base` | Clonado de voz y síntesis de todas las voces (copia sin cambios de Qwen3-TTS 0.6B Base, Apache-2.0) |
+| `silero-vad-v6.3` | `EvolutiveX/silero-vad-v6.3-onnx` | Detector de actividad vocal (VAD) de la sesión en vivo (copia sin cambios de Silero VAD v6.3, MIT) |
 
 Las revisiones están pineadas por commit hash en `MODEL_REVISIONS`
 (`crates/shared/src/paths.rs`): mismo binario → mismos pesos. Tamaño de la descarga y detalle de cada modelo en [`setup`](docs/CLI/commands/SETUP.md); el espacio en disco, en [Requisitos del README](README.md#requisitos). Una descarga interrumpida no se reanuda: `setup` repite el archivo completo.
 
 ```bash
-ai-voice-interconnector setup                        # descarga los 6 modelos (idempotente)
-ai-voice-interconnector setup --force-update         # re-descarga los 6 modelos sobre la copia existente
-ai-voice-interconnector setup --force-update --yes   # ídem, sin confirmación interactiva
+evolutivex-voice-interconnector setup                        # descarga los 6 modelos (idempotente)
+evolutivex-voice-interconnector setup --force-update         # re-descarga los 6 modelos sobre la copia existente
+evolutivex-voice-interconnector setup --force-update --yes   # ídem, sin confirmación interactiva
 ```
 
-**Qué esperar:** todo sale por stderr con la estructura de [Salida en la terminal](#salida-en-la-terminal): la cabecera (`Setup · descarga de modelos`, `Setup · descarga forzada` con `--force-update` y `Setup` cuando no falta nada), un párrafo que dice cuántos modelos necesita la aplicación y cuánto espacio en disco suman (con una línea de lo que falta cuando algunos ya están descargados), la pregunta `¿Deseas continuar con la descarga? [S/n]` y, con `--force-update` y el daemon en marcha, la etapa `Deteniendo el daemon…` antes de las descargas. `--force-update` no borra nada antes: si la descarga falla por la red o el disco, los modelos que ya tenías siguen sirviendo. Detiene el daemon y no lo reinicia, y si hay otra orden en curso termina con `lifecycle_locked` (17) sin tocar nada. En una terminal de al menos 100 columnas, las descargas se pintan como una tabla que se repinta en el sitio, con una fila por modelo y las columnas `N°`, `MODELO`, `ESTADO`, `PROGRESO`, `VELOCIDAD`, `TIEMPO` y `DESCARGA`; entre 66 y 99 columnas se muestra una forma compacta de una línea por modelo. En una terminal más estrecha, sin terminal o con `AVI_NO_PROGRESS`, cada modelo que falta es una fila con su nombre desde que empieza: con terminal, la fila viva muestra el porcentaje, el tamaño descargado y la velocidad de los últimos 3 s, y al terminar deja la nota `<tamaño> · <velocidad>/s`; sin terminal, la fila se anuncia una vez y deja un latido cada 10 s con lo descargado hasta ese momento. No hay barras ni tiempo restante. El cierre suma el espacio en disco de los modelos descargados. Ejemplo con stderr redirigido a un archivo (`setup --yes 2> log`), con los seis modelos por descargar:
+**Qué esperar:** todo sale por stderr con la estructura de [Salida en la terminal](#salida-en-la-terminal): la cabecera (`Setup · descarga de modelos`, `Setup · descarga forzada` con `--force-update` y `Setup` cuando no falta nada), un párrafo que dice cuántos modelos necesita la aplicación y cuánto espacio en disco suman (con una línea de lo que falta cuando algunos ya están descargados), la pregunta `¿Deseas continuar con la descarga? [S/n]` y, con `--force-update` y el daemon en marcha, la etapa `Deteniendo el daemon…` antes de las descargas. `--force-update` no borra nada antes: si la descarga falla por la red o el disco, los modelos que ya tenías siguen sirviendo. Detiene el daemon y no lo reinicia, y si hay otra orden en curso termina con `lifecycle_locked` (17) sin tocar nada. En una terminal de al menos 100 columnas, las descargas se pintan como una tabla que se repinta en el sitio, con una fila por modelo y las columnas `N°`, `MODELO`, `ESTADO`, `PROGRESO`, `VELOCIDAD`, `TIEMPO` y `DESCARGA`; entre 66 y 99 columnas se muestra una forma compacta de una línea por modelo. En una terminal más estrecha, sin terminal o con `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS`, cada modelo que falta es una fila con su nombre desde que empieza: con terminal, la fila viva muestra el porcentaje, el tamaño descargado y la velocidad de los últimos 3 s, y al terminar deja la nota `<tamaño> · <velocidad>/s`; sin terminal, la fila se anuncia una vez y deja un latido cada 10 s con lo descargado hasta ese momento. No hay barras ni tiempo restante. El cierre suma el espacio en disco de los modelos descargados. Ejemplo con stderr redirigido a un archivo (`setup --yes 2> log`), con los seis modelos por descargar:
 
 ```
 Setup · descarga de modelos
@@ -141,7 +141,7 @@ fijarlo. Un disco lleno sale como `io_error` (1) y un hash que no coincide como
 posterior corresponde a `cleanup` (datos) o `self uninstall` (además programa y PATH).
 
 > **Importante**: hasta que los modelos estén provisionados, `speech say` y `daemon start`
-> **abortan de inmediato** (exit 4) con `Error: Falta el modelo …` y la línea `Solución:` que indica `ai-voice-interconnector setup`. Nunca
+> **abortan de inmediato** (exit 4) con `Error: Falta el modelo …` y la línea `Solución:` que indica `evolutivex-voice-interconnector setup`. Nunca
 > disparan una descarga silenciosa.
 
 ## Comandos
@@ -149,7 +149,7 @@ posterior corresponde a `cleanup` (datos) o `self uninstall` (además programa y
 Tanto los comandos de lectura (`version`, `doctor`, `devices`, `voice list`,
 `daemon status`) como los de escritura (`voice clone`, `voice remove`, `setup`,
 `cleanup`) aceptan `--json` para salida legible por máquina, útil al invocar
-`ai-voice-interconnector` desde otro programa: ningún comando obliga a parsear texto.
+`evolutivex-voice-interconnector` desde otro programa: ningún comando obliga a parsear texto.
 
 El programa sin subcomando muestra la ayuda (exit 0); un grupo sin subcomando
 (`speech`, `voice`, `daemon`, `self`) sale con 2 mostrando la ayuda del grupo.
@@ -225,7 +225,7 @@ Las duraciones se escriben `0,7 s`, `2 min 35 s` y `1 h 02 min`. Una etapa de tr
 
 **Cancelación y Ctrl+C.** Si contestas que no a una pregunta, la salida termina con el separador y una sola línea, sin cuerpo (`Cancelado; no se ha borrado nada.` en los comandos que borran, `Cancelado.` en los que no), con exit 0 y, con `--json`, `status` `cancelled`. Ctrl+C durante una etapa la deja como `✗ <Etapa> · interrumpido`, sigue el separador y `Interrumpido en <duración>`, y el comando sale con 130; en la pregunta escribe `Interrumpido; no se ha modificado nada.` y también sale con 130.
 
-**Variables.** `AVI_NO_PROGRESS=1` silencia solo las etapas, no la cabecera, los resultados ni el cierre. `NO_COLOR` quita solo el color (que de todos modos solo se emite en una terminal; redirigida, la salida nunca lo lleva).
+**Variables.** `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS=1` silencia solo las etapas, no la cabecera, los resultados ni el cierre. `NO_COLOR` quita solo el color (que de todos modos solo se emite en una terminal; redirigida, la salida nunca lo lleva).
 
 **Windows.** Se recomienda Windows Terminal. En PowerShell 5.1, redirigir stderr (`2> log` o `2>&1`) hace que cada línea que el programa escribe en stderr se trate como un error del shell, aunque el comando haya ido bien: para scripts usa `--json` y lee solo stdout.
 
@@ -317,7 +317,7 @@ una respuesta válida y sale como payload, no como texto.
 
 | Clave | Tipo | Significado |
 |-------|------|-------------|
-| `name` | string | Siempre `"ai-voice-interconnector"` |
+| `name` | string | Siempre `"evolutivex-voice-interconnector"` |
 | `version` | string | Versión del programa (p. ej. `"X.Y.Z"`) |
 
 **`doctor --json`**
@@ -443,14 +443,14 @@ Si el usuario cancela la confirmación, `status` es `"cancelled"` y `removed_spe
 Muestra la versión del programa.
 
 ```bash
-ai-voice-interconnector version
-ai-voice-interconnector version --json
+evolutivex-voice-interconnector version
+evolutivex-voice-interconnector version --json
 ```
 
 **Qué esperar:**
 
 ```
-ai-voice-interconnector X.Y.Z
+evolutivex-voice-interconnector X.Y.Z
 ```
 
 ---
@@ -461,8 +461,8 @@ Verifica la instalación, el procesador y los modelos, y mide si este equipo gen
 la voz a tiempo para el doblaje en vivo. No reproduce ni graba nada.
 
 ```bash
-ai-voice-interconnector doctor
-ai-voice-interconnector doctor --json
+evolutivex-voice-interconnector doctor
+evolutivex-voice-interconnector doctor --json
 ```
 
 **Qué esperar** (entorno sano):
@@ -487,7 +487,7 @@ internos solo salen en `--json`); la línea final sale por stderr. Los chequeos 
 ejecuta `doctor` están en
 [su tabla de chequeos](docs/CLI/commands/DOCTOR.md#los-chequeos). Si alguno
 falla, lo marca con `✗` y añade al final de su línea la indicación con la orden
-concreta (por ejemplo, ``→ ejecuta `ai-voice-interconnector setup` ``), y el comando
+concreta (por ejemplo, ``→ ejecuta `evolutivex-voice-interconnector setup` ``), y el comando
 escribe por stderr, también con `--json`, `Error: N comprobaciones fallan.` seguido de `Solución:` con las órdenes de las comprobaciones fallidas (o `Revisa las comprobaciones marcadas con ✗ en el diagnóstico` si ninguna trae orden):
 
 ```
@@ -497,12 +497,12 @@ Diagnóstico:
   ✓ PATH sin duplicados: sin entradas duplicadas en el PATH
   ✓ Restos pendientes: sin residuos de operaciones anteriores
   ✓ Procesador: tiene AVX2, FMA y F16C
-  ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base, silero-vad-v6.3 → ejecuta `ai-voice-interconnector setup`
+  ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base, silero-vad-v6.3 → ejecuta `evolutivex-voice-interconnector setup`
   ✓ Modelos íntegros: los modelos provisionados coinciden con sus blobs
-  ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\ai-voice-interconnector\onnxruntime.dll
-  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\ai-voice-interconnector\ffmpeg.exe
+  ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\onnxruntime.dll
+  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\ffmpeg.exe
 Error: 3 comprobaciones fallan.
-Solución: Ejecuta `ai-voice-interconnector setup`.
+Solución: Ejecuta `evolutivex-voice-interconnector setup`.
 ```
 
 `doctor --repair` abre con `Reparación de los restos pendientes`, ejecuta la etapa única `Borrando los restos…` (`Restos borrados` al terminar), cierra con `✓ Reparación completada en <total>` y después escribe el diagnóstico; con `--json` el envelope lleva además `status` `repaired` y las claves comunes.
@@ -520,8 +520,8 @@ Lista los dispositivos de salida de audio disponibles y muestra la entrada
 `--mic` y la reproducción.
 
 ```bash
-ai-voice-interconnector devices
-ai-voice-interconnector devices --json
+evolutivex-voice-interconnector devices
+evolutivex-voice-interconnector devices --json
 ```
 
 **Qué esperar:**
@@ -588,8 +588,8 @@ interactivo permite rechazar y descartar la toma, en cuyo caso el comando
 termina con exit 0 sin guardar nada (ver «El bucle de `--play`» más abajo).
 
 ```bash
-ai-voice-interconnector speech synthesize --text "Bienvenido" --label saludo
-ai-voice-interconnector speech synthesize --text "Bienvenido" --label saludo --voice mi_voz
+evolutivex-voice-interconnector speech synthesize --text "Bienvenido" --label saludo
+evolutivex-voice-interconnector speech synthesize --text "Bienvenido" --label saludo --voice mi_voz
 ```
 
 **Qué esperar:** dos fases, `Voz` (la síntesis; con traducción, antes va la fase `Texto`) y `Guardado`. El resultado es la ruta del WAV persistido (`│ <ruta>` en la terminal; con stdout redirigido, `Audio: <ruta>`):
@@ -604,7 +604,7 @@ Voz
 
 Guardado
   [2/2] ✓ Audio guardado     0,2 s
-        │ %LOCALAPPDATA%\ai-voice-interconnector\data\speech\default\muestra.wav
+        │ %LOCALAPPDATA%\evolutivex-voice-interconnector\data\speech\default\muestra.wav
 ──────────────────────────────────────────────────
 ✓ Síntesis completada en 4,6 s · 2,8 s de audio
   Voz 4,3 s · Guardado 0,2 s
@@ -622,7 +622,7 @@ Voz
 
 Guardado
   [2/2] ○ Guardando…               · ya existía
-        │ %LOCALAPPDATA%\ai-voice-interconnector\data\speech\default\muestra.wav
+        │ %LOCALAPPDATA%\evolutivex-voice-interconnector\data\speech\default\muestra.wav
 ──────────────────────────────────────────────────
 ✓ Ya existía; se conserva sin sintetizar de nuevo.
 ```
@@ -631,7 +631,7 @@ Con `--json`, el envelope lleva `status` `synthesized` (o `skipped`), `audio_pat
 
 ```json
 {
-  "audio_path": "%LOCALAPPDATA%\\ai-voice-interconnector\\data\\speech\\default\\muestra-json.wav",
+  "audio_path": "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\data\\speech\\default\\muestra-json.wav",
   "context": {
     "label": "muestra-json",
     "route": "local",
@@ -678,7 +678,7 @@ el WAV, así que una ficha `.json` corrupta no la cambia. `--force` o
 un fallo: no se guardó nada.
 
 ```bash
-ai-voice-interconnector speech synthesize --text "Bienvenido" --label saludo --skip-existing
+evolutivex-voice-interconnector speech synthesize --text "Bienvenido" --label saludo --skip-existing
 ```
 
 **Orden de validación:** `synthesize`, `say` y `dub` validan en el mismo orden por
@@ -726,10 +726,10 @@ clonar nada:
 
 ```bash
 # Reproducir con la voz de fábrica 'default'
-ai-voice-interconnector speech say --text "Hola mundo"
+evolutivex-voice-interconnector speech say --text "Hola mundo"
 
 # Usar una voz registrada
-ai-voice-interconnector speech say --text "Hola mundo" --voice mi_voz
+evolutivex-voice-interconnector speech say --text "Hola mundo" --voice mi_voz
 ```
 
 **Qué esperar:** en modo directo (sin daemon) se resuelve la voz, se sintetiza
@@ -779,10 +779,10 @@ un error en stderr y exit 2 (`usage_error`), antes de cualquier trabajo.
 **Ejemplos:**
 ```bash
 # Usando voz registrada
-ai-voice-interconnector speech say --text "Hola mundo" --voice mi_voz
+evolutivex-voice-interconnector speech say --text "Hola mundo" --voice mi_voz
 
 # Forzar modo directo
-ai-voice-interconnector speech say --text "Hola" --voice mi_voz --no-daemon
+evolutivex-voice-interconnector speech say --text "Hola" --voice mi_voz --no-daemon
 ```
 
 #### `speech play`
@@ -794,8 +794,8 @@ contador de `Reproduciendo…` hasta el final y cierra con
 no deja la línea `✓ Reproducido`.
 
 ```bash
-ai-voice-interconnector speech play --label saludo
-ai-voice-interconnector speech play --label saludo --voice mi_voz --json
+evolutivex-voice-interconnector speech play --label saludo
+evolutivex-voice-interconnector speech play --label saludo --voice mi_voz --json
 ```
 
 **Opciones:**
@@ -818,10 +818,10 @@ Option<String> }`, del binario principal; lectura acotada vía
 el flag, lista todas las voces.
 
 ```bash
-ai-voice-interconnector speech list
-ai-voice-interconnector speech list --voice mi_voz
-ai-voice-interconnector speech list --json
-ai-voice-interconnector --json speech list --voice mi_voz
+evolutivex-voice-interconnector speech list
+evolutivex-voice-interconnector speech list --voice mi_voz
+evolutivex-voice-interconnector speech list --json
+evolutivex-voice-interconnector --json speech list --voice mi_voz
 ```
 
 **Qué esperar:**
@@ -854,9 +854,9 @@ Borra un audio sintetizado guardado (el WAV y su sidecar de metadatos, si existe
 Es destructivo, así que con terminal pregunta antes de borrar:
 
 ```bash
-ai-voice-interconnector speech remove --label saludo
-ai-voice-interconnector speech remove --label saludo --voice mi_voz
-ai-voice-interconnector speech remove --label saludo --yes   # sin preguntar
+evolutivex-voice-interconnector speech remove --label saludo
+evolutivex-voice-interconnector speech remove --label saludo --voice mi_voz
+evolutivex-voice-interconnector speech remove --label saludo --yes   # sin preguntar
 ```
 
 ```
@@ -901,17 +901,17 @@ obligatorio**. Con `--mic`, la grabación es **push-to-talk** por defecto
 (termina al presionar Enter); `--duration N` fuerza una grabación de duración
 fija en segundos y solo es válido junto a `--mic`. El push-to-talk tiene un
 techo de seguridad configurable con la variable de entorno
-`AVI_PUSH_TO_TALK_MAX_SECS` (default 300 s): al alcanzarlo, la grabación se
+`EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` (default 300 s): al alcanzarlo, la grabación se
 detiene, se avisa por stderr y se devuelve lo grabado hasta ese punto con
 exit **0** (no es un error).
 
 ```bash
-ai-voice-interconnector speech transcribe --audio grabacion.wav --source-language es
-ai-voice-interconnector speech transcribe --audio grabacion.wav --source-language es --word-timestamps --json
-ai-voice-interconnector speech transcribe --audio recording.wav --source-language en --json
-ai-voice-interconnector speech transcribe --audio recording.wav --source-language en --daemon
-ai-voice-interconnector speech transcribe --mic --source-language es
-ai-voice-interconnector speech transcribe --mic --duration 5 --source-language en
+evolutivex-voice-interconnector speech transcribe --audio grabacion.wav --source-language es
+evolutivex-voice-interconnector speech transcribe --audio grabacion.wav --source-language es --word-timestamps --json
+evolutivex-voice-interconnector speech transcribe --audio recording.wav --source-language en --json
+evolutivex-voice-interconnector speech transcribe --audio recording.wav --source-language en --daemon
+evolutivex-voice-interconnector speech transcribe --mic --source-language es
+evolutivex-voice-interconnector speech transcribe --mic --duration 5 --source-language en
 ```
 
 **Qué esperar:** dos fases, `Entrada` (la lectura del archivo, o la grabación con `--mic`, y la eliminación del ruido) y `Texto` (la transcripción). El texto transcrito es el resultado (`│ <texto>` bajo la etapa en la terminal):
@@ -962,7 +962,7 @@ Con `--word-timestamps`, el envelope incluye además `words`: una lista ordenada
 Las duraciones son orientativas. Con `--mic`, la etapa de captura muestra por stderr `● Grabando…  <t> · máximo m:ss · <medidor>`
 (con el `●` en rojo) y, en push-to-talk, ` · Enter para detener`; sin terminal
 escribe una sola vez `● Grabando… · máximo m:ss`. El push-to-talk captura hasta
-que el usuario presiona Enter (o hasta el techo `AVI_PUSH_TO_TALK_MAX_SECS`, que
+que el usuario presiona Enter (o hasta el techo `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`, que
 avisa `Se alcanzó el límite de grabación`) antes de transcribir. Si la grabación
 no contiene voz (el tramo más fuerte no supera −43 dBFS) avisa
 `No se detectó voz en la grabación` y continúa (el aviso `⚠` queda bajo la etapa `capturing`). El texto transcrito sale por
@@ -1001,7 +1001,7 @@ terminal interactiva (no TTY) y sin `--duration`, `--mic` también sale con
 exit **2**, porque no hay forma de detectar la pulsación de Enter. Un archivo
 de audio inexistente (ruta `--audio`) sale con exit **3**. Si el modelo de
 transcripción no está provisionado, falla con exit **4** y una línea `Solución:`
-que indica `ai-voice-interconnector setup`; si la transcripción falla con
+que indica `evolutivex-voice-interconnector setup`; si la transcripción falla con
 el modelo ya cargado, sale con exit **10**. En la ruta daemon, un fallo de
 comunicación con el daemon (inactivo o inalcanzable) sale con
 exit **5**.
@@ -1013,11 +1013,11 @@ exit **5**.
 Limpia archivos de audio o solo la pista de audio de vídeo. La imagen se conserva sin procesamiento.
 
 ```bash
-ai-voice-interconnector speech denoise entrada.mp4
-ai-voice-interconnector speech denoise voz.wav --output-dir limpios --json
+evolutivex-voice-interconnector speech denoise entrada.mp4
+evolutivex-voice-interconnector speech denoise voz.wav --output-dir limpios --json
 ```
 
-No hay ajustes de sonido. La salida conserva los canales del archivo y su volumen se nivela hacia −16 LUFS, el habitual de la voz en la web; el formato depende solo de la extensión de la salida. El modelo DPDFNet debe estar provisionado con `setup`; FFmpeg se resuelve desde el paquete de AVI, sin fallback a `PATH`: el binario integrado debe declarar versión 6 o superior, con o sin el prefijo de `git describe` de los builds de Linux. El flag global `--json` emite un único envelope por stdout, sin excepción de formato: `status` `completed` (o `planned` con `--dry-run`), `files` (un objeto por archivo con `input`, `output`, `status` y `message`), `summary` (`ok`, `skipped` y `failed`) y las claves comunes, con una etapa `denoising` por archivo, que lleva el nombre del archivo en `name`. Si algún archivo falla, el envelope es el de error (`error`, `reason`, `files`, `summary` y las claves comunes, con las etapas fallidas marcadas `failed: true`) y el comando sale con el código del `reason` de su error representativo (el primer fallo que no sea de entrada o, si todos lo son, el primero); una validación previa al lote que falla emite el envelope `{error, reason}` habitual. En texto, abre con `Eliminación de ruido · N archivos`, muestra por stderr una etapa numerada por archivo, con su nombre en la fila, escribe la ruta de cada archivo generado como resultado `│` y cierra con `✓ Eliminación de ruido completada en <total> · N archivos limpios`:
+No hay ajustes de sonido. La salida conserva los canales del archivo y su volumen se nivela hacia −16 LUFS, el habitual de la voz en la web; el formato depende solo de la extensión de la salida. El modelo DPDFNet debe estar provisionado con `setup`; FFmpeg se resuelve desde el paquete de Voice-InterConnector, sin fallback a `PATH`: el binario integrado debe declarar versión 6 o superior, con o sin el prefijo de `git describe` de los builds de Linux. El flag global `--json` emite un único envelope por stdout, sin excepción de formato: `status` `completed` (o `planned` con `--dry-run`), `files` (un objeto por archivo con `input`, `output`, `status` y `message`), `summary` (`ok`, `skipped` y `failed`) y las claves comunes, con una etapa `denoising` por archivo, que lleva el nombre del archivo en `name`. Si algún archivo falla, el envelope es el de error (`error`, `reason`, `files`, `summary` y las claves comunes, con las etapas fallidas marcadas `failed: true`) y el comando sale con el código del `reason` de su error representativo (el primer fallo que no sea de entrada o, si todos lo son, el primero); una validación previa al lote que falla emite el envelope `{error, reason}` habitual. En texto, abre con `Eliminación de ruido · N archivos`, muestra por stderr una etapa numerada por archivo, con su nombre en la fila, escribe la ruta de cada archivo generado como resultado `│` y cierra con `✓ Eliminación de ruido completada en <total> · N archivos limpios`:
 
 ```
 Eliminación de ruido · 2 archivos
@@ -1072,22 +1072,22 @@ doblada no se alargue sobre su original y arrastre retraso.
 es requerida**. Con `--mic`, la grabación es **push-to-talk** por defecto
 (termina al presionar Enter); `--duration N` fuerza una grabación de duración
 fija en segundos y solo es válido junto a `--mic`. El push-to-talk se corta en
-el menor de dos techos: `AVI_PUSH_TO_TALK_MAX_SECS` (default 300 s) y el máximo
+el menor de dos techos: `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` (default 300 s) y el máximo
 de audio de entrada del doblaje, 30 s. Con los valores por defecto el techo es
 30 s: al vencer, detiene la grabación, avisa por stderr y continúa con lo
 grabado (exit **0**). Un `--duration` superior a 30 s sale con **2**
 (`audio_too_long`).
 
 ```bash
-ai-voice-interconnector speech dub --mic --source-language es --target-language en -v mi_voz
-ai-voice-interconnector speech dub --audio grabacion.wav --source-language en --target-language es
+evolutivex-voice-interconnector speech dub --mic --source-language es --target-language en -v mi_voz
+evolutivex-voice-interconnector speech dub --audio grabacion.wav --source-language en --target-language es
 ```
 
 **Qué esperar:** elimina el ruido de tu habla, la transcribe al texto, lo traduce si procede y
 reproduce la síntesis con la voz (`default` si no pasas `-v`) mientras se genera. Con `--mic`, la
 etapa de captura muestra `● Grabando…  <t> · máximo m:ss · <medidor>` con un medidor de nivel (y, sin `--duration`, captura en
 modo push-to-talk hasta que presiones Enter o hasta el techo
-`AVI_PUSH_TO_TALK_MAX_SECS`) antes de transcribir; si no se detecta voz, avisa y continúa. Con un archivo y los idiomas distintos, la salida es:
+`EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`) antes de transcribir; si no se detecta voz, avisa y continúa. Con un archivo y los idiomas distintos, la salida es:
 
 ```
 Doblaje es → en · voz default · archivo clip8.wav · local
@@ -1160,7 +1160,7 @@ Las duraciones son orientativas.
 una terminal no interactiva (no TTY) también sale con exit **2**. Un `--audio`
 inexistente sale con exit **3**. Códigos de fallo de la cadena: exit **4**
 (modelo de transcripción no provisionado; la línea `Solución:` indica
-`ai-voice-interconnector setup`), **5** (daemon exigido pero inactivo o
+`evolutivex-voice-interconnector setup`), **5** (daemon exigido pero inactivo o
 inalcanzable), **9** (fallo de traducción con el modelo
 cargado) y **10** (fallo de transcripción con el modelo cargado).
 
@@ -1178,12 +1178,12 @@ fábrica y de usuario, y `remove` elimina una voz de usuario. La voz de fábrica
 Clona una voz a partir de un audio de referencia (requiere modelo Base). Clona solo voces con permiso de su titular: lee el [aviso de uso ético y responsable](README.md#uso-ético-y-responsable).
 
 ```bash
-ai-voice-interconnector voice clone --name mi_voz --speech-reference condicion.wav
-# Si falta Base: ai-voice-interconnector setup
+evolutivex-voice-interconnector voice clone --name mi_voz --speech-reference condicion.wav
+# Si falta Base: evolutivex-voice-interconnector setup
 ```
 
 **Qué esperar:** el comando valida que el audio sea cargable, elimina su ruido de fondo, genera `reference.qvoice` vía
-`avi_tts::clone_voice` con el modelo Base, y confirma por stderr (error `model_missing` → `setup`):
+`evolutivex_voice_interconnector_tts::clone_voice` con el modelo Base, y confirma por stderr (error `model_missing` → `setup`):
 
 ```
 Clonación de la voz muestra · archivo clip8.wav · local
@@ -1205,7 +1205,7 @@ Voz
 Las duraciones son orientativas. Con archivo, las etapas son `reading` (`Audio leído`), `denoising` (`Ruido eliminado`), `cloning` (`Voz clonada`) y `saving` (`Voz guardada`) (con `--mic`, `capturing` en lugar de `reading`). Una referencia de menos de 5 s deja un `⚠` bajo la etapa `reading` (ver la muestra de [Salida en la terminal](#salida-en-la-terminal)). Con `--json`, el envelope lleva `status` `cloned`, `name`, `speech`, `precomputed`, `removed_speech` y las claves comunes.
 
 La única referencia de habla produce un `reference.qvoice` (bajo
-`data_dir()/voices/mi_voz/`); el audio de referencia no se persiste. AVI
+`data_dir()/voices/mi_voz/`); el audio de referencia no se persiste. Voice-InterConnector
 decodifica la referencia para validarla (tope de 30 s y aviso de referencia
 corta) y entrega al motor una copia sin ruido. Admite WAV de cualquier formato,
 FLAC, MP3, Ogg Vorbis o M4A; un WAV truncado se acepta y se decodifica hasta
@@ -1217,7 +1217,7 @@ A partir de ese momento la voz aparece en `voice list` y puede usarse con
 El clonado **extrae la representación de la voz** con el modelo Base y la guarda
 como `reference.qvoice`; toda síntesis posterior con `--voice mi_voz` la carga
 desde disco, sin volver a procesar los audios de referencia. Por eso `voice clone`
-requiere el modelo Base provisionado (`ai-voice-interconnector setup`).
+requiere el modelo Base provisionado (`evolutivex-voice-interconnector setup`).
 Si hay un [daemon](#modo-daemon) activo, el clonado corre en él y además precalienta
 la voz nueva en segundo plano (`"precomputed": true` con `--json`); en modo directo
 `precomputed` es siempre `false`. El daemon reutiliza su motor residente solo
@@ -1262,13 +1262,13 @@ propio clonado, con `voice_clone_failed`.
 Lista las voces disponibles, tanto las de fábrica como las registradas por ti.
 Al abrirse el almacén se eliminan las voces de usuario cuyo perfil no es
 compatible con el motor de síntesis instalado (por ejemplo, tras actualizar
-AVI), junto con sus audios sintetizados: el comando avisa una vez por stderr
+Voice-InterConnector), junto con sus audios sintetizados: el comando avisa una vez por stderr
  —y en `warnings` con `--json`— con sus nombres, y hay que volver a clonarlas
 con `voice clone`.
 
 ```bash
-ai-voice-interconnector voice list
-ai-voice-interconnector voice list --json
+evolutivex-voice-interconnector voice list
+evolutivex-voice-interconnector voice list --json
 ```
 
 **Qué esperar:**
@@ -1288,8 +1288,8 @@ La voz `default` siempre está presente (viene de fábrica).
 Elimina una voz registrada por el usuario **junto con sus audios sintetizados guardados**.
 
 ```bash
-ai-voice-interconnector voice remove --name mi_voz
-ai-voice-interconnector voice remove --name mi_voz --yes
+evolutivex-voice-interconnector voice remove --name mi_voz
+evolutivex-voice-interconnector voice remove --name mi_voz --yes
 ```
 
 **Qué esperar:** abre con la cabecera `Borrado de la voz <nombre>`, muestra el plan, pregunta y cierra. Con `--yes`:
@@ -1298,7 +1298,7 @@ ai-voice-interconnector voice remove --name mi_voz --yes
 Borrado de la voz muestra-corta
 
 Se borrará la voz muestra-corta:
-  %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-corta (4,1 KB)
+  %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-corta (4,1 KB)
 ✓ Voz muestra-corta borrada en 0,0 s
 ```
 
@@ -1323,8 +1323,8 @@ defaults** (`es` y `en`) y **estrictos**: solo aceptan `es` o `en` (el parser
 rechaza cualquier otro valor con exit 2 antes del handler).
 
 ```bash
-ai-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-language es --target-language en
-ai-voice-interconnector translate --text "Hello there" --source-language en --target-language es --json
+evolutivex-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-language es --target-language en
+evolutivex-voice-interconnector translate --text "Hello there" --source-language en --target-language es --json
 ```
 
 **Qué esperar:**
@@ -1372,7 +1372,7 @@ Si origen y destino coinciden, no hay cabecera ni etapas: solo el resultado (`�
 **Passthrough:** si origen y destino coinciden, devuelve el texto intacto sin
 cargar ningún modelo. El modelo de traducción exigido es `opus-mt-tc-big-<par>`, con sus
 cinco ficheros presentes y de más de 0 bytes. Si no está provisionado, falla
-con exit **4** y una línea `Solución:` que indica `ai-voice-interconnector setup`; si la traducción falla con el
+con exit **4** y una línea `Solución:` que indica `evolutivex-voice-interconnector setup`; si la traducción falla con el
 modelo ya cargado, sale con exit **9**.
 
 ---
@@ -1383,13 +1383,13 @@ Limpia los datos del proyecto de forma **granular** (fuente de verdad: `docs/CLI
 el ciclo de vida instalación→desinstalación. **Sin flags → exit `2` `usage_error` sin borrar.**
 
 ```bash
-ai-voice-interconnector cleanup --voices              # voces no-fábrica + arrastre speech/<voz> (excepto default)
-ai-voice-interconnector cleanup --sessions            # las sesiones guardadas de la sesión en vivo (<datos>/sessions)
-ai-voice-interconnector cleanup --synthetic-speech    # raíz speech/ entera (incluye default)
-ai-voice-interconnector cleanup --model               # la raíz de modelos: entera si es exclusiva, o solo lo atribuible si es compartida
-ai-voice-interconnector cleanup --all                 # las cuatro categorías + configuración, logs y estado del daemon (sin programa ni PATH)
-ai-voice-interconnector cleanup --all --dry-run       # lista sin borrar (exit 0, --json con status planned, el plan en planned y removed vacío)
-ai-voice-interconnector cleanup --voices --yes        # omite confirmación ( -y alias)
+evolutivex-voice-interconnector cleanup --voices              # voces no-fábrica + arrastre speech/<voz> (excepto default)
+evolutivex-voice-interconnector cleanup --sessions            # las sesiones guardadas de la sesión en vivo (<datos>/sessions)
+evolutivex-voice-interconnector cleanup --synthetic-speech    # raíz speech/ entera (incluye default)
+evolutivex-voice-interconnector cleanup --model               # la raíz de modelos: entera si es exclusiva, o solo lo atribuible si es compartida
+evolutivex-voice-interconnector cleanup --all                 # las cuatro categorías + configuración, logs y estado del daemon (sin programa ni PATH)
+evolutivex-voice-interconnector cleanup --all --dry-run       # lista sin borrar (exit 0, --json con status planned, el plan en planned y removed vacío)
+evolutivex-voice-interconnector cleanup --voices --yes        # omite confirmación ( -y alias)
 ```
 
 **Qué esperar:** según el flag, borra selectivamente `data_dir()/voices` (preservando `FACTORY_VOICES`), `data_dir()/sessions`, `data_dir()/speech`, o la raíz de modelos. En la raíz de modelos **exclusiva** el borrado es de directorio entero (snapshots, locks y `xet` cuelgan de ella); si el usuario eligió una caché HF compartida con `HF_HUB_CACHE`/`HF_HOME`, solo se borran los repos de `MODEL_REVISIONS` (los seis de la tabla de [Modelos](#modelos-setup)) y sus locks, y **`xet` y el `.locks` completo se conservan y se anuncian** (`doctor` dice si la raíz es compartida con `models.shared_root`). `--all` es la unión de las cuatro categorías **sin programa ni PATH** — solo `self uninstall` borra el programa y el `PATH`. El borrado es quirúrgico: nunca toca modelos de otros proyectos en una caché compartida. `--dry-run` lista el plan sin borrar **y sin tomar el bloqueo**, y cierra con `✓ Simulación completada · no se ha borrado nada`; `--yes/-y` omite la confirmación interactiva (`¿Borrar lo indicado? [s/N]`), y **sin terminal es obligatorio**: sin él sale con `confirmation_required` (2) y no borra nada.
@@ -1400,11 +1400,11 @@ ai-voice-interconnector cleanup --voices --yes        # omite confirmación ( -y
 Limpieza · voces
 
 Se borrarán 3 rutas, 12,3 KB en total:
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
   [1/2] ✓ Daemon detenido        0,5 s
-        ⚠ El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con `ai-voice-interconnector daemon start`.
+        ⚠ El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con `evolutivex-voice-interconnector daemon start`.
   [2/2] ✓ Datos borrados         0,0 s
 ──────────────────────────────────────────────────
 ✓ Limpieza completada en 0,5 s · 3 rutas borradas
@@ -1416,11 +1416,11 @@ Sin daemon, la misma orden deja solo el plan y el cierre (`✓ Limpieza completa
 Limpieza · todo · simulación
 
 Se borrarán 3 rutas, 6,7 GB en total:
-  modelos: %LOCALAPPDATA%\ai-voice-interconnector\cache\models (6,7 GB)
-  temporales: %LOCALAPPDATA%\ai-voice-interconnector\cache\tmp (0 B)
-  datos de usuario: %LOCALAPPDATA%\ai-voice-interconnector\data (106,6 KB)
-  bloqueo: %LOCALAPPDATA%\ai-voice-interconnector\.ai-voice-interconnector.lock
-  bloqueo: %LOCALAPPDATA%\ai-voice-interconnector\.ai-voice-interconnector.gate
+  modelos: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models (6,7 GB)
+  temporales: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\tmp (0 B)
+  datos de usuario: %LOCALAPPDATA%\evolutivex-voice-interconnector\data (106,6 KB)
+  bloqueo: %LOCALAPPDATA%\evolutivex-voice-interconnector\.evolutivex-voice-interconnector.lock
+  bloqueo: %LOCALAPPDATA%\evolutivex-voice-interconnector\.evolutivex-voice-interconnector.gate
 ✓ Simulación completada · no se ha borrado nada
 ```
 
@@ -1431,14 +1431,14 @@ Con `--json` emite `status` `cleanup_complete` al borrar de verdad y `planned` c
 
 ## Ciclo de vida de la instalación (`self`)
 
-**Canal nativo (los tres SO), en un comando**: `ai-voice-interconnector self uninstall`
+**Canal nativo (los tres SO), en un comando**: `evolutivex-voice-interconnector self uninstall`
 borra el estado, revierte la integración de `PATH` y borra el programa, **en ese orden**.
 
 ```bash
-ai-voice-interconnector self uninstall --dry-run      # muestra el plan con tamaños; no borra nada
-ai-voice-interconnector self uninstall               # pide confirmación [s/N]
-ai-voice-interconnector self uninstall --yes         # no interactivo (obligatorio sin terminal)
-ai-voice-interconnector self uninstall --keep-data   # conserva modelos, voces, sesiones y audios sintetizados
+evolutivex-voice-interconnector self uninstall --dry-run      # muestra el plan con tamaños; no borra nada
+evolutivex-voice-interconnector self uninstall               # pide confirmación [s/N]
+evolutivex-voice-interconnector self uninstall --yes         # no interactivo (obligatorio sin terminal)
+evolutivex-voice-interconnector self uninstall --keep-data   # conserva modelos, voces, sesiones y audios sintetizados
 ```
 
 **Qué esperar:** el plan lista, con tamaños, lo que se va a borrar y lo que **no** se tocará
@@ -1447,19 +1447,19 @@ conserva—, con cada ruta etiquetada por su categoría (`modelos: <ruta> (3,7 G
 `¿Desinstalar el programa y borrar lo indicado? [s/N]`. Las etapas son `Deteniendo el daemon…` (si estaba en marcha), `Borrando los datos…`, `Quitando del PATH…`, `Borrando el programa…` y `Borrando los bloqueos…`, cada una con su participio al terminar, y cierra con `✓ Desinstalación completada en <total>` (o `✓ No había nada que desinstalar.`). Con `--dry-run`, la cabecera lleva `· simulación`, no hay etapas y cierra con `✓ Simulación completada · no se ha borrado nada`. Esta es la desinstalación real con `--yes` (en Windows, desde el ejecutable instalado):
 
 ```
-Desinstalación de ai-voice-interconnector
+Desinstalación de evolutivex-voice-interconnector
 
-Se desinstalará ai-voice-interconnector, incluido el estado de usuario.
+Se desinstalará evolutivex-voice-interconnector, incluido el estado de usuario.
 4 rutas a tocar y 0 rutas conservadas:
-  modelos: %LOCALAPPDATA%\ai-voice-interconnector\cache\models (6,7 GB)
-  datos de usuario: %LOCALAPPDATA%\ai-voice-interconnector\data (0 B)
-  carpeta vacía: %LOCALAPPDATA%\ai-voice-interconnector\cache
-  programa: %LOCALAPPDATA%\Programs\ai-voice-interconnector (257,0 MB)
-  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/blob/v0.47.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
+  modelos: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models (6,7 GB)
+  datos de usuario: %LOCALAPPDATA%\evolutivex-voice-interconnector\data (0 B)
+  carpeta vacía: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache
+  programa: %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector (257,0 MB)
+  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v0.47.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
   [1/4] ✓ Datos borrados          0,5 s
   [2/4] ✓ Quitado del PATH        0,0 s
   [3/4] ✓ Programa borrado        1,5 s
-        ⚠ El directorio se borrará al terminar este proceso: %LOCALAPPDATA%\Programs\ai-voice-interconnector.
+        ⚠ El directorio se borrará al terminar este proceso: %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector.
   [4/4] ✓ Bloqueos borrados       0,0 s
 ──────────────────────────────────────────────────
 ✓ Desinstalación completada en 2,0 s
@@ -1476,10 +1476,10 @@ dejarlas sería residuo dentro de una raíz de propiedad exclusiva. Con `--keep-
 aplica el plan de `cleanup --all` filtrado (modelos, voces, sesiones y audios sintetizados fuera; dentro
 configuración, logs y estado del daemon), y el programa se borra igual.
 
-- **Linux/macOS**: retira el enlace `~/.local/bin/ai-voice-interconnector` (solo si apunta al
+- **Linux/macOS**: retira el enlace `~/.local/bin/evolutivex-voice-interconnector` (solo si apunta al
   directorio de programa) y los bloques delimitados de los perfiles, y borra
-  `~/.local/opt/ai-voice-interconnector/`.
-- **Windows**: borra `%LOCALAPPDATA%\Programs\ai-voice-interconnector` y quita su entrada del
+  `~/.local/opt/evolutivex-voice-interconnector/`.
+- **Windows**: borra `%LOCALAPPDATA%\Programs\evolutivex-voice-interconnector` y quita su entrada del
   `PATH` de usuario (`HKCU\Environment`) conservando el **tipo** del valor y las entradas
   `%VAR%`, y difundiendo `WM_SETTINGCHANGE`. Si el ejecutable en uso está dentro del
   directorio, un proceso auxiliar lo borra al terminar el comando y el `status` es
@@ -1490,48 +1490,48 @@ configuración, logs y estado del daemon), y el programa se borra igual.
 - **Idempotente**: repetirla en un sistema ya limpio termina con éxito y `status`
   `not_installed`.
 - **Con Homebrew Cask** la vía idiomática es `brew uninstall --cask --zap
-  ai-voice-interconnector`, y el comando responde `externally_managed` (12) con esa
+  evolutivex-voice-interconnector`, y el comando responde `externally_managed` (12) con esa
   instrucción.
 
 ### Instalar y reparar: `self install`
 
 ```bash
-ai-voice-interconnector self install                  # instala el bundle del que forma parte el ejecutable
-ai-voice-interconnector self install --no-setup       # no provisiona modelos
-ai-voice-interconnector self install --no-modify-path # no toca perfiles ni registro
-ai-voice-interconnector self install --force          # resuelve un conflicto en la ruta del enlace
+evolutivex-voice-interconnector self install                  # instala el bundle del que forma parte el ejecutable
+evolutivex-voice-interconnector self install --no-setup       # no provisiona modelos
+evolutivex-voice-interconnector self install --no-modify-path # no toca perfiles ni registro
+evolutivex-voice-interconnector self install --force          # resuelve un conflicto en la ruta del enlace
 ```
 
 Ejecutado **desde dentro** del directorio de programa, `self install` **repara** en vez de
 instalar: reaplica la integración de `PATH`, los permisos, la limpieza de cuarentena y el
-recibo sin copiar archivos. Abre con la cabecera `Instalación de ai-voice-interconnector <versión>` (o `Reparación de …`, con ` · sin modificar el PATH` si se pasó `--no-modify-path`), muestra el plan (`Programa`, `Comando`, `PATH` y `Modelos`) y pregunta `¿Instalar el programa?` (o
-`¿Reparar la instalación?`). Las etapas son `Copiando el programa…` (o `Reemplazando el programa…` si ya había una instalación), `Añadiendo al PATH…` (si se modifica), `Registrando la instalación…` y una fila por modelo que falte, con el nombre del modelo; en reparación no hay etapa de copia. El cierre es la última línea: `✓ ai-voice-interconnector <versión> instalado en <total>` (o `reparado en`), sin nada después. Una instalación nueva con `--no-modify-path`, con los modelos ya presentes:
+recibo sin copiar archivos. Abre con la cabecera `Instalación de evolutivex-voice-interconnector <versión>` (o `Reparación de …`, con ` · sin modificar el PATH` si se pasó `--no-modify-path`), muestra el plan (`Programa`, `Comando`, `PATH` y `Modelos`) y pregunta `¿Instalar el programa?` (o
+`¿Reparar la instalación?`). Las etapas son `Copiando el programa…` (o `Reemplazando el programa…` si ya había una instalación), `Añadiendo al PATH…` (si se modifica), `Registrando la instalación…` y una fila por modelo que falte, con el nombre del modelo; en reparación no hay etapa de copia. El cierre es la última línea: `✓ evolutivex-voice-interconnector <versión> instalado en <total>` (o `reparado en`), sin nada después. Una instalación nueva con `--no-modify-path`, con los modelos ya presentes:
 
 ```
-Instalación de ai-voice-interconnector 0.47.0 · sin modificar el PATH
+Instalación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
 
-Se instalará ai-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
-  Programa:  %LOCALAPPDATA%\Programs\ai-voice-interconnector
-  Comando:   %LOCALAPPDATA%\Programs\ai-voice-interconnector\ai-voice-interconnector.exe
+Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+  Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
+  Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
-  Modelos:   ya están provisionados en %LOCALAPPDATA%\ai-voice-interconnector\cache\models
-  [1/2] ✓ Programa copiado             0,1 s · %LOCALAPPDATA%\Programs\ai-voice-interconnector
+  Modelos:   ya están provisionados en %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models
+  [1/2] ✓ Programa copiado             0,1 s · %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
   [2/2] ✓ Instalación registrada       0,0 s
 ──────────────────────────────────────────────────
-✓ ai-voice-interconnector 0.47.0 instalado en 0,1 s
+✓ evolutivex-voice-interconnector 0.47.0 instalado en 0,1 s
 ```
 
 Y una reparación, que no copia archivos:
 
 ```
-Reparación de ai-voice-interconnector 0.47.0 · sin modificar el PATH
+Reparación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
 
-Se reparará ai-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
-  Programa:  %LOCALAPPDATA%\Programs\ai-voice-interconnector   (reparación: no se copian archivos)
-  Comando:   %LOCALAPPDATA%\Programs\ai-voice-interconnector\ai-voice-interconnector.exe
+Se reparará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+  Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector   (reparación: no se copian archivos)
+  Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
-  Modelos:   ya están provisionados en %LOCALAPPDATA%\ai-voice-interconnector\cache\models
-✓ ai-voice-interconnector 0.47.0 reparado en 0,0 s
+  Modelos:   ya están provisionados en %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models
+✓ evolutivex-voice-interconnector 0.47.0 reparado en 0,0 s
 ```
 
 Con `--json`, `context` lleva `mode`, `modify_path` y `version`. Si el usuario cancela, tras el separador solo aparece `Cancelado.`. Las duraciones son orientativas. Un ejecutable **sin bundle alrededor** (por ejemplo
@@ -1545,7 +1545,7 @@ modelo fijado, `checksum_mismatch` si el hash no coincide, `io_error` si falló 
 local, `network_error` si falló el transporte o el servidor, o `download_failed` si la
 causa no encaja en ninguna. Es un **éxito parcial**: con `network_error` basta reintentar
 con `setup`; con `model_unavailable` o `checksum_mismatch` reintentar no lo resuelve y
-hace falta una versión que vuelva a fijar el modelo o revisar la caché. En el desenlace parcial la fila del último modelo queda `✗ <modelo>`, siguen el separador y el `Error:` con su línea `Solución:` (repetir la descarga con `ai-voice-interconnector setup`), y el comando sale con 11.
+hace falta una versión que vuelva a fijar el modelo o revisar la caché. En el desenlace parcial la fila del último modelo queda `✗ <modelo>`, siguen el separador y el `Error:` con su línea `Solución:` (repetir la descarga con `evolutivex-voice-interconnector setup`), y el comando sale con 11.
 
 ---
 
@@ -1554,11 +1554,11 @@ hace falta una versión que vuelva a fijar el modelo o revisar la caché. En el 
 `self update` actualiza la instalación registrada a la última estable o a una concreta, con verificación de integridad y traspaso al binario nuevo. Los modelos y las voces en el directorio de datos de usuario no se ven afectados por el reemplazo del programa.
 
 ```bash
-ai-voice-interconnector self update --check              # informa anterior → nueva sin modificar nada
-ai-voice-interconnector self update                      # actualiza a la última estable
-ai-voice-interconnector self update --version X.Y.Z       # fija la versión objetivo
-ai-voice-interconnector self update --force               # reinstala la misma versión o degrada a una anterior
-ai-voice-interconnector self update --no-setup --yes      # sin provisión y sin confirmación
+evolutivex-voice-interconnector self update --check              # informa anterior → nueva sin modificar nada
+evolutivex-voice-interconnector self update                      # actualiza a la última estable
+evolutivex-voice-interconnector self update --version X.Y.Z       # fija la versión objetivo
+evolutivex-voice-interconnector self update --force               # reinstala la misma versión o degrada a una anterior
+evolutivex-voice-interconnector self update --no-setup --yes      # sin provisión y sin confirmación
 ```
 
 **Qué esperar:** resolución de la versión objetivo (sin API, con respaldo), comparación semántica (iguales → `already_up_to_date` sin descargar, éxito con 0), resumen y confirmación, descarga con SHA-256 y arranque verificado en staging, parada del daemon con el binario actual, traspaso al binario nuevo con las preferencias del recibo y cierre `✓ Actualizado de <anterior> a <nueva> en <total>` por stderr. Abre con la cabecera `Actualización desde la versión <anterior>`; las etapas son `Descargando el programa…`, `Verificando la descarga…`, `Deteniendo el daemon…` y `Reemplazando el programa…`, y las descargas del `setup` hijo van anidadas dentro de `Reemplazando el programa…`, sin cabecera ni cierre propios. **`--check` no escribe cabecera ni etapas**: imprime por stdout `Versión instalada: A` y `Versión disponible: B`, y con `--json` emite `{current, latest, update_available, channel, reason}` sin `status`:
@@ -1578,9 +1578,9 @@ Actualización desde la versión 0.47.0
 
 La actualización con reemplazo real (descarga, verificación, traspaso al binario nuevo) cierra con `✓ Actualizado de A a B en <total>`; no se muestra una muestra porque depende de que haya una versión nueva publicada. Sin reinicio automático del daemon: si estaba activo, un aviso indica cómo relanzarlo. Sin instalación → `not_installed` (3) con el one-liner; en canal `homebrew` → `externally_managed` (12) con el comando correcto. Un recibo de instalación ilegible hace fallar el comando (`self_update_failed`) con un mensaje que nombra el fichero. Si la provisión del binario nuevo falla, el programa **queda actualizado** con `reason` `setup_failed` y salida **11**: es un éxito parcial, y el consejo depende de la causa en `models_cause` (con `network_error` basta reintentar con `setup`; con `model_unavailable` o `checksum_mismatch` no). Una versión pedida que no existe en GitHub (404) sale con `release_unavailable` (1), y un fallo del disco local durante la descarga con `io_error` (1).
 
-- **macOS (Homebrew)**: `brew upgrade --cask ai-voice-interconnector`.
+- **macOS (Homebrew)**: `brew upgrade --cask evolutivex-voice-interconnector`.
 
-Los modelos descargados (en la caché de la aplicación, `~/.cache/ai-voice-interconnector/models` en Linux) se reutilizan tal cual.
+Los modelos descargados (en la caché de la aplicación, `~/.cache/evolutivex-voice-interconnector/models` en Linux) se reutilizan tal cual.
 Cada versión del binario fija las revisiones exactas de los modelos que usa
 (`MODEL_REVISIONS`): si tu caché contiene otra revisión, `setup` la detecta como
 no provisionada y descarga la requerida (los archivos que no cambian entre revisiones no se duplican: `snapshots/` los enlaza al mismo blob, con symlinks en Unix y enlaces duros en Windows, salvo en FAT32/exFAT, donde se copian). Tras el reemplazo, el `setup` de la versión nueva poda las revisiones propias obsoletas.
@@ -1596,22 +1596,22 @@ sintetizar varias veces seguidas.
 ### Gestión del daemon
 
 ```bash
-# Iniciar daemon (background; puerto 8765 en loopback por defecto, desviable por instancia con `AVI_DAEMON_PORT`, `0` = efímero)
-ai-voice-interconnector daemon start
+# Iniciar daemon (background; puerto 8765 en loopback por defecto, desviable por instancia con `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT`, `0` = efímero)
+evolutivex-voice-interconnector daemon start
 
 # Ver estado
-ai-voice-interconnector daemon status
-ai-voice-interconnector daemon status --json
+evolutivex-voice-interconnector daemon status
+evolutivex-voice-interconnector daemon status --json
 
 # Reiniciar
-ai-voice-interconnector daemon restart
+evolutivex-voice-interconnector daemon restart
 
 # Detener
-ai-voice-interconnector daemon stop
+evolutivex-voice-interconnector daemon stop
 
 # Auto-reinicio configurable en caso de crash (supervisado)
-ai-voice-interconnector daemon start --auto-restart --max-retries 3
-ai-voice-interconnector daemon serve --auto-restart --max-retries 3
+evolutivex-voice-interconnector daemon start --auto-restart --max-retries 3
+evolutivex-voice-interconnector daemon serve --auto-restart --max-retries 3
 ```
 
 **Qué esperar:** `daemon start` verifica que los modelos estén provisionados, lanza el servidor en segundo plano
@@ -1638,7 +1638,7 @@ Las duraciones son orientativas. Con `--json`, stderr lleva lo mismo y stdout el
 
 Supervisor: con `--auto-restart`, el daemon reintenta hasta `max_retries` (default `3`) tras un crash con backoff `500ms*2^(retries-1)` (0,5 s, 1 s, 2 s…) capado a `4s` y protección por watchdog de supervisión contra bucles de reinicio rápidos; un apagado graceful vía `daemon stop` (`POST /shutdown` + `shutdown_notify`) no reintenta. Tampoco se reintentan los fallos previos a que el daemon esté listo (puerto ocupado, voz inexistente): son de configuración y salen al instante con su código. Sin `--auto-restart`, el daemon es `fail-stop`.
 
-Puerto ocupado: si otro proceso usa o reserva el puerto del daemon, `daemon start`, `daemon restart` y `daemon serve` salen al instante con exit 6 (`port_in_use`) y un mensaje que nombra el puerto. Libera el puerto o arranca el daemon en otro con `AVI_DAEMON_PORT=<puerto>` (`0` = puerto efímero).
+Puerto ocupado: si otro proceso usa o reserva el puerto del daemon, `daemon start`, `daemon restart` y `daemon serve` salen al instante con exit 6 (`port_in_use`) y un mensaje que nombra el puerto. Libera el puerto o arranca el daemon en otro con `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT=<puerto>` (`0` = puerto efímero).
 
 Trazas y logs: `RUST_LOG` (sintaxis de `tracing`) fija el nivel de traza de la CLI y de `daemon serve` y manda sobre los valores por defecto; sin ella, la CLI muestra `warn` y superiores (trazas `info`, como la descarga de `setup`, se piden con `RUST_LOG=info`) y el daemon registra `info` de los crates propios. Cada `daemon start`/`restart` escribe `data/logs/daemon_<pid>_<ms>.log` (con el PID del daemon hijo) y, si el arranque falla, el error termina con `Log del daemon: <ruta>`. El motor de síntesis escribe en `data/logs/qwen3-tts_<pid>_<ms>.log`, y la salida de `voice clone` no se vuelca en la terminal. Se conservan los 10 logs más recientes de cada familia, y un log cuyo PID corresponde a un proceso vivo se conserva siempre.
 
@@ -1655,12 +1655,12 @@ Daemon · 127.0.0.1:8765
 ### Interfaz gráfica (`app`)
 
 ```bash
-ai-voice-interconnector app
+evolutivex-voice-interconnector app
 ```
 
 `app` arranca el daemon si hace falta (o lo reutiliza si ya responde) y abre la interfaz en el navegador predeterminado, en `http://<dirección del daemon>/app/`. Requiere **Chrome o Edge 159 o superior** ya instalado: ese requisito es solo de la interfaz gráfica; la CLI no necesita ningún navegador. Si no se puede abrir el navegador, el comando sale con `browser_unavailable` (exit 1) y nombra la dirección para abrirla a mano; el daemon queda en marcha. Cerrar la pestaña no detiene el daemon.
 
-En la interfaz preparas la voz y el idioma, hablas frente a la cámara escuchando la voz original o artificial mientras la sesión se guarda localmente, y al detenerla revisas la sesión completa, las tomas y los fragmentos para guardarlos como MP4 (original, en vivo, español artificial e inglés artificial) en la carpeta Vídeos del usuario, bajo `AI Voice-InterConnector/<id de sesión>/` (desviable con `AVI_VIDEOS_DIR`). Esos vídeos son tuyos: ni `cleanup` ni `self uninstall` los borran. Mientras una sesión está en vivo o se genera una versión, los motores están reservados y las demás operaciones que los usan se rechazan con `engines_reserved` (exit 6): espera a que termine la operación en curso. El material temporal de las sesiones se borra con `cleanup --sessions` (incluido en `--all`).
+En la interfaz preparas la voz y el idioma, hablas frente a la cámara escuchando la voz original o artificial mientras la sesión se guarda localmente, y al detenerla revisas la sesión completa, las tomas y los fragmentos para guardarlos como MP4 (original, en vivo, español artificial e inglés artificial) en la carpeta Vídeos del usuario, bajo `EvolutiveX Voice-InterConnector/<id de sesión>/` (desviable con `EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR`). Esos vídeos son tuyos: ni `cleanup` ni `self uninstall` los borran. Mientras una sesión está en vivo o se genera una versión, los motores están reservados y las demás operaciones que los usan se rechazan con `engines_reserved` (exit 6): espera a que termine la operación en curso. El material temporal de las sesiones se borra con `cleanup --sessions` (incluido en `--all`).
 
 `daemon restart` comprueba antes que el modelo está provisionado, hace la misma parada unificada seguida del mismo lanzamiento que `daemon start`, con los mismos códigos de fallo, y cierra con el pid nuevo. Sin daemon en marcha, la parada queda omitida:
 
@@ -1694,13 +1694,13 @@ Arranque
 
 ```bash
 # El daemon se usa automáticamente si está disponible
-ai-voice-interconnector speech say --text "Hola" --voice mi_voz
+evolutivex-voice-interconnector speech say --text "Hola" --voice mi_voz
 
 # Forzar modo daemon (falla si el daemon no responde)
-ai-voice-interconnector speech say --text "Hola" --voice mi_voz --daemon
+evolutivex-voice-interconnector speech say --text "Hola" --voice mi_voz --daemon
 
 # Forzar modo directo (sin daemon)
-ai-voice-interconnector speech say --text "Hola" --voice mi_voz --no-daemon
+evolutivex-voice-interconnector speech say --text "Hola" --voice mi_voz --no-daemon
 ```
 
 **Qué esperar** con el daemon activo: `speech say` omite la carga del modelo y
@@ -1731,23 +1731,23 @@ De principio a fin, desde grabar tu voz hasta escucharla sintetizada. Antes de c
 #    habla.wav   - al menos 5 s de habla limpia y continua (se recomiendan 10 s o más; máximo 30 s)
 
 # 2. Clona la voz
-ai-voice-interconnector voice clone --name mi_voz --speech-reference habla.wav
+evolutivex-voice-interconnector voice clone --name mi_voz --speech-reference habla.wav
 # → ✓ Voz mi_voz clonada en 1,5 s   (tras las etapas Lectura, Clonación y Guardado)
 
 # 2b. Con --json, el único artefacto que se guarda
-ai-voice-interconnector voice clone --name mi_voz --speech-reference habla.wav --json
+evolutivex-voice-interconnector voice clone --name mi_voz --speech-reference habla.wav --json
 # → {"name":"mi_voz","speech":"…/voices/mi_voz/reference.qvoice","precomputed":false,"removed_speech":[],"status":"cloned", …claves comunes}
 
 # 3. Verifica que aparece
-ai-voice-interconnector voice list
+evolutivex-voice-interconnector voice list
 # → Voces: default (de fábrica), mi_voz
 
 # 4. Escúchala
-ai-voice-interconnector speech say --text "Hola, esto es una prueba" --voice mi_voz
+evolutivex-voice-interconnector speech say --text "Hola, esto es una prueba" --voice mi_voz
 # → etapas de síntesis + reproducción por los altavoces
 
 # 5. O genera un archivo
-ai-voice-interconnector speech synthesize --text "Hola, esto es una prueba" --label prueba --voice mi_voz
+evolutivex-voice-interconnector speech synthesize --text "Hola, esto es una prueba" --label prueba --voice mi_voz
 # → resultado: <ruta del WAV persistido>; cierre por stderr: ✓ Síntesis completada en 5,2 s · 2,8 s de audio
 ```
 
@@ -1770,7 +1770,7 @@ desde el binario como desde el código fuente. En concreto:
 
 - **Sintaxis idéntica**: no hay flags ni subcomandos exclusivos de una plataforma.
 - **Contrato de salida estable**: los resultados van a stdout y el contexto, las
-  etapas, el cierre, los avisos y los errores a stderr, siempre en UTF-8. Esto hace a `ai-voice-interconnector` consumible por
+  etapas, el cierre, los avisos y los errores a stderr, siempre en UTF-8. Esto hace a `evolutivex-voice-interconnector` consumible por
   scripts de forma idéntica en los tres SO.
 - **Códigos de salida (contrato público congelado)**: un orquestador distingue la
   causa del fallo sin parsear texto en español. Los valores son estables entre SO
@@ -1815,22 +1815,24 @@ de `HF_HUB_CACHE` y `HF_HOME`), y la del directorio del programa, en la
 - **Generación**: 24000 Hz, Mono
 - **Exportación WAV**: 16-bit PCM, 24000 Hz, Mono
 
-## Variables de entorno (`AVI_*`)
+## Variables de entorno (`EVOLUTIVEX_VOICE_INTERCONNECTOR_*`)
 
 Estas variables ajustan el comportamiento de la CLI. Todas son opcionales.
 
 | Variable | Efecto |
 |---|---|
-| `AVI_NO_PROGRESS` | Silencia las **etapas** por stderr: la línea activa, las líneas terminadas y los latidos. Cualquier valor no vacío la activa; el valor vacío no hace nada. **Solo afecta a las etapas**: la línea de contexto, los resultados, el cierre, el envelope `--json` y los códigos de salida no cambian. Útil en un pipeline o en un log donde el progreso estorba. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` | Silencia las **etapas** por stderr: la línea activa, las líneas terminadas y los latidos. Cualquier valor no vacío la activa; el valor vacío no hace nada. **Solo afecta a las etapas**: la línea de contexto, los resultados, el cierre, el envelope `--json` y los códigos de salida no cambian. Útil en un pipeline o en un log donde el progreso estorba. |
 | `NO_COLOR` | Con cualquier valor no vacío, desactiva el color de la salida. Sin ella, el color (verde, rojo, amarillo, atenuado) solo se emite cuando el flujo es una terminal que lo admite; redirigida a un archivo o a una tubería, la salida nunca lleva color. |
-| `AVI_PUSH_TO_TALK_MAX_SECS` | Techo de seguridad de la grabación push-to-talk, en segundos (default 300). Al alcanzarlo, la grabación se detiene y se devuelve lo grabado con exit 0. |
-| `AVI_DAEMON_PORT` | Puerto en el que escucha el daemon. `0` elige un puerto efímero. |
-| `AVI_DATA_DIR` | Directorio de datos de la instancia, para aislar varios equipos en la misma máquina. Una variable de ruta, dirección o URL con bytes no UTF-8 sale con `usage_error` (2) y su nombre; no se ignora en silencio. |
-| `AVI_VIDEOS_DIR` | Carpeta donde la interfaz gráfica guarda los videos exportados. Por defecto es `AI Voice-InterConnector` dentro de la carpeta Videos del usuario. |
-| `AVI_INSTALL_DIR` | Directorio de programa: dónde se instala el ejecutable con sus recursos. La instalación registra el valor efectivo en el recibo, así que la actualización y la desinstalación operan sobre la misma ubicación aunque la variable ya no esté definida. |
-| `AVI_BIN_DIR` | Directorio del enlace que pone el comando en el PATH (solo Unix). Se registra en el recibo igual que `AVI_INSTALL_DIR`. |
-| `AVI_CACHE_DIR` | Contenedor de caché: los modelos van a `$AVI_CACHE_DIR/models` y los temporales a `$AVI_CACHE_DIR/tmp`. |
-| `AVI_DOWNLOAD_BASE_URL` | Base de descarga de releases que usan `self install` y `self update`, para espejos y redes aisladas. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` | Techo de seguridad de la grabación push-to-talk, en segundos (default 300). Al alcanzarlo, la grabación se detiene y se devuelve lo grabado con exit 0. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT` | Puerto en el que escucha el daemon. `0` elige un puerto efímero. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR` | Directorio de datos de la instancia, para aislar varios equipos en la misma máquina. Una variable de ruta, dirección o URL con bytes no UTF-8 sale con `usage_error` (2) y su nombre; no se ignora en silencio. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR` | Carpeta donde la interfaz gráfica guarda los videos exportados. Por defecto es `EvolutiveX Voice-InterConnector` dentro de la carpeta Videos del usuario. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` | Directorio de programa: dónde se instala el ejecutable con sus recursos. La instalación registra el valor efectivo en el recibo, así que la actualización y la desinstalación operan sobre la misma ubicación aunque la variable ya no esté definida. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR` | Directorio del enlace que pone el comando en el PATH (solo Unix). Se registra en el recibo igual que `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` | Contenedor de caché: los modelos van a `$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR/models` y los temporales a `$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR/tmp`. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL` | Base de descarga de releases que usan `self install` y `self update`, para espejos y redes aisladas. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` | Ejecutable del motor de voz que se usa en lugar del incluido. Debe ser un archivo existente; si no, la síntesis falla y el error nombra la variable. |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_VOICE_MODEL_DIR` | Carpeta del modelo de voz que se usa en lugar del que descarga `setup`. Debe ser una carpeta existente; si no, la síntesis falla y el error nombra la variable. |
 | `RUST_LOG` | Filtro de trazas (`info`, `debug`, …). Sin ella, la CLI muestra `warn` y superiores. |
 
 ## Solución de problemas
@@ -1852,12 +1854,12 @@ avisos—, añade `--skip-existing`, que sale con exit 0 y `status` `skipped`.
 
 Todos los errores salen como `Error: <qué pasó>.` y, cuando hay remedio, una línea
 `Solución: <qué hacer>.` con la orden concreta; para un modelo ausente la solución es
-`ai-voice-interconnector setup`. `speech say`, `speech synthesize`, `daemon` y
+`evolutivex-voice-interconnector setup`. `speech say`, `speech synthesize`, `daemon` y
 `translate` exigen los modelos pinneados provisionados, y nunca los descargan por
 sí mismos. Provisiónalos con:
 
 ```bash
-ai-voice-interconnector setup
+evolutivex-voice-interconnector setup
 ```
 
 ### "GLIBC_2.28 not found" (o similar) al ejecutar el binario en Linux
@@ -1889,7 +1891,7 @@ Actualiza macOS: macOS 26 corre en todos los Mac con Apple Silicon.
 Verifica que la voz existe:
 
 ```bash
-ai-voice-interconnector voice list
+evolutivex-voice-interconnector voice list
 ```
 
 ### "Los motores están ocupados" (`engines_reserved`, exit 6)
@@ -1905,7 +1907,7 @@ El daemon arrancó y sirve la interfaz, pero no se pudo lanzar el navegador pred
 `voice clone` no sobrescribe voces por accidente. Si quieres reemplazarla:
 
 ```bash
-ai-voice-interconnector voice clone --name mi_voz --speech-reference habla.wav --force
+evolutivex-voice-interconnector voice clone --name mi_voz --speech-reference habla.wav --force
 ```
 
 Si la voz tiene audios sintetizados guardados, `--force` los borra con ella y pide
@@ -1917,8 +1919,8 @@ confirmación; en un script, añade `--yes`.
 él (instalación incompleta), el comando falla con `model_missing` antes de tocar el store:
 
 ```bash
-ai-voice-interconnector setup
-ai-voice-interconnector voice clone --name mi_voz --speech-reference condicion.wav --force
+evolutivex-voice-interconnector setup
+evolutivex-voice-interconnector voice clone --name mi_voz --speech-reference condicion.wav --force
 ```
 
 ### "La voz 'x' no se puede eliminar." (exit 2)
@@ -1926,12 +1928,12 @@ ai-voice-interconnector voice clone --name mi_voz --speech-reference condicion.w
 La voz de fábrica (`default`) no puede eliminarse con
 `voice remove`: el comando sale con exit 2 y el código `cannot_remove_default`.
 Tampoco puede clonarse encima: `voice clone --name default` sale con exit 2 y el
-código `cannot_clone_default`, porque su contenido es el de fábrica y AVI lo
+código `cannot_clone_default`, porque su contenido es el de fábrica y Voice-InterConnector lo
 restituye en cada uso. Para usar otro sonido, clona tu voz con otro nombre.
 
 ### Sin audio de salida
 
-1. Verifica que `ai-voice-interconnector devices` detecta tu dispositivo y
+1. Verifica que `evolutivex-voice-interconnector devices` detecta tu dispositivo y
    marca una salida con «predeterminada»
 2. Comprueba que el volumen del sistema no está en mute
 3. Verifica que el dispositivo de audio predeterminado es correcto
@@ -1941,7 +1943,7 @@ restituye en cada uso. Para usar otro sonido, clona tu voz con otro nombre.
    audio indica la causa
 
 En un host sin audio puedes seguir usando la síntesis a archivo
-(`ai-voice-interconnector speech synthesize --text T --label L`); ni `setup` ni
+(`evolutivex-voice-interconnector speech synthesize --text T --label L`); ni `setup` ni
 `doctor` dependen del audio.
 
 ### El sistema bloquea el primer arranque (binarios sin firmar)

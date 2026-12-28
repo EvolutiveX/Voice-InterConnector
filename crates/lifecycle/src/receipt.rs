@@ -25,7 +25,7 @@
 //! desinstalación operan sobre las mismas ubicaciones.
 
 use crate::channel::Channel;
-use avi_process::registry::now_rfc3339;
+use evolutivex_voice_interconnector_process::registry::now_rfc3339;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -202,14 +202,14 @@ pub fn parse(text: &str) -> anyhow::Result<InstallReceipt> {
 /// Escribe el recibo de forma atómica: un corte a mitad deja el recibo anterior
 /// intacto.
 pub fn write_to(receipt: &InstallReceipt, program_dir: &Path) -> anyhow::Result<()> {
-    avi_process::write_atomically(
+    evolutivex_voice_interconnector_process::write_atomically(
         &receipt_path(program_dir),
         &serde_json::to_vec_pretty(receipt)?,
     )
 }
 
 /// Inversa de la conversión de instante Unix a fecha civil de
-/// `avi_process::registry::now_rfc3339`, para las pruebas del formato: no hace
+/// `evolutivex_voice_interconnector_process::registry::now_rfc3339`, para las pruebas del formato: no hace
 /// falta ningún crate de fechas para afirmar que lo escrito se puede volver a
 /// leer.
 #[cfg(test)]
@@ -250,18 +250,18 @@ mod tests {
             "0.24.0",
             "x86_64-unknown-linux-gnu",
             Channel::Script,
-            Path::new("/home/ana/.local/opt/ai-voice-interconnector"),
+            Path::new("/home/ana/.local/opt/evolutivex-voice-interconnector"),
             vec![
-                "ai-voice-interconnector".to_string(),
+                "evolutivex-voice-interconnector".to_string(),
                 "evolutivex-voice-engine".to_string(),
             ],
             PathIntegration::unix(
-                PathBuf::from("/home/ana/.local/bin/ai-voice-interconnector"),
+                PathBuf::from("/home/ana/.local/bin/evolutivex-voice-interconnector"),
                 vec![PathBuf::from("/home/ana/.bashrc")],
             ),
             Roots {
-                data_dir: PathBuf::from("/home/ana/.local/share/ai-voice-interconnector"),
-                cache_dir: PathBuf::from("/home/ana/.cache/ai-voice-interconnector"),
+                data_dir: PathBuf::from("/home/ana/.local/share/evolutivex-voice-interconnector"),
+                cache_dir: PathBuf::from("/home/ana/.cache/evolutivex-voice-interconnector"),
             },
         )
     }
@@ -404,8 +404,14 @@ mod tests {
         let _guard = ENV_LOCK.lock().unwrap();
         let dir = scratch("receipt-roots");
         let relocated = dir.join("relocated");
-        std::env::set_var("AVI_DATA_DIR", relocated.join("data"));
-        std::env::set_var("AVI_CACHE_DIR", relocated.join("cache"));
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+            relocated.join("data"),
+        );
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            relocated.join("cache"),
+        );
         let roots = Roots {
             data_dir: crate::data_dir().unwrap(),
             cache_dir: crate::cache_container().unwrap(),
@@ -422,7 +428,7 @@ mod tests {
             crate::target::host_triple(),
             Channel::Script,
             &dir,
-            vec!["ai-voice-interconnector".to_string()],
+            vec!["evolutivex-voice-interconnector".to_string()],
             PathIntegration::none(),
             roots.clone(),
         );
@@ -430,8 +436,8 @@ mod tests {
 
         // La variable desaparece: es el caso cuando el usuario borra su
         // entorno o cambia de máquina el directorio de programa.
-        std::env::remove_var("AVI_DATA_DIR");
-        std::env::remove_var("AVI_CACHE_DIR");
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR");
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR");
         assert_ne!(
             crate::data_dir().unwrap(),
             roots.data_dir,

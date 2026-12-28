@@ -17,14 +17,14 @@
 //! Nada de este módulo escribe en disco: `--check` devuelve estos mismos datos y
 //! es `self update` quien decide no crear el staging.
 
-use avi_shared::target::GITHUB_REPO;
+use evolutivex_voice_interconnector_shared::target::GITHUB_REPO;
 
 use crate::install::compare_versions;
 use crate::{update_fetch, LifecycleError};
 
 /// Variable que sustituye la base de descarga (espejos, redes aisladas, pruebas).
 /// Es contrato de máquina y no se traduce.
-pub const DOWNLOAD_BASE_ENV: &str = "AVI_DOWNLOAD_BASE_URL";
+pub const DOWNLOAD_BASE_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL";
 
 /// Entrada de la resolución: versión instalada del recibo, `--version` opcional y
 /// `--force`.
@@ -111,7 +111,7 @@ pub fn resolve(request: &ResolveRequest, latest: &str) -> Result<Resolution, Lif
     }
 }
 
-/// Base de descarga de releases: `AVI_DOWNLOAD_BASE_URL` si está definida, y si
+/// Base de descarga de releases: `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL` si está definida, y si
 /// no el GitHub del producto.
 pub fn download_base_url() -> String {
     let trimmed = std::env::var_os(DOWNLOAD_BASE_ENV)
@@ -204,7 +204,7 @@ fn is_version_shape(bare: &str) -> bool {
 mod tests {
     use super::*;
     use crate::test_support::{serve_responses, FakeResponse};
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
     /// Petición sobre la instalada 0.23.1, la versión del contrato vigente.
     fn request(installed: &str, explicit: Option<&str>, force: bool) -> ResolveRequest {

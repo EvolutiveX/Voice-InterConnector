@@ -7,7 +7,7 @@ complejidad: sin subcomandos, sin argumentos posicionales, no modifica estado
 y no depende del daemon.
 
 Implementación: `handle_devices` (`src/main.rs`), que delega el informe a
-`avi_audio::get_devices_json` (`crates/audio/src/lib.rs`), apoyado en
+`evolutivex_voice_interconnector_audio::get_devices_json` (`crates/audio/src/lib.rs`), apoyado en
 `AudioService::list_output_devices`, `AudioService::default_input` y
 `AudioService::default_output` (`crates/audio/src/lib.rs`).
 
@@ -16,7 +16,7 @@ Implementación: `handle_devices` (`src/main.rs`), que delega el informe a
 ## Superficie CLI
 
 ```
-ai-voice-interconnector devices [--json]
+evolutivex-voice-interconnector devices [--json]
 ```
 
 | Flag | Tipo | Default | Descripción |
@@ -74,7 +74,7 @@ Ningún valor se inventa: lo que el backend no expone queda como `null` en
 handle_devices(json_mode)
     │
     ▼
-avi_audio::get_devices_json()          ← crates/audio/src/lib.rs
+evolutivex_voice_interconnector_audio::get_devices_json()          ← crates/audio/src/lib.rs
     │  AudioService::new() → list_output_devices(), default_input(), default_output()
     │  mapea cada AudioDevice a {"id", "name", "latency": latency_ms / 1000.0},
     │  con "name" y "latency" a null cuando el backend no los expone, y cada
@@ -177,6 +177,6 @@ verifica prerrequisitos: es completamente offline y autónomo.
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector devices          # lista en texto plano
-ai-voice-interconnector --json devices   # payload legible por máquina
+evolutivex-voice-interconnector devices          # lista en texto plano
+evolutivex-voice-interconnector --json devices   # payload legible por máquina
 ```

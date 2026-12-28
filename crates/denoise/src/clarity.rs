@@ -13,7 +13,7 @@
 //! varía entre personas, se lleva al del habla media. Una muestra que ya suena
 //! clara sale intacta.
 
-use avi_core::ENGINE_SAMPLE_RATE;
+use evolutivex_voice_interconnector_core::ENGINE_SAMPLE_RATE;
 use rustfft::num_complex::Complex32;
 use rustfft::FftPlanner;
 use std::f32::consts::PI;

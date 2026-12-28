@@ -7,7 +7,7 @@
 /// Lanza el daemon en segundo plano desacoplado del proceso padre.
 ///
 /// El daemon hijo **solo hereda los handles declarados**. En Windows el
-/// lanzamiento usa `STARTUPINFOEX` con lista explícita (`avi-process`): la
+/// lanzamiento usa `STARTUPINFOEX` con lista explícita (`evolutivex-voice-interconnector-process`): la
 /// entrada nula y el fichero de registro viajan al hijo; el pipe de captura
 /// del lanzador, los sockets y cualquier otro handle heredable del padre no
 /// llegan al daemon por construcción. En Unix el hijo se bifurca y ejecuta con
@@ -40,7 +40,7 @@ pub fn spawn_background(
     warm_voice: &str,
     ready_file: Option<&std::path::Path>,
     log: std::fs::File,
-) -> anyhow::Result<avi_process::RestrictedChild> {
+) -> anyhow::Result<evolutivex_voice_interconnector_process::RestrictedChild> {
     let exe = std::env::current_exe()?;
     let mut args = vec![String::from("daemon"), String::from("serve")];
     if auto_restart {
@@ -63,48 +63,49 @@ pub fn spawn_background(
         // CREATE_NEW_PROCESS_GROUP: grupo propio.
         // La herencia queda restringida a la lista explícita (registro del
         // daemon); el pipe del lanzador no viaja al hijo por construcción.
-        let request = avi_process::RestrictedSpawnRequest {
+        let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
             program: exe,
             args,
-            stdin: avi_process::StdinSpec::Null,
+            stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
             stderr_file: log.try_clone()?,
             stdout_file: log,
-            creation_flags: avi_process::CREATE_NO_WINDOW | avi_process::CREATE_NEW_PROCESS_GROUP,
+            creation_flags: evolutivex_voice_interconnector_process::CREATE_NO_WINDOW
+                | evolutivex_voice_interconnector_process::CREATE_NEW_PROCESS_GROUP,
             extra_allowed: Vec::new(),
         };
-        Ok(avi_process::spawn_with_allowlist(request)?)
+        Ok(evolutivex_voice_interconnector_process::spawn_with_allowlist(request)?)
     }
 
     #[cfg(unix)]
     {
-        let request = avi_process::RestrictedSpawnRequest {
+        let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
             program: exe,
             args,
-            stdin: avi_process::StdinSpec::Null,
+            stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
             stderr_file: log.try_clone()?,
             stdout_file: log,
             creation_flags: 0,
             extra_allowed: Vec::new(),
         };
-        Ok(avi_process::spawn_with_allowlist(request)?)
+        Ok(evolutivex_voice_interconnector_process::spawn_with_allowlist(request)?)
     }
 }
 
 /// Viveza real de un PID a nivel de sistema (sin probe HTTP ni pidfile).
 ///
-/// Delega en la primitiva exacta de `avi-process` (Windows: `OpenProcess` +
+/// Delega en la primitiva exacta de `evolutivex-voice-interconnector-process` (Windows: `OpenProcess` +
 /// `GetExitCodeProcess`; Unix: `libc::kill(pid, 0)`), sin lanzar `tasklist` ni
 /// `kill` externos: una comparación por texto sobre la salida de `tasklist`
 /// daría por vivo al PID 12 si existe el 112. `0` nunca está vivo.
 /// Bloqueante y breve: apto para el handler de Ctrl+C y para los bucles de
 /// verificación con deadline de las paradas.
 pub fn pid_alive(pid: u32) -> bool {
-    avi_process::pid_alive_exact(pid)
+    evolutivex_voice_interconnector_process::pid_alive_exact(pid)
 }
 
 /// Mata el árbol preciso por PID: Windows `taskkill /F /T /PID` (mata el árbol);
 /// Unix `libc::kill` con `SIGKILL` al grupo (`-<pid>`, el daemon es líder de
-/// sesión por `setsid`) y luego al PID, vía la primitiva de `avi-process`.
+/// sesión por `setsid`) y luego al PID, vía la primitiva de `evolutivex-voice-interconnector-process`.
 /// No toca pidfile ni verifica: el llamante combina con `pid_alive` y deadline.
 /// Nunca mata el PID 0 ni un PID que no cabe en `pid_t` (guarda en la
 /// primitiva); la guarda contra auto-muerte (`pid != proceso propio` para la
@@ -112,7 +113,7 @@ pub fn pid_alive(pid: u32) -> bool {
 /// ese PID: el residente tiene su propia sesión y se reclama por su PID
 /// registrado.
 pub fn kill_tree_by_pid(pid: u32) -> bool {
-    avi_process::kill_tree_by_pid_exact(pid)
+    evolutivex_voice_interconnector_process::kill_tree_by_pid_exact(pid)
 }
 
 /// Espera bloqueante a la muerte del PID hasta el deadline (sondeo 100 ms).
@@ -144,7 +145,7 @@ mod tests {
 
     /// La viveza es del PID exacto: el propio está vivo y el 0 no.
     ///
-    /// La primitiva exacta de `avi-process` (`OpenProcess` +
+    /// La primitiva exacta de `evolutivex-voice-interconnector-process` (`OpenProcess` +
     /// `GetExitCodeProcess`, vivo solo si `STILL_ACTIVE`) consulta el PID
     /// puntual y no compara texto: preguntar por el PID 12 no se confunde con
     /// el 112, cuya cadena lo contiene.
@@ -165,16 +166,17 @@ mod tests {
     fn unix_child_is_group_leader() {
         // Registro anónimo: el sistema lo retira al soltar el último manejador.
         let log_file = tempfile::tempfile().expect("debe crear el registro");
-        let request = avi_process::RestrictedSpawnRequest {
+        let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
             program: std::path::PathBuf::from("sleep"),
             args: vec![String::from("30")],
-            stdin: avi_process::StdinSpec::Null,
+            stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
             stderr_file: log_file.try_clone().expect("debe clonar el registro"),
             stdout_file: log_file,
             creation_flags: 0,
             extra_allowed: Vec::new(),
         };
-        let mut child = avi_process::spawn_with_allowlist(request).expect("debe lanzar al hijo");
+        let mut child = evolutivex_voice_interconnector_process::spawn_with_allowlist(request)
+            .expect("debe lanzar al hijo");
         let pid = child.id() as i32;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         loop {

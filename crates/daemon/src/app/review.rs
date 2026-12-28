@@ -24,18 +24,18 @@ use axum::{Json, Router};
 use serde_json::{json, Value};
 use tokio::io::{AsyncReadExt as _, AsyncSeekExt as _};
 
-use avi_core::engine::VoiceActivityDetector;
-use avi_core::VoiceSelection;
-use avi_session::events::{InputLanguage, OutputMode};
-use avi_session::export::{
+use evolutivex_voice_interconnector_core::engine::VoiceActivityDetector;
+use evolutivex_voice_interconnector_core::VoiceSelection;
+use evolutivex_voice_interconnector_session::events::{InputLanguage, OutputMode};
+use evolutivex_voice_interconnector_session::export::{
     calibrate, check_selection, decode_video_audio, phrase_cut_warnings, plan_artificial_track,
     plan_live_track, plan_original, read_pcm, recorded_calibration, render_mp4, resample_to_16k,
     segments_from_events, PhraseWarning, SelectionBoundary, TrackPlan,
 };
-use avi_session::generation::{
+use evolutivex_voice_interconnector_session::generation::{
     GenerationExecutor, GenerationJob, GenerationQueue, GenerationStage, GenerationVersion,
 };
-use avi_store::{SessionId, SessionMeta, SessionStatus};
+use evolutivex_voice_interconnector_store::{SessionId, SessionMeta, SessionStatus};
 
 use crate::reservation::GenerationLease;
 use crate::{engines_reserved_response, with_sv, DaemonState};
@@ -89,7 +89,7 @@ pub struct GenerationService {
 }
 
 impl GenerationService {
-    pub fn new(store: avi_store::SessionStore) -> Result<Self, String> {
+    pub fn new(store: evolutivex_voice_interconnector_store::SessionStore) -> Result<Self, String> {
         let state_link: Arc<Mutex<Option<Weak<DaemonState>>>> = Arc::new(Mutex::new(None));
         let link = state_link.clone();
         let executor: GenerationExecutor =
@@ -339,7 +339,7 @@ fn execute_generation(
     if cancel.load(Ordering::SeqCst) {
         return Err("interrupted".to_string());
     }
-    let dest_dir = avi_shared::paths::videos_dir()
+    let dest_dir = evolutivex_voice_interconnector_shared::paths::videos_dir()
         .map_err(|_| "io_error".to_string())?
         .join(session_id.as_str());
     render_mp4(
@@ -369,7 +369,7 @@ impl DaemonState {
         } else {
             "ffmpeg"
         };
-        avi_shared::paths::program_dir()
+        evolutivex_voice_interconnector_shared::paths::program_dir()
             .map(|dir| dir.join(name))
             .map_err(|_| "io_error".to_string())
     }
@@ -495,7 +495,10 @@ fn version_json(version: &GenerationVersion) -> Value {
     })
 }
 
-fn persisted_version_json(meta: &SessionMeta, version: &avi_store::SessionVersion) -> Value {
+fn persisted_version_json(
+    meta: &SessionMeta,
+    version: &evolutivex_voice_interconnector_store::SessionVersion,
+) -> Value {
     version_json(&GenerationVersion {
         gid: version.gid.clone(),
         session_id: meta.id.as_str().to_string(),
@@ -846,14 +849,16 @@ fn detector_for_check(state: &DaemonState) -> Option<Box<dyn VoiceActivityDetect
     }
     #[cfg(feature = "native-stt")]
     {
-        use avi_core::VadModel as _;
+        use evolutivex_voice_interconnector_core::VadModel as _;
         let dir = state
             .model_store
-            .model_dir(avi_shared::paths::SILERO_VAD_MODEL);
-        avi_stt::SileroVadModel::new(dir.join(avi_shared::paths::SILERO_VAD_MODEL_FILE))
-            .ok()?
-            .detector()
-            .ok()
+            .model_dir(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL);
+        evolutivex_voice_interconnector_stt::SileroVadModel::new(
+            dir.join(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL_FILE),
+        )
+        .ok()?
+        .detector()
+        .ok()
     }
     #[cfg(not(feature = "native-stt"))]
     None

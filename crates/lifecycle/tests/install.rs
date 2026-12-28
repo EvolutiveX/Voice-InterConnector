@@ -38,10 +38,10 @@ mod listing;
 mod net;
 mod support;
 
-use avi_core::exit_codes::ExitCode;
-use avi_lifecycle::install::{self, Mode};
-use avi_lifecycle::receipt::{self, PathIntegration};
 use bundle::place;
+use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+use evolutivex_voice_interconnector_lifecycle::install::{self, Mode};
+use evolutivex_voice_interconnector_lifecycle::receipt::{self, PathIntegration};
 use inert::Inert;
 use std::path::Path;
 use support::Sandbox;
@@ -61,10 +61,14 @@ async fn install_twice_is_idempotent() {
         .expect("la primera instalación se completa");
     assert_eq!(first.mode, Mode::Install);
     assert_eq!(first.status, "installed");
-    assert_eq!(first.models, avi_lifecycle::install::ModelsState::Skipped);
+    assert_eq!(
+        first.models,
+        evolutivex_voice_interconnector_lifecycle::install::ModelsState::Skipped
+    );
 
     // El bundle llegó al directorio de programa y el recibo está escrito.
-    let section = avi_lifecycle::manifest::target_section(&env.target).unwrap();
+    let section =
+        evolutivex_voice_interconnector_lifecycle::manifest::target_section(&env.target).unwrap();
     for relative in &section.required {
         assert!(
             place(&sandbox.program_dir, relative).is_file(),
@@ -75,8 +79,11 @@ async fn install_twice_is_idempotent() {
         .expect("se lee el recibo")
         .expect("el recibo existe tras instalar");
     assert_eq!(receipt.version, "0.24.0");
-    assert_eq!(receipt.app, "ai-voice-interconnector");
-    assert_eq!(receipt.channel, avi_lifecycle::channel::Channel::Script);
+    assert_eq!(receipt.app, "evolutivex-voice-interconnector");
+    assert_eq!(
+        receipt.channel,
+        evolutivex_voice_interconnector_lifecycle::channel::Channel::Script
+    );
     assert_eq!(receipt.roots.data_dir, sandbox.data_dir);
     assert_eq!(receipt.roots.cache_dir, sandbox.cache_dir);
     assert_eq!(
@@ -94,7 +101,10 @@ async fn install_twice_is_idempotent() {
     if cfg!(unix) {
         assert!(integration.modify_path, "en Unix se modifica el `PATH`");
         let link = integration.symlink.as_ref().expect("el enlace se registra");
-        assert_eq!(link, &sandbox.bin_dir.join("ai-voice-interconnector"));
+        assert_eq!(
+            link,
+            &sandbox.bin_dir.join("evolutivex-voice-interconnector")
+        );
         let blocks = integration
             .profile_blocks
             .as_ref()
@@ -104,7 +114,8 @@ async fn install_twice_is_idempotent() {
         assert_eq!(blocks[0], profile);
         let text = std::fs::read_to_string(&profile).expect("el perfil existe");
         assert_eq!(
-            text.matches(avi_lifecycle::path_unix::BLOCK_BEGIN).count(),
+            text.matches(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_BEGIN)
+                .count(),
             1,
             "un solo bloque delimitado: {text}"
         );
@@ -187,7 +198,8 @@ async fn install_twice_is_idempotent() {
     if cfg!(unix) {
         let text = std::fs::read_to_string(sandbox.home.join(".profile")).unwrap();
         assert_eq!(
-            text.matches(avi_lifecycle::path_unix::BLOCK_BEGIN).count(),
+            text.matches(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_BEGIN)
+                .count(),
             1,
             "el bloque de perfil no se duplicó: {text}"
         );
@@ -210,8 +222,10 @@ async fn install_sets_bundled_ffmpeg_executable() {
 
     let sandbox = Sandbox::new("ffmpeg-mode");
     let exe = sandbox.write_bundle(&sandbox.staging());
-    let section = avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-        .expect("el target del host tiene sección en el manifiesto");
+    let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+    )
+    .expect("el target del host tiene sección en el manifiesto");
     assert!(section.required.iter().any(|relative| relative == "ffmpeg"));
 
     install::install(
@@ -288,9 +302,11 @@ async fn repair_from_inside_program_dir_copies_nothing() {
     }
     // Y se marca el bundle colocado para que un copiado se note.
     let placed = sandbox.program_dir.join(
-        avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-            .unwrap()
-            .executable,
+        evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+            evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+        )
+        .unwrap()
+        .executable,
     );
     let before = std::fs::metadata(&placed)
         .and_then(|m| m.modified())
@@ -331,14 +347,18 @@ async fn repair_from_inside_program_dir_copies_nothing() {
         let profile = sandbox.home.join(".profile");
         let text = std::fs::read_to_string(&profile).expect("el perfil se volvió a escribir");
         assert_eq!(
-            text.matches(avi_lifecycle::path_unix::BLOCK_BEGIN).count(),
+            text.matches(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_BEGIN)
+                .count(),
             1,
             "el bloque se reaplicó una sola vez"
         );
     }
     assert_eq!(
         install::closing_action(&env, repair.mode),
-        format!("{} 0.24.0 reparado", avi_lifecycle::APP_NAME),
+        format!(
+            "{} 0.24.0 reparado",
+            evolutivex_voice_interconnector_lifecycle::APP_NAME
+        ),
         "el cierre dice que fue una reparación"
     );
     assert!(
@@ -369,8 +389,10 @@ async fn bundle_outside_program_parent_is_installed_from_own_staging_copy() {
     .await
     .expect("la instalación desde un bundle ajeno se completa");
 
-    let section =
-        avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple()).unwrap();
+    let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+    )
+    .unwrap();
     for relative in &section.required {
         assert!(
             place(&sandbox.program_dir, relative).is_file(),
@@ -386,7 +408,7 @@ async fn bundle_outside_program_parent_is_installed_from_own_staging_copy() {
         .unwrap()
         .flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())
-        .filter(|n| n.starts_with(".ai-voice-interconnector-staging-"))
+        .filter(|n| n.starts_with(".evolutivex-voice-interconnector-staging-"))
         .collect();
     assert!(leftovers.is_empty(), "staging sin borrar: {leftovers:?}");
 }
@@ -400,9 +422,11 @@ async fn bundle_without_required_files_is_rejected() {
     // Un "bundle" con el ejecutable y nada más: es el caso de `target/release`, que
     // el flujo de la instalación nombra explícitamente.
     let exe = sandbox.staging().join(
-        avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-            .unwrap()
-            .executable,
+        evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+            evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+        )
+        .unwrap()
+        .executable,
     );
     std::fs::create_dir_all(sandbox.staging()).expect("se crea el staging");
     std::fs::write(&exe, "binario suelto\n").expect("se escribe el ejecutable");
@@ -421,7 +445,7 @@ async fn bundle_without_required_files_is_rejected() {
     // pero los que la tabla de reasons declara viajan dentro como `LifecycleError`, que
     // es lo que el envelope emite.
     let failure = err
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .unwrap_or_else(|| panic!("el fallo declara un `reason`: {err:#}"));
     assert_eq!(failure.reason, "bundle_invalid");
     assert_eq!(
@@ -541,7 +565,7 @@ async fn foreign_path_is_conflict_and_installs_nothing() {
     }
     let sandbox = Sandbox::new("conflict");
     let exe = sandbox.write_bundle(&sandbox.staging());
-    let busy = sandbox.bin_dir.join("ai-voice-interconnector");
+    let busy = sandbox.bin_dir.join("evolutivex-voice-interconnector");
     std::fs::write(&busy, "no soy un enlace\n").expect("se ocupa la ruta del enlace");
 
     let err = install::install(
@@ -553,7 +577,7 @@ async fn foreign_path_is_conflict_and_installs_nothing() {
     .await
     .expect_err("una ruta ajena es conflicto");
     let failure = err
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .unwrap_or_else(|| panic!("el fallo declara un `reason`: {err:#}"));
     assert_eq!(failure.reason, "path_conflict");
     assert_eq!(
@@ -579,7 +603,7 @@ async fn foreign_path_is_conflict_and_installs_nothing() {
     assert!(
         sandbox
             .program_dir
-            .join(avi_lifecycle::uninstall::executable_name_default())
+            .join(evolutivex_voice_interconnector_lifecycle::uninstall::executable_name_default())
             .is_file(),
         "el bundle quedó colocado en el directorio de programa: el conflicto es de la \
          integración del PATH, no de la colocación"
@@ -599,8 +623,8 @@ fn state(root: &Path) -> Vec<String> {
         .into_iter()
         .filter(|e| {
             ![
-                avi_lifecycle::LIFECYCLE_LOCK_NAME,
-                avi_lifecycle::LIFECYCLE_GATE_NAME,
+                evolutivex_voice_interconnector_lifecycle::LIFECYCLE_LOCK_NAME,
+                evolutivex_voice_interconnector_lifecycle::LIFECYCLE_GATE_NAME,
             ]
             .contains(&e.rsplit('/').next().unwrap_or_default())
         })
@@ -616,8 +640,9 @@ async fn install_honors_and_releases_the_lifecycle_lock() {
     let exe = sandbox.write_bundle(&sandbox.staging());
     let env = sandbox.install_env(&exe);
 
-    let usage = avi_lifecycle::lock::acquire_shared(&sandbox.program_dir)
-        .expect("el comando de uso toma el bloqueo compartido");
+    let usage =
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_shared(&sandbox.program_dir)
+            .expect("el comando de uso toma el bloqueo compartido");
     let before = state(&sandbox.root);
     let err = install::install(
         &env,
@@ -628,7 +653,7 @@ async fn install_honors_and_releases_the_lifecycle_lock() {
     .await
     .expect_err("la instalación no corre con un uso en curso");
     let failure = err
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .unwrap_or_else(|| panic!("el fallo declara un `reason`: {err:#}"));
     assert_eq!(failure.reason, "lifecycle_locked");
     assert_eq!(state(&sandbox.root), before, "nada modificado");
@@ -643,7 +668,7 @@ async fn install_honors_and_releases_the_lifecycle_lock() {
     .await
     .expect("sin uso en curso la instalación se completa");
     drop(
-        avi_lifecycle::lock::acquire_exclusive(&sandbox.program_dir)
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_exclusive(&sandbox.program_dir)
             .expect("al terminar, el bloqueo exclusivo queda libre"),
     );
 }
@@ -653,24 +678,29 @@ async fn install_honors_and_releases_the_lifecycle_lock() {
 #[cfg(windows)]
 #[derive(Default)]
 struct RecordingRemover {
-    scheduled: std::sync::Mutex<Vec<(std::path::PathBuf, avi_process::OwnerToken)>>,
+    scheduled: std::sync::Mutex<
+        Vec<(
+            std::path::PathBuf,
+            evolutivex_voice_interconnector_process::OwnerToken,
+        )>,
+    >,
 }
 
 #[cfg(windows)]
-impl avi_lifecycle::removal::PathRemover for RecordingRemover {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for RecordingRemover {
     fn remove_now(&self, _path: &Path) -> anyhow::Result<()> {
         anyhow::bail!("en uso")
     }
     fn schedule(
         &self,
         path: &Path,
-        wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
+        wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
         self.scheduled
             .lock()
             .unwrap()
             .push((path.to_path_buf(), wait.clone()));
-        Ok(avi_process::Scheduling::Detached)
+        Ok(evolutivex_voice_interconnector_process::Scheduling::Detached)
     }
 }
 
@@ -721,9 +751,11 @@ async fn install_retires_the_parked_dir_once() {
     assert_eq!(wait, &env.parked_holder, "espera al proceso que lo retiene");
     assert_eq!(
         outcome.parked,
-        Some(avi_lifecycle::removal::Retirement::Scheduled(
-            avi_process::Scheduling::Detached
-        ))
+        Some(
+            evolutivex_voice_interconnector_lifecycle::removal::Retirement::Scheduled(
+                evolutivex_voice_interconnector_process::Scheduling::Detached
+            )
+        )
     );
 }
 
@@ -741,7 +773,7 @@ async fn install_writes_the_block_to_every_detected_startup_file() {
     support::write(&bash_profile, "# bash\n");
     let exe = sandbox.write_bundle(&sandbox.staging());
     let mut env = sandbox.install_env(&exe);
-    env.shell = avi_lifecycle::path_unix::Shell::Zsh;
+    env.shell = evolutivex_voice_interconnector_lifecycle::path_unix::Shell::Zsh;
 
     let outcome = install::install(
         &env,
@@ -760,7 +792,8 @@ async fn install_writes_the_block_to_every_detected_startup_file() {
     for file in [&zshrc, &bash_profile] {
         let text = std::fs::read_to_string(file).unwrap();
         assert_eq!(
-            text.matches(avi_lifecycle::path_unix::BLOCK_BEGIN).count(),
+            text.matches(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_BEGIN)
+                .count(),
             1,
             "un bloque en {}: {text}",
             file.display()
@@ -797,7 +830,7 @@ async fn install_rolls_back_the_startup_files_when_one_fails() {
     std::fs::create_dir_all(&zshrc).unwrap();
     let exe = sandbox.write_bundle(&sandbox.staging());
     let mut env = sandbox.install_env(&exe);
-    env.shell = avi_lifecycle::path_unix::Shell::Zsh;
+    env.shell = evolutivex_voice_interconnector_lifecycle::path_unix::Shell::Zsh;
 
     let error = install::install(
         &env,
@@ -809,7 +842,7 @@ async fn install_rolls_back_the_startup_files_when_one_fails() {
     .expect_err("un directorio donde va el `.zshrc` aborta la instalación");
 
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo es un `LifecycleError`");
     assert_eq!(failure.reason, "io_error");
     assert!(failure.message.contains(".zshrc"), "{}", failure.message);
@@ -821,7 +854,7 @@ async fn install_rolls_back_the_startup_files_when_one_fails() {
     assert!(
         sandbox
             .bin_dir
-            .join("ai-voice-interconnector")
+            .join("evolutivex-voice-interconnector")
             .symlink_metadata()
             .is_err(),
         "el enlace que creó la instalación abortada se retira"

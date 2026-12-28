@@ -63,7 +63,7 @@ describe("PlayedClock", () => {
     // Inicio programado 10.5 s; ahora corregido = 12 + 0 + 0.042 = 12.042 ≥ 10.5.
     clock.registerStart(7, 10.5);
     expect(emitted).toEqual([[7, Math.round((10.5 - 2.0) * 48000)]]);
-    const [record] = (globalThis as unknown as { __aviPlayedLog: PlayedRecord[] }).__aviPlayedLog;
+    const [record] = (globalThis as unknown as { __playedLog: PlayedRecord[] }).__playedLog;
     expect(record.latencyApplied).toBeCloseTo(0.042);
     expect(record.reportedSample).toBe(408000);
     expect(record.correctedNow).toBeCloseTo(12.042);

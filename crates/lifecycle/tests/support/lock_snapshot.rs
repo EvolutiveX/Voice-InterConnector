@@ -19,8 +19,8 @@ pub fn state_without_lock(sandbox: &Sandbox) -> Vec<(String, u64)> {
         .into_iter()
         .filter(|(path, _)| {
             ![
-                avi_lifecycle::LIFECYCLE_LOCK_NAME,
-                avi_lifecycle::LIFECYCLE_GATE_NAME,
+                evolutivex_voice_interconnector_lifecycle::LIFECYCLE_LOCK_NAME,
+                evolutivex_voice_interconnector_lifecycle::LIFECYCLE_GATE_NAME,
             ]
             .contains(&path.rsplit('/').next().unwrap_or_default())
         })

@@ -4,7 +4,7 @@
 // Copyright (c) 2026 Cristián Rojas Arredondo.
 // SPDX-License-Identifier: MPL-2.0
 
-//! Arnés común de las pruebas de integración de `avi-lifecycle`.
+//! Arnés común de las pruebas de integración de `evolutivex-voice-interconnector-lifecycle`.
 //!
 //! Cada archivo de `tests/` es un crate distinto que incluye este módulo con
 //! `mod support;`, y un helper que algún crate no usa sería código muerto en él. Por
@@ -24,16 +24,16 @@
 //!
 //! 1. **Pasa las rutas como dato** en `install::Env`, `cleanup::Roots` y
 //!    `uninstall::Env`, que es como las reciben en producción.
-//! 2. **Declara las variables de reubicación** (`AVI_INSTALL_DIR`, `AVI_BIN_DIR`,
-//!    `AVI_DATA_DIR` y `AVI_CACHE_DIR`) apuntando al sandbox con `seed_env`, del módulo
+//! 2. **Declara las variables de reubicación** (`EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`, `EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR`,
+//!    `EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR` y `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR`) apuntando al sandbox con `seed_env`, del módulo
 //!    `process_env`, para que lo que el motor resuelve por el entorno —`ModelStore::new()`
 //!    en los pasos 4 y 11 de la instalación— caiga dentro del sandbox y no en la máquina
 //!    que ejecuta la puerta. Si las dos mitades divergieran, la prueba estaría afirmando
 //!    el sandbox y no el motor.
 //!
-//! La raíz de modelos tiene dos modos, y la diferencia no es cosmética: `AVI_CACHE_DIR`
-//! **tiene precedencia** sobre `HF_HUB_CACHE` y `HF_HOME` en `avi-store`, así que el
-//! modo compartido se declara **quitando** `AVI_CACHE_DIR` y apuntando `HF_HUB_CACHE`.
+//! La raíz de modelos tiene dos modos, y la diferencia no es cosmética: `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR`
+//! **tiene precedencia** sobre `HF_HUB_CACHE` y `HF_HOME` en `evolutivex-voice-interconnector-store`, así que el
+//! modo compartido se declara **quitando** `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` y apuntando `HF_HUB_CACHE`.
 //! Un sandbox que pusiera las dos cosas estaría probando la raíz exclusiva y declararía
 //! `shared_models_dir` sobre una ruta que la regla de recursos compartidos nunca
 //! protege.
@@ -48,10 +48,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Variables de entorno de reubicación que el sandbox declara o borra según el modo.
 const ROOT_VARS: [&str; 6] = [
-    "AVI_INSTALL_DIR",
-    "AVI_BIN_DIR",
-    "AVI_DATA_DIR",
-    "AVI_CACHE_DIR",
+    "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+    "EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR",
+    "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+    "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
     "HF_HUB_CACHE",
     "HF_HOME",
 ];
@@ -72,7 +72,7 @@ pub struct Sandbox {
     /// caché.
     pub app_dir: PathBuf,
     pub data_dir: PathBuf,
-    /// Contenedor de caché: es lo que registra el recibo y lo que `AVI_CACHE_DIR`
+    /// Contenedor de caché: es lo que registra el recibo y lo que `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR`
     /// nombra en modo exclusivo.
     pub cache_dir: PathBuf,
     /// Raíz de modelos. En modo exclusivo es `<cache_dir>/models`; en modo
@@ -137,7 +137,7 @@ impl Sandbox {
             .unwrap_or_default();
         std::env::temp_dir().join(format!(
             "{}{tag}-{}-{n}",
-            avi_shared::paths::LIFECYCLE_SANDBOX_PREFIX,
+            evolutivex_voice_interconnector_shared::paths::LIFECYCLE_SANDBOX_PREFIX,
             std::process::id()
         ))
     }
@@ -162,7 +162,7 @@ impl Sandbox {
         };
         Self {
             tag: tag.to_string(),
-            program_dir: opt.join(avi_lifecycle::APP_NAME),
+            program_dir: opt.join(evolutivex_voice_interconnector_lifecycle::APP_NAME),
             bin_dir: home.join(".local").join("bin"),
             data_dir: app_dir.join("data"),
             app_dir,
@@ -175,7 +175,7 @@ impl Sandbox {
             #[cfg(windows)]
             registry_subkey: format!(
                 r"Software\{}{}-{tag}",
-                avi_shared::paths::LIFECYCLE_SANDBOX_KEY_PREFIX,
+                evolutivex_voice_interconnector_shared::paths::LIFECYCLE_SANDBOX_KEY_PREFIX,
                 std::process::id()
             ),
             root,
@@ -193,12 +193,12 @@ impl Sandbox {
     /// que en producción no existe. Las pruebas que las necesitan las crean al escribir el
     /// estado o al instalar.
     ///
-    /// Fija también `AVI_DAEMON_PORT` a `0`: `cleanup::run` detiene el daemon en ese
+    /// Fija también `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT` a `0`: `cleanup::run` detiene el daemon en ese
     /// puerto, y el `0` no apunta a ningún daemon real, así que ninguna prueba conecta
     /// con el del usuario. El valor es constante, así que escribirlo desde pruebas
     /// concurrentes no altera el resultado.
     pub fn create_directories(&self) {
-        std::env::set_var("AVI_DAEMON_PORT", "0");
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT", "0");
         for dir in [
             self.program_dir
                 .parent()

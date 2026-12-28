@@ -44,7 +44,7 @@ pub enum OutputMode {
 }
 
 /// Idioma que habla el usuario en la entrada.
-pub use avi_core::engine::InputLanguage;
+pub use evolutivex_voice_interconnector_core::engine::InputLanguage;
 
 /// Acción de una marca de toma.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -8,7 +8,7 @@
 //!
 //! CLASE DECLARADA: contratos y recursos reales de solo lectura, con estado global
 //! por proceso y cerrojos específicos para barridos de recursos compartidos.
-//! Levanta el `Router` de Axum vía [`avi_daemon::build_router_with_state`] y lo
+//! Levanta el `Router` de Axum vía [`evolutivex_voice_interconnector_daemon::build_router_with_state`] y lo
 //! ejerce con `tower::ServiceExt::oneshot` (sin abrir socket TCP real), comparando
 //! cada respuesta contra fixtures fijas en `tests/golden/` de la raíz del repo.
 //! Detecta regresiones de contrato (formato JSON, `schema_version`, textos de
@@ -23,7 +23,7 @@
 //!
 //! Las pruebas de recursos consultan la caché heredada en solo lectura; los
 //! casos que requieren ausencia de modelos viven en un target de integración
-//! separado con una caché temporal propia. `AVI_CACHE_DIR` no se cambia aquí.
+//! separado con una caché temporal propia. `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` no se cambia aquí.
 //!
 //! Las pruebas de contrato usan `DaemonState::for_contract_tests`: arma el
 //! estado común sin cargar inferencia STT ni CT2. El constructor de producción
@@ -45,15 +45,15 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
 
-use avi_daemon::{build_router_with_state, DaemonState, WarmState};
-use avi_store::{SpeechStore, VoiceStore};
+use evolutivex_voice_interconnector_daemon::{build_router_with_state, DaemonState, WarmState};
+use evolutivex_voice_interconnector_store::{SpeechStore, VoiceStore};
 
 /// Nombre de voz de prueba ya validado.
-fn vn(raw: &str) -> avi_store::VoiceName {
-    avi_store::VoiceName::parse(raw).unwrap()
+fn vn(raw: &str) -> evolutivex_voice_interconnector_store::VoiceName {
+    evolutivex_voice_interconnector_store::VoiceName::parse(raw).unwrap()
 }
 
-/// Raíz temporal única de este proceso de pruebas: `<temp>/golden-avi-daemon/<pid>`.
+/// Raíz temporal única de este proceso de pruebas: `<temp>/golden-daemon/<pid>`.
 /// Con la configuración de cargo, `<temp>` es el temporal confinado dentro de
 /// `target/`, que vacían `cargo clean` y `cargo xtask clean`.
 /// Los estados estáticos no ejecutan `Drop`, así que sus carpetas no pueden
@@ -64,7 +64,8 @@ fn process_root() -> &'static std::path::Path {
     ROOT.get_or_init(|| {
         // Prueba: raíz propia bajo el temporal del sistema, ajena al scratch del producto.
         #[allow(clippy::disallowed_methods)]
-        let parent = std::env::temp_dir().join(avi_shared::paths::GOLDEN_DAEMON_DIR_NAME);
+        let parent = std::env::temp_dir()
+            .join(evolutivex_voice_interconnector_shared::paths::GOLDEN_DAEMON_DIR_NAME);
         sweep_dead_process_dirs(&parent);
         let root = parent.join(std::process::id().to_string());
         std::fs::create_dir_all(&root).expect("crear la raíz temporal del proceso");
@@ -75,7 +76,7 @@ fn process_root() -> &'static std::path::Path {
 /// Borra de `parent` solo las carpetas cuyo nombre es un PID sin vida. Un PID
 /// reutilizado por un proceso vivo se respeta, y cualquier otro nombre se deja.
 fn sweep_dead_process_dirs(parent: &std::path::Path) {
-    for dir in avi_process::dead_pid_dirs(parent) {
+    for dir in evolutivex_voice_interconnector_process::dead_pid_dirs(parent) {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
@@ -99,7 +100,7 @@ fn sweep_removes_only_dead_pid_dirs() {
 }
 
 /// Prepara una sola vez por proceso el entorno que comparten los dos estados:
-/// `AVI_DATA_DIR` apunta a la raíz temporal propia del proceso para que los
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR` apunta a la raíz temporal propia del proceso para que los
 /// logs del motor residente que lanza el clonado no caigan en el directorio de
 /// datos del usuario y el registro del daemon (`daemon.pid`) no escriba en la
 /// raíz real. Cada residente que lanza el motor reserva su propio puerto
@@ -107,14 +108,17 @@ fn sweep_removes_only_dead_pid_dirs() {
 fn prepare_shared_env() {
     static PREPARED: Once = Once::new();
     PREPARED.call_once(|| {
-        std::env::set_var("AVI_DATA_DIR", process_root().join("data"));
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+            process_root().join("data"),
+        );
     });
 }
 
 /// Estado de contrato único, reutilizable entre tests. Los almacenes de voces y
 /// de habla se anclan en un directorio temporal propio del proceso. Su motor TTS
 /// no tiene binario (`binary_path = None`) aunque exista vendor, `evolutivex-voice-engine` en
-/// el `PATH` o `QWEN3_TTS_BIN`, así que ninguna prueba de contrato puede lanzar
+/// el `PATH` o `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`, así que ninguna prueba de contrato puede lanzar
 /// el motor real. No carga Parakeet ni CT2. `warm` nace en `Warming` porque aquí no corre `run_daemon_server`
 /// (sin bind ni warmup real); los tests de contrato leen el estado tal cual.
 static TEST_STATE: OnceLock<Arc<DaemonState>> = OnceLock::new();
@@ -152,9 +156,9 @@ fn state_without_base_model() -> Arc<DaemonState> {
 
 /// Estado de contrato para rutas de clonado: no carga inferencia STT ni CT2.
 /// Usa almacenes en otro directorio temporal propio del proceso y su motor TTS
-/// apunta a `QWEN3_TTS_BIN` si está definida o, si no, al binario de
+/// apunta a `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` si está definida o, si no, al binario de
 /// `engine-bundle/`, porque el cwd del crate no ve el bundle del workspace.
-/// El clonado y el arranque del residente buscan el binario en `QWEN3_TTS_BIN`
+/// El clonado y el arranque del residente buscan el binario en `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`
 /// y no en el campo, así que se fija también la variable; el estado de contrato
 /// no la ve porque su `binary_path = None` corta `/synthesize` antes del motor.
 static CLONE_STATE: OnceLock<Arc<DaemonState>> = OnceLock::new();
@@ -186,15 +190,15 @@ fn clone_state() -> Arc<DaemonState> {
         .clone()
 }
 
-/// Binario del motor de las pruebas con el motor real: `QWEN3_TTS_BIN` si está
+/// Binario del motor de las pruebas con el motor real: `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` si está
 /// definida o, si no, el de `engine-bundle/`, porque el cwd del crate no ve el
 /// bundle del workspace. Fija también la variable, que es donde el clonado y el
 /// arranque del residente buscan el binario.
 fn engine_binary() -> PathBuf {
-    let binary = std::env::var_os("QWEN3_TTS_BIN")
+    let binary = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(bundled_binary);
-    std::env::set_var("QWEN3_TTS_BIN", &binary);
+    std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", &binary);
     binary
 }
 
@@ -266,11 +270,11 @@ fn post_json(uri: &str, body: Value) -> Request<Body> {
 /// La puerta del recurso precede a la construcción que carga los motores; un
 /// estado de contrato nunca se emplea para la inferencia STT. El motor TTS usa el
 /// mismo binario que `clone_state`: sin fijarlo, su resolución depende de que otra
-/// prueba del proceso haya definido antes `QWEN3_TTS_BIN`, y una prueba ejecutada
+/// prueba del proceso haya definido antes `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`, y una prueba ejecutada
 /// sola o en otro orden recibe `model_missing`.
 #[cfg(feature = "native-stt")]
 fn resource_state() -> Arc<DaemonState> {
-    avi_store::test_support::require_model("parakeet-tdt-v3");
+    evolutivex_voice_interconnector_store::test_support::require_model("parakeet-tdt-v3");
     prepare_shared_env();
     let mut state = DaemonState::with_stores(
         VoiceStore::at(process_root().join("resource/voices")),
@@ -283,7 +287,9 @@ fn resource_state() -> Arc<DaemonState> {
 
 /// Exige el modelo Base de clonado y síntesis.
 fn require_base_model() {
-    avi_store::test_support::require_model(avi_shared::paths::CLONING_MODEL);
+    evolutivex_voice_interconnector_store::test_support::require_model(
+        evolutivex_voice_interconnector_shared::paths::CLONING_MODEL,
+    );
 }
 
 /// Binario del motor en `engine-bundle/` del workspace.
@@ -306,10 +312,10 @@ async fn engine_exclusive() -> tokio::sync::MutexGuard<'static, ()> {
     ENGINE_EXCLUSIVE.lock().await
 }
 
-/// Exige el binario del motor, salvo que `QWEN3_TTS_BIN` ya apunte a otro. Lo
+/// Exige el binario del motor, salvo que `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` ya apunte a otro. Lo
 /// deja `cargo xtask bootstrap`.
 fn require_clone_binary() {
-    if std::env::var_os("QWEN3_TTS_BIN").is_some() {
+    if std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN").is_some() {
         return;
     }
     let binary = bundled_binary();
@@ -344,7 +350,9 @@ async fn health_matches_fixture() {
     assert_eq!(actual["warm"], fixture_val["warm"]);
     assert_eq!(
         actual["schema_version"],
-        Value::String(avi_core::json_emitter::DAEMON_SCHEMA_VERSION.to_string())
+        Value::String(
+            evolutivex_voice_interconnector_core::json_emitter::DAEMON_SCHEMA_VERSION.to_string()
+        )
     );
     // Las claves aditivas `ct2` y `stt` no cambian `schema_version`.
     assert_eq!(actual["engine"], fixture_val["engine"]);
@@ -423,7 +431,7 @@ async fn synthesize_empty_text_is_contract_error() {
 async fn synthesize_text_too_long_is_contract_error() {
     let (status, bytes) = send(post_json(
         "/synthesize",
-        serde_json::json!({ "text": "a".repeat(avi_core::MAX_TEXT_LENGTH + 1) }),
+        serde_json::json!({ "text": "a".repeat(evolutivex_voice_interconnector_core::MAX_TEXT_LENGTH + 1) }),
     ))
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -542,7 +550,10 @@ async fn synthesize_emits_contract_ndjson_stream() {
     for e in &events {
         assert_eq!(
             e["schema_version"],
-            Value::String(avi_core::json_emitter::DAEMON_SCHEMA_VERSION.to_string()),
+            Value::String(
+                evolutivex_voice_interconnector_core::json_emitter::DAEMON_SCHEMA_VERSION
+                    .to_string()
+            ),
             "todo evento NDJSON lleva schema_version"
         );
     }
@@ -591,7 +602,7 @@ async fn transcribe_long_audio_transcribes_in_one_pass() {
     ];
     let mut pcm: Vec<i16> = Vec::new();
     for wav in corpus {
-        let seg = avi_audio::load_wav_48k_mono_pcm(assets.join(wav))
+        let seg = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(assets.join(wav))
             .expect("el WAV corpus debe cargarse");
         pcm.extend_from_slice(&seg);
     }
@@ -645,7 +656,7 @@ async fn transcribe_long_audio_transcribes_in_one_pass() {
 #[ignore = "requiere Parakeet"]
 async fn transcribe_audio_over_default_body_limit_is_accepted() {
     let state = resource_state();
-    let sample = avi_audio::load_wav_48k_mono_pcm(
+    let sample = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../stt/tests/assets/parakeet_sample_16k.wav"),
     )
@@ -690,7 +701,7 @@ async fn transcribe_audio_over_default_body_limit_is_accepted() {
 #[ignore = "requiere Parakeet y el modelo de limpieza"]
 async fn transcribe_emits_started_denoise_transcribe_result_in_order() {
     let state = resource_state();
-    let pcm = avi_audio::load_wav_48k_mono_pcm(
+    let pcm = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../stt/tests/assets/parakeet_sample_16k.wav"),
     )
@@ -734,27 +745,29 @@ async fn transcribe_emits_started_denoise_transcribe_result_in_order() {
 #[tokio::test]
 #[ignore = "requiere Parakeet, Silero VAD y el modelo de limpieza"]
 async fn transcribe_gives_the_same_text_as_the_direct_command() {
-    use avi_core::VadModel;
-    let pcm = avi_audio::load_wav_48k_mono_pcm(
+    use evolutivex_voice_interconnector_core::VadModel;
+    let pcm = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../denoise/tests/data/voz_noisy.wav"),
     )
     .expect("el WAV con ruido debe cargarse");
-    let store = avi_store::ModelStore::new().expect("almacén de modelos");
-    let engine =
-        avi_stt::ParakeetEngine::new(store.model_dir(avi_shared::paths::TRANSCRIPTION_MODEL))
-            .expect("el modelo Parakeet debe cargar");
-    let vad = avi_stt::SileroVadModel::new(
+    let store =
+        evolutivex_voice_interconnector_store::ModelStore::new().expect("almacén de modelos");
+    let engine = evolutivex_voice_interconnector_stt::ParakeetEngine::new(
+        store.model_dir(evolutivex_voice_interconnector_shared::paths::TRANSCRIPTION_MODEL),
+    )
+    .expect("el modelo Parakeet debe cargar");
+    let vad = evolutivex_voice_interconnector_stt::SileroVadModel::new(
         store
-            .model_dir(avi_shared::paths::SILERO_VAD_MODEL)
-            .join(avi_shared::paths::SILERO_VAD_MODEL_FILE),
+            .model_dir(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL)
+            .join(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL_FILE),
     )
     .expect("el modelo Silero debe cargar");
     let mut detector = vad.detector().expect("detector");
-    let direct = avi_core::engine::transcribe_complete(
+    let direct = evolutivex_voice_interconnector_core::engine::transcribe_complete(
         &engine,
         Some(detector.as_mut()),
         denoise::service::clean_for_recognition(&pcm).expect("limpieza"),
-        avi_core::engine::InputLanguage::Es,
+        evolutivex_voice_interconnector_core::engine::InputLanguage::Es,
     )
     .expect("transcripción directa");
 
@@ -911,7 +924,7 @@ async fn voices_clone_reference_over_limit_is_audio_too_long() {
 #[tokio::test]
 async fn voices_clone_started_event_names_the_voice_without_human_text() {
     let tmp = tempfile::Builder::new()
-        .prefix("avi_daemon_clone_operation_")
+        .prefix("evolutivex_voice_interconnector_daemon_clone_operation_")
         .tempdir()
         .expect("directorio temporal del estado");
     let mut state = DaemonState::for_contract_tests(
@@ -969,7 +982,7 @@ async fn voices_clone_started_event_names_the_voice_without_human_text() {
 #[tokio::test]
 async fn voices_clone_without_the_cleaning_support_fails_before_cloning() {
     let tmp = tempfile::Builder::new()
-        .prefix("avi_daemon_clone_order_")
+        .prefix("evolutivex_voice_interconnector_daemon_clone_order_")
         .tempdir()
         .expect("directorio temporal del estado");
     let mut state = DaemonState::for_contract_tests(
@@ -1020,7 +1033,7 @@ async fn transcribe_cheap_validations_answer_before_the_stream() {
     let audio = base64::engine::general_purpose::STANDARD.encode([0u8, 0u8]);
     let too_long = base64::engine::general_purpose::STANDARD.encode(vec![
         0u8;
-        (avi_core::MAX_TRANSCRIBE_AUDIO_SECS
+        (evolutivex_voice_interconnector_core::MAX_TRANSCRIBE_AUDIO_SECS
             as usize
             + 1)
             * 48_000
@@ -1051,7 +1064,7 @@ async fn transcribe_cheap_validations_answer_before_the_stream() {
 /// `x-schema-version` con la versión del protocolo.
 #[tokio::test]
 async fn every_response_carries_the_schema_version_header() {
-    let expected = avi_core::json_emitter::DAEMON_SCHEMA_VERSION;
+    let expected = evolutivex_voice_interconnector_core::json_emitter::DAEMON_SCHEMA_VERSION;
     for request in [
         get("/health"),
         get("/ruta-inexistente"),
@@ -1164,9 +1177,12 @@ async fn voices_clone_daemon_precomputed_true() {
     let seed_state = clone_state();
     let fixtures = tempfile::tempdir().expect("directorio temporal");
     let previous = fixtures.path().join("previa.qvoice");
-    std::fs::write(&previous, avi_store::test_support::profile_bytes(7))
-        .expect("escribir fixture qvoice");
-    avi_store::replace_voice(
+    std::fs::write(
+        &previous,
+        evolutivex_voice_interconnector_store::test_support::profile_bytes(7),
+    )
+    .expect("escribir fixture qvoice");
+    evolutivex_voice_interconnector_store::replace_voice(
         &seed_state.voice_store,
         &seed_state.speech_store,
         &vn(&name),
@@ -1177,15 +1193,15 @@ async fn voices_clone_daemon_precomputed_true() {
         .voice_store
         .resolve(&vn(&name))
         .expect("resolver la voz previa");
-    avi_store::persist_locution(
+    evolutivex_voice_interconnector_store::persist_locution(
         &seed_state.voice_store,
         &seed_state.speech_store,
         reference.as_ref(),
         &vn(&name),
-        &avi_store::Label::parse("saludo").unwrap(),
+        &evolutivex_voice_interconnector_store::Label::parse("saludo").unwrap(),
         "Hola",
         &wav,
-        avi_store::CollisionPolicy::Fail,
+        evolutivex_voice_interconnector_store::CollisionPolicy::Fail,
     )
     .expect("guardar la locución previa");
     let (status, bytes) = send_to(
@@ -1228,7 +1244,10 @@ async fn voices_clone_daemon_precomputed_true() {
     for e in &events {
         assert_eq!(
             e["schema_version"],
-            Value::String(avi_core::json_emitter::DAEMON_SCHEMA_VERSION.to_string()),
+            Value::String(
+                evolutivex_voice_interconnector_core::json_emitter::DAEMON_SCHEMA_VERSION
+                    .to_string()
+            ),
             "todo evento NDJSON lleva schema_version"
         );
     }
@@ -1282,7 +1301,11 @@ async fn voices_clone_daemon_precomputed_true() {
         .collect();
     assert_eq!(stages, ["denoise", "clone", "save"], "stream: {events:?}");
     let state = clone_state();
-    let _ = avi_store::remove_voice(&state.voice_store, &state.speech_store, &vn(&name));
+    let _ = evolutivex_voice_interconnector_store::remove_voice(
+        &state.voice_store,
+        &state.speech_store,
+        &vn(&name),
+    );
 }
 
 /// Una referencia WAV truncada (la cabecera declara más datos de los que hay)
@@ -1335,7 +1358,11 @@ async fn voices_clone_truncated_wav_passes_validation() {
         "la referencia truncada debe clonarse; stream: {events:?}"
     );
     let state = test_state();
-    let _ = avi_store::remove_voice(&state.voice_store, &state.speech_store, &vn(&name));
+    let _ = evolutivex_voice_interconnector_store::remove_voice(
+        &state.voice_store,
+        &state.speech_store,
+        &vn(&name),
+    );
 }
 
 /// Warm-voice configurable: `run_daemon_server` con una `--warm-voice`
@@ -1352,7 +1379,7 @@ async fn warm_voice_rejected_before_bind_and_acceptance() {
     let nonexistent_voice = format!("warm_nonexistent_{}", std::process::id());
     let dir = tempfile::tempdir().expect("directorio temporal");
     let tmp = dir.path();
-    let res = avi_daemon::run_daemon_server(
+    let res = evolutivex_voice_interconnector_daemon::run_daemon_server(
         addr,
         vn(&nonexistent_voice),
         VoiceStore::at(tmp.join("voices")),
@@ -1362,10 +1389,12 @@ async fn warm_voice_rejected_before_bind_and_acceptance() {
     .await;
     let err = res.expect_err("una --warm-voice inexistente debe abortar el arranque");
     assert_eq!(
-        err.downcast_ref::<avi_daemon::StartupError>(),
-        Some(&avi_daemon::StartupError::WarmVoiceMissing {
-            voice: nonexistent_voice.clone()
-        })
+        err.downcast_ref::<evolutivex_voice_interconnector_daemon::StartupError>(),
+        Some(
+            &evolutivex_voice_interconnector_daemon::StartupError::WarmVoiceMissing {
+                voice: nonexistent_voice.clone()
+            }
+        )
     );
     assert!(
         err.to_string().contains("--warm-voice"),
@@ -1376,10 +1405,13 @@ async fn warm_voice_rejected_before_bind_and_acceptance() {
     let ok_dir = tempfile::tempdir().expect("directorio temporal");
     let store = VoiceStore::at(ok_dir.path().join("voices"));
     let qvoice = ok_dir.path().join("warm_ok.qvoice");
-    std::fs::write(&qvoice, avi_store::test_support::profile_bytes(8))
-        .expect("escribir fixture qvoice");
+    std::fs::write(
+        &qvoice,
+        evolutivex_voice_interconnector_store::test_support::profile_bytes(8),
+    )
+    .expect("escribir fixture qvoice");
     let name = format!("warm_ok_{}", std::process::id());
-    avi_store::replace_voice(
+    evolutivex_voice_interconnector_store::replace_voice(
         &store,
         &SpeechStore::at(ok_dir.path().join("speech")),
         &vn(&name),
@@ -1410,7 +1442,7 @@ async fn port_in_use_fails_before_loading_models() {
     let holder = std::net::TcpListener::bind("127.0.0.1:0").expect("ocupar un puerto");
     let busy = holder.local_addr().unwrap();
     let dir = tempfile::tempdir().expect("directorio temporal");
-    let err = avi_daemon::run_daemon_server(
+    let err = evolutivex_voice_interconnector_daemon::run_daemon_server(
         busy,
         vn("default"),
         VoiceStore::at(dir.path().join("voices")),
@@ -1420,8 +1452,10 @@ async fn port_in_use_fails_before_loading_models() {
     .await
     .expect_err("un puerto ocupado debe abortar el arranque");
     assert_eq!(
-        err.downcast_ref::<avi_daemon::StartupError>(),
-        Some(&avi_daemon::StartupError::PortInUse { port: busy.port() })
+        err.downcast_ref::<evolutivex_voice_interconnector_daemon::StartupError>(),
+        Some(
+            &evolutivex_voice_interconnector_daemon::StartupError::PortInUse { port: busy.port() }
+        )
     );
 }
 
@@ -1432,7 +1466,7 @@ async fn supervised_startup_failure_is_terminal() {
     let holder = std::net::TcpListener::bind("127.0.0.1:0").expect("ocupar un puerto");
     let busy = holder.local_addr().unwrap();
     let dir = tempfile::tempdir().expect("directorio temporal");
-    let err = avi_daemon::run_supervised(
+    let err = evolutivex_voice_interconnector_daemon::run_supervised(
         busy,
         true,
         3,
@@ -1444,8 +1478,10 @@ async fn supervised_startup_failure_is_terminal() {
     .await
     .expect_err("un puerto ocupado debe abortar la supervisión");
     assert_eq!(
-        err.downcast_ref::<avi_daemon::StartupError>(),
-        Some(&avi_daemon::StartupError::PortInUse { port: busy.port() })
+        err.downcast_ref::<evolutivex_voice_interconnector_daemon::StartupError>(),
+        Some(
+            &evolutivex_voice_interconnector_daemon::StartupError::PortInUse { port: busy.port() }
+        )
     );
 }
 
@@ -1473,7 +1509,7 @@ impl Drop for Sleeper {
     }
 }
 
-/// Las pruebas del binario comparten la raíz de datos (`AVI_DATA_DIR`) y con
+/// Las pruebas del binario comparten la raíz de datos (`EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR`) y con
 /// ella `daemon.pid`, que reescribe el registro de cualquier estado cuyo motor
 /// lance un residente real al anotarlo y al anularlo. La prueba que afirma que
 /// el pidfile no cambia y las que lanzan un residente real se serializan con
@@ -1498,21 +1534,27 @@ async fn second_daemon_is_rejected_while_a_live_one_is_registered() {
 
     let peer = Sleeper::spawn();
     let peer_pid = peer.0.id();
-    let peer_file = avi_process::registry::PidFile {
+    let peer_file = evolutivex_voice_interconnector_process::registry::PidFile {
         pid: peer_pid,
         addr: Some("127.0.0.1:1".to_string()),
         started_at: None,
         resident_pid: 0,
         identity: Some(
-            avi_process::process_identity(peer_pid).expect("observar la identidad del otro daemon"),
+            evolutivex_voice_interconnector_process::process_identity(peer_pid)
+                .expect("observar la identidad del otro daemon"),
         ),
         resident_identity: None,
         resident_port: None,
     };
-    avi_process::registry::write_pid_file(&data_dir, &peer_file).expect("registrar al otro daemon");
-    let pidfile_before = std::fs::read(avi_process::registry::pid_path(&data_dir)).unwrap();
+    evolutivex_voice_interconnector_process::registry::write_pid_file(&data_dir, &peer_file)
+        .expect("registrar al otro daemon");
+    let pidfile_before = std::fs::read(
+        evolutivex_voice_interconnector_process::registry::pid_path(&data_dir),
+    )
+    .unwrap();
 
-    let registry = avi_daemon::registry::DaemonRegistry::new(data_dir.clone());
+    let registry =
+        evolutivex_voice_interconnector_daemon::registry::DaemonRegistry::new(data_dir.clone());
     let err = registry
         .register_daemon(&"127.0.0.1:0".parse().unwrap())
         .expect_err("con otro daemon vivo registrado el registro debe fallar");
@@ -1520,8 +1562,13 @@ async fn second_daemon_is_rejected_while_a_live_one_is_registered() {
         err.to_string().contains(&peer_pid.to_string()),
         "el fallo debe nombrar al otro daemon: {err}"
     );
-    let pidfile_after = std::fs::read(avi_process::registry::pid_path(&data_dir)).unwrap();
-    let _ = std::fs::remove_file(avi_process::registry::pid_path(&data_dir));
+    let pidfile_after = std::fs::read(evolutivex_voice_interconnector_process::registry::pid_path(
+        &data_dir,
+    ))
+    .unwrap();
+    let _ = std::fs::remove_file(evolutivex_voice_interconnector_process::registry::pid_path(
+        &data_dir,
+    ));
     assert_eq!(
         pidfile_before, pidfile_after,
         "el pidfile del daemon vivo no se modifica"
@@ -1742,7 +1789,10 @@ async fn dub_emits_contract_ndjson_stream_without_human_text() {
     for e in &events {
         assert_eq!(
             e["schema_version"],
-            Value::String(avi_core::json_emitter::DAEMON_SCHEMA_VERSION.to_string()),
+            Value::String(
+                evolutivex_voice_interconnector_core::json_emitter::DAEMON_SCHEMA_VERSION
+                    .to_string()
+            ),
             "todo evento NDJSON lleva schema_version"
         );
     }
@@ -1786,7 +1836,8 @@ async fn dub_cleans_the_audio_and_delivers_audio_events() {
     let state = resource_state();
     let input =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../denoise/tests/data/voz_noisy.wav");
-    let pcm = avi_audio::load_wav_48k_mono_pcm(input).expect("WAV ruidoso válido");
+    let pcm = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(input)
+        .expect("WAV ruidoso válido");
     let audio: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
     let (status, bytes) = send_to(
         state,
@@ -1831,7 +1882,8 @@ async fn simultaneous_dubs_clean_their_audio_and_finish() {
     let state = resource_state();
     let input =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../denoise/tests/data/voz_noisy.wav");
-    let pcm = avi_audio::load_wav_48k_mono_pcm(input).expect("WAV ruidoso válido");
+    let pcm = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(input)
+        .expect("WAV ruidoso válido");
     let audio: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
     let request = || {
         post_json(
@@ -2111,10 +2163,10 @@ async fn synthesize_announces_translation_and_matches_the_direct_route() {
         SpeechStore::at(root.join("speech")),
     )
     .expect("requiere modelos provisionados para cargar los motores del daemon");
-    let binary = std::env::var_os("QWEN3_TTS_BIN")
+    let binary = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN")
         .map(PathBuf::from)
         .unwrap_or_else(bundled_binary);
-    std::env::set_var("QWEN3_TTS_BIN", &binary);
+    std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", &binary);
     state.tts_engine.binary_path = Some(binary);
     let text = "Hola, esto es una prueba. ¿Cómo estás hoy?";
     let (status, bytes) = send_to(
@@ -2142,9 +2194,9 @@ async fn synthesize_announces_translation_and_matches_the_direct_route() {
         first_translate.is_some_and(|t| t < synthesis),
         "la etapa `translate` debe anunciarse antes de la síntesis: {events:?}"
     );
-    let local = avi_translation::translate(
+    let local = evolutivex_voice_interconnector_translation::translate(
         text,
-        avi_store::ModelStore::new()
+        evolutivex_voice_interconnector_store::ModelStore::new()
             .expect("la raíz de modelos debe resolverse")
             .model_dir("opus-mt-tc-big-es-en"),
     )
@@ -2172,13 +2224,16 @@ async fn dub_emits_transcript_and_translation_in_order() {
     )
     .expect("requiere modelos provisionados para cargar los motores del daemon");
     #[allow(clippy::disallowed_methods)]
-    let missing = std::env::temp_dir().join("avi_golden_nonexistent_engine");
+    let missing =
+        std::env::temp_dir().join("evolutivex_voice_interconnector_golden_nonexistent_engine");
     state.tts_engine.binary_path = Some(missing.clone());
     state.tts_engine.base_model_dir = Some(missing);
     prepare_shared_env();
     let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../stt/tests/assets");
-    let pcm = avi_audio::load_wav_48k_mono_pcm(assets.join("corpus_responses_16k.wav"))
-        .expect("el WAV corpus debe cargarse");
+    let pcm = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(
+        assets.join("corpus_responses_16k.wav"),
+    )
+    .expect("el WAV corpus debe cargarse");
     let audio: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
     let (status, bytes) = send_to(
         Arc::new(state),
@@ -2322,8 +2377,10 @@ async fn dub_disconnect_cancels_the_engine_work() {
     require_clone_binary();
     require_base_model();
     let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../stt/tests/assets");
-    let pcm = avi_audio::load_wav_48k_mono_pcm(assets.join("corpus_responses_16k.wav"))
-        .expect("el WAV corpus debe cargarse");
+    let pcm = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(
+        assets.join("corpus_responses_16k.wav"),
+    )
+    .expect("el WAV corpus debe cargarse");
     let audio: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
     let response = build_router_with_state(state.clone())
         .oneshot(post_json(
@@ -2355,7 +2412,8 @@ async fn synthesize_events_without_engine(
     let mut state = contract_state(&process_root().join(dir_prefix));
     // Prueba: ruta inexistente bajo el temporal del sistema, sin crear nada.
     #[allow(clippy::disallowed_methods)]
-    let missing = std::env::temp_dir().join("avi_golden_nonexistent_engine");
+    let missing =
+        std::env::temp_dir().join("evolutivex_voice_interconnector_golden_nonexistent_engine");
     state.tts_engine.binary_path = Some(missing.clone());
     state.tts_engine.base_model_dir = with_base_model.then_some(missing);
     std::fs::create_dir_all(state.voice_store.root().join("sin_referencia"))
@@ -2382,8 +2440,12 @@ async fn synthesize_events_without_engine(
 /// Con idiomas iguales no hay traducción: `/synthesize` no emite `translation`.
 #[tokio::test]
 async fn synthesize_without_translation_emits_no_translation_event() {
-    let events =
-        synthesize_events_without_engine("avi_golden_no_translation", "default", true).await;
+    let events = synthesize_events_without_engine(
+        "evolutivex_voice_interconnector_golden_no_translation",
+        "default",
+        true,
+    )
+    .await;
     assert!(
         events.iter().all(|e| e["event"] != "translation"),
         "{events:?}"
@@ -2404,7 +2466,8 @@ async fn synthesize_emits_translation_before_audio() {
     )
     .expect("requiere modelos provisionados para cargar los motores del daemon");
     #[allow(clippy::disallowed_methods)]
-    let missing = std::env::temp_dir().join("avi_golden_nonexistent_engine");
+    let missing =
+        std::env::temp_dir().join("evolutivex_voice_interconnector_golden_nonexistent_engine");
     state.tts_engine.binary_path = Some(missing.clone());
     state.tts_engine.base_model_dir = Some(missing);
     prepare_shared_env();
@@ -2444,9 +2507,11 @@ async fn synthesize_emits_translation_before_audio() {
 #[test]
 #[ignore = "requiere los modelos de traducción"]
 fn a_sentence_after_an_unpunctuated_one_is_translated() {
-    use avi_core::engine::{InputLanguage, SttEngine, TranscriptWithWords, TranslationEngine};
-    use avi_session::events::OutputMode;
-    use avi_session::pipeline::{
+    use evolutivex_voice_interconnector_core::engine::{
+        InputLanguage, SttEngine, TranscriptWithWords, TranslationEngine,
+    };
+    use evolutivex_voice_interconnector_session::events::OutputMode;
+    use evolutivex_voice_interconnector_session::pipeline::{
         PipelineConfig, PipelineEvent, PipelineSink, SegmentInput, SegmentJob, SegmentPipeline,
         SessionEngines, TranslationMode,
     };
@@ -2465,25 +2530,28 @@ fn a_sentence_after_an_unpunctuated_one_is_translated() {
             unreachable!("los segmentos llegan transcritos")
         }
     }
-    impl avi_core::SpeechSynthesizer for Translations {
+    impl evolutivex_voice_interconnector_core::SpeechSynthesizer for Translations {
         fn synthesize_streaming(
             &self,
-            _: &avi_core::SynthesisRequest,
+            _: &evolutivex_voice_interconnector_core::SynthesisRequest,
             _: &std::sync::atomic::AtomicBool,
             _: &mut dyn FnMut(&[i16]) -> anyhow::Result<()>,
-            _: &mut dyn FnMut(avi_core::SynthesisStep),
+            _: &mut dyn FnMut(evolutivex_voice_interconnector_core::SynthesisStep),
         ) -> anyhow::Result<()> {
             Ok(())
         }
         fn sample_rate(&self) -> u32 {
-            avi_core::ENGINE_SAMPLE_RATE
+            evolutivex_voice_interconnector_core::ENGINE_SAMPLE_RATE
         }
     }
 
     let engine = |pair: &str| {
-        let model = avi_shared::paths::translation_model_name(pair);
-        let dir = avi_store::test_support::require_model(&model);
-        Arc::new(avi_translation::Ct2TranslationEngine::new(dir).expect("modelo de traducción"))
+        let model = evolutivex_voice_interconnector_shared::paths::translation_model_name(pair);
+        let dir = evolutivex_voice_interconnector_store::test_support::require_model(&model);
+        Arc::new(
+            evolutivex_voice_interconnector_translation::Ct2TranslationEngine::new(dir)
+                .expect("modelo de traducción"),
+        )
     };
     let (es_to_en, en_to_es) = (engine("es-en"), engine("en-es"));
     for (input_language, mode, translator, open, sentence) in [
@@ -2506,7 +2574,7 @@ fn a_sentence_after_an_unpunctuated_one_is_translated() {
         let mut pipeline = SegmentPipeline::start(
             PipelineConfig {
                 input_language,
-                voice: avi_core::VoiceSelection {
+                voice: evolutivex_voice_interconnector_core::VoiceSelection {
                     name: "default".to_string(),
                     reference: None,
                 },
@@ -2520,7 +2588,7 @@ fn a_sentence_after_an_unpunctuated_one_is_translated() {
                 en_to_es: en_to_es.clone(),
                 synthesizer: sink.clone(),
             },
-            Arc::new(avi_session::timeline::NoQueue),
+            Arc::new(evolutivex_voice_interconnector_session::timeline::NoQueue),
             sink.clone(),
         )
         .expect("recorrido");
@@ -2552,7 +2620,12 @@ fn a_sentence_after_an_unpunctuated_one_is_translated() {
 /// falla antes de lanzar nada porque toda síntesis exige el Base.
 #[tokio::test]
 async fn synthesize_cloned_voice_without_base_model_is_model_missing() {
-    let events = synthesize_events_without_engine("avi_golden_no_base", "default", false).await;
+    let events = synthesize_events_without_engine(
+        "evolutivex_voice_interconnector_golden_no_base",
+        "default",
+        false,
+    )
+    .await;
     let last = events.last().expect("debe haber un evento final");
     assert_eq!(last["event"], "error", "evento final: {last:?}");
     assert_eq!(last["reason"], "model_missing", "evento final: {last:?}");
@@ -2563,8 +2636,12 @@ async fn synthesize_cloned_voice_without_base_model_is_model_missing() {
 /// con el motor provisionado, igual que con una voz inexistente.
 #[tokio::test]
 async fn synthesize_voice_without_reference_is_voice_not_found() {
-    let events =
-        synthesize_events_without_engine("avi_golden_no_reference", "sin_referencia", true).await;
+    let events = synthesize_events_without_engine(
+        "evolutivex_voice_interconnector_golden_no_reference",
+        "sin_referencia",
+        true,
+    )
+    .await;
     let last = events.last().expect("debe haber un evento final");
     assert_eq!(last["event"], "error", "evento final: {last:?}");
     assert_eq!(last["reason"], "voice_not_found", "evento final: {last:?}");
@@ -2575,7 +2652,8 @@ async fn synthesize_voice_without_reference_is_voice_not_found() {
 #[tokio::test]
 async fn synthesize_without_engine_is_model_missing() {
     prepare_shared_env();
-    let mut state = contract_state(&process_root().join("avi_golden_no_engine"));
+    let mut state =
+        contract_state(&process_root().join("evolutivex_voice_interconnector_golden_no_engine"));
     state.tts_engine.binary_path = None;
     state.tts_engine.base_model_dir = None;
     let (status, bytes) = send_to(

@@ -11,7 +11,7 @@
 //! suya: este módulo encuentra las de PID muerto y las borra, para que `xtask clean` las
 //! retire con el resto de los residuos de prueba. Fuera de Windows no hay nada equivalente.
 
-use avi_shared::paths::TEST_REGISTRY_KEY_PREFIXES;
+use evolutivex_voice_interconnector_shared::paths::TEST_REGISTRY_KEY_PREFIXES;
 
 /// PID que lleva el nombre de una clave de prueba: los dígitos que siguen al prefijo, hasta
 /// el siguiente `-`. Exige al menos un dígito y un `-` detrás; si no, `None`.
@@ -71,7 +71,9 @@ pub(crate) fn orphan_test_keys() -> Vec<String> {
             continue;
         }
         let name = String::from_utf16_lossy(&buf[..len as usize]);
-        if test_key_pid(&name).is_some_and(|pid| !avi_process::pid_alive_exact(pid)) {
+        if test_key_pid(&name)
+            .is_some_and(|pid| !evolutivex_voice_interconnector_process::pid_alive_exact(pid))
+        {
             keys.push(format!(r"Software\{name}"));
         }
     }
@@ -115,27 +117,21 @@ mod tests {
     #[test]
     fn test_key_pid_accepts_both_prefixes_and_rejects_others() {
         assert_eq!(
-            test_key_pid("AI-Voice-InterConnector-sandbox-1234-tag"),
+            test_key_pid("Voice-InterConnector-sandbox-1234-tag"),
             Some(1234)
         );
         assert_eq!(
-            test_key_pid("AI-Voice-InterConnector-lifecycle-test-77-otra"),
+            test_key_pid("Voice-InterConnector-lifecycle-test-77-otra"),
             Some(77)
         );
         // Nombre ajeno, sin PID, con PID no numérico, sin `-` tras el PID o fuera de u32.
         assert_eq!(test_key_pid("Microsoft"), None);
-        assert_eq!(test_key_pid("AI-Voice-InterConnector-sandbox--tag"), None);
+        assert_eq!(test_key_pid("Voice-InterConnector-sandbox--tag"), None);
+        assert_eq!(test_key_pid("Voice-InterConnector-sandbox-abc-tag"), None);
+        assert_eq!(test_key_pid("Voice-InterConnector-sandbox-12x-tag"), None);
+        assert_eq!(test_key_pid("Voice-InterConnector-sandbox-1234"), None);
         assert_eq!(
-            test_key_pid("AI-Voice-InterConnector-sandbox-abc-tag"),
-            None
-        );
-        assert_eq!(
-            test_key_pid("AI-Voice-InterConnector-sandbox-12x-tag"),
-            None
-        );
-        assert_eq!(test_key_pid("AI-Voice-InterConnector-sandbox-1234"), None);
-        assert_eq!(
-            test_key_pid("AI-Voice-InterConnector-sandbox-99999999999-tag"),
+            test_key_pid("Voice-InterConnector-sandbox-99999999999-tag"),
             None
         );
     }
@@ -161,7 +157,7 @@ mod tests {
         };
 
         // PID que no puede existir.
-        const KEY: &str = r"Software\AI-Voice-InterConnector-sandbox-4294967000-xtask-test";
+        const KEY: &str = r"Software\Voice-InterConnector-sandbox-4294967000-xtask-test";
         let _guard = KeyGuard(KEY);
         let wide: Vec<u16> = KEY.encode_utf16().chain(Some(0)).collect();
         let mut hkey: HKEY = 0;

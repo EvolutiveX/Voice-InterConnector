@@ -11,7 +11,7 @@
 //! pruebas tienen además una forma sin instrucciones especiales, que es la
 //! referencia con la que se comparan las otras.
 
-use avi_shared::cpu::{ensure_supported, UnsupportedCpu};
+use evolutivex_voice_interconnector_shared::cpu::{ensure_supported, UnsupportedCpu};
 
 /// Números que se tratan a la vez.
 pub const LANES: usize = 8;

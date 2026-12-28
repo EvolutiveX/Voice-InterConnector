@@ -1,5 +1,5 @@
 // Cliente HTTP de la interfaz gráfica (`/app/api/`). Toda petición lleva la
-// cabecera `x-avi-token` que exige el router, y todo error llega como JSON con
+// cabecera `x-evolutivex-voice-interconnector-token` que exige el router, y todo error llega como JSON con
 // `reason` y `message`.
 
 import { serverHost } from "./socket";
@@ -41,7 +41,7 @@ function baseUrl(config: ApiConfig): string {
 }
 
 function headers(config: ApiConfig): Record<string, string> {
-  return { "x-avi-token": config.token };
+  return { "x-evolutivex-voice-interconnector-token": config.token };
 }
 
 /**

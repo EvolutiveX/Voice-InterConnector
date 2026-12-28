@@ -1,5 +1,5 @@
 ---
-description: Release-readiness preset for the audit skill — the ten fixed production-readiness dimensions of ai-voice-interconnector and the fresh-read method. Read by the global `audit` skill when the lens is release readiness.
+description: Release-readiness preset for the audit skill — the ten fixed production-readiness dimensions of evolutivex-voice-interconnector and the fresh-read method. Read by the global `audit` skill when the lens is release readiness.
 ---
 
 # Preset — Production readiness (release lens)
@@ -11,7 +11,7 @@ Ask, confirm, and respond to the user in **Spanish** (native Spanish-speaking au
 <!-- <overview> -->
 ## Overview
 
-This is a **project preset** consumed by the global `audit` skill, not a separate skill. When the audit lens is "is `ai-voice-interconnector` ready for its next public release, and if not, exactly what is missing?", the `audit` skill reads this file and applies the fixed ten-dimension surface below in place of a free-form target surface.
+This is a **project preset** consumed by the global `audit` skill, not a separate skill. When the audit lens is "is `evolutivex-voice-interconnector` ready for its next public release, and if not, exactly what is missing?", the `audit` skill reads this file and applies the fixed ten-dimension surface below in place of a free-form target surface.
 
 The severity scale (S0–S4), the priority scale (P0–P3), the finding fields, and the report/persistence rules are **defined in the global `audit` skill** (`<severity_taxonomy>`, `<priority_scale>`, `<report_template>`, `<persistence>`). This file does not redefine them — it only fixes *what surface to read*, *which dimensions to cover*, and *the release-specific verdict shape* layered on top of the standard report.
 
@@ -25,7 +25,7 @@ Do not rely on remembered file lists, test counts, or commit hashes from any pri
 
 1. `AGENTS.md` for the authoritative work policy (language, surgical changes, versioning) — use it to interpret conventions rather than hardcoding rules here.
 2. The docs it points to: `README.md`, `USAGE.md`, `docs/GOAL.md` (note whether its acceptance criteria mark themselves as pending end-to-end validation), `docs/DESIGN.md`, `docs/BUILD.md`, `docs/CLI/CONTRACT.md` (normative CLI contract: commands, flags, exit codes, `--json` payloads), `docs/MANUAL-VALIDATION.md` (manual E2E procedure).
-3. `src/main.rs` in full (the single binary entry point: `clap` parsing, `handle_*` dispatch, daemon/direct routing) plus every crate under `crates/*` — read the directory rather than a remembered list, which already went stale once: it omitted `avi-session`, the crate that owns the live dubbing session.
+3. `src/main.rs` in full (the single binary entry point: `clap` parsing, `handle_*` dispatch, daemon/direct routing) plus every crate under `crates/*` — read the directory rather than a remembered list, which already went stale once: it omitted `evolutivex-voice-interconnector-session`, the crate that owns the live dubbing session.
 4. `packaging/bootstrap/` (`install.sh`, `install.ps1` — the only code that runs before the binary exists), `packaging/bundle-manifest.json`, `packaging/pins.json`, and every module under `crates/xtask/src/` as declared in its `main.rs` — again read the declarations rather than a remembered list, which already went stale once: it omitted `publish`, `ui`, `pins`, `headers`, `comments`, `language`, `features`, `first_party`, `alsa_symbols` and `test_registry`.
 5. `.circleci/config.yml`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`.
 6. `tests/` in full (`cli_golden.rs`, `self_install_contract.rs`, `contract_conformance.rs`, `bootstrap/`) — map which modules/branches have coverage and which do not; get the actual current test count from the suite, never from memory. Check `cargo xtask` gates (`doctor`, `language`, `comments`, `pins`, `features`, `licenses --check`).

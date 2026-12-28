@@ -35,16 +35,16 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use anyhow::{bail, ensure, Context};
-use avi_audio::AntialiasStreamResampler;
-use avi_core::engine::{
+use evolutivex_voice_interconnector_audio::AntialiasStreamResampler;
+use evolutivex_voice_interconnector_core::engine::{
     ensure_trailing_silence, leading_voice_offset, transcribe_speech, SttEngine,
     TranscriptWithWords, WordTimestamp,
 };
-use avi_core::{
+use evolutivex_voice_interconnector_core::{
     DenoiseModel, NoiseCleaner, VadModel, VoiceActivityDetector, VoiceSelection,
     CLEANER_SAMPLE_RATE, ENGINE_SAMPLE_RATE,
 };
-use avi_store::{SessionStatus, SessionWriter};
+use evolutivex_voice_interconnector_store::{SessionStatus, SessionWriter};
 use serde_json::{json, Value};
 
 use crate::events::{
@@ -487,7 +487,7 @@ impl LiveSession {
         };
         let (windows, inputs) = mpsc::channel();
         let worker = std::thread::Builder::new()
-            .name("avi-session-segmentation".to_string())
+            .name("evolutivex-voice-interconnector-session-segmentation".to_string())
             .spawn(move || worker.run(inputs))
             .context("no se pudo arrancar el hilo de segmentación")?;
         Ok(Self {
@@ -912,23 +912,26 @@ impl SegmentationWorker {
         &mut self,
         from: u64,
         to: u64,
-    ) -> Result<(Vec<WordTimestamp>, u64), avi_core::exit_codes::CliError> {
+    ) -> Result<(Vec<WordTimestamp>, u64), evolutivex_voice_interconnector_core::exit_codes::CliError>
+    {
         let from = from.max(self.history_base);
         let begin = (from - self.history_base) as usize;
         let end = (to - self.history_base) as usize;
         let trim = leading_voice_offset(&self.history[begin..end], &mut *self.detector);
         if trim >= end - begin {
-            return Err(avi_core::exit_codes::CliError::new(
-                avi_core::exit_codes::ExitCode::InvalidInput,
-                "empty_transcript",
-                "No se reconoció voz en el audio.",
-            ));
+            return Err(
+                evolutivex_voice_interconnector_core::exit_codes::CliError::new(
+                    evolutivex_voice_interconnector_core::exit_codes::ExitCode::InvalidInput,
+                    "empty_transcript",
+                    "No se reconoció voz en el audio.",
+                ),
+            );
         }
         let effective_from = from + trim as u64;
         let offset = effective_from as f64 / SAMPLE_RATE as f64;
         let mut shortened = shorten_silences(&self.history[begin + trim..end], &mut *self.detector)
-            .map_err(|e| avi_core::exit_codes::CliError {
-                code: avi_core::exit_codes::ExitCode::TranscriptionFailed,
+            .map_err(|e| evolutivex_voice_interconnector_core::exit_codes::CliError {
+                code: evolutivex_voice_interconnector_core::exit_codes::ExitCode::TranscriptionFailed,
                 reason: "transcription_failed".into(),
                 message: "No se pudo detectar la voz del audio.".into(),
                 detail: Some(format!("{e:#}")),
@@ -1026,9 +1029,9 @@ mod tests {
     use super::*;
     use crate::events::IncidentStage;
     use crate::pipeline::test_doubles::{engines, voice, ScriptedStt};
-    use avi_core::engine::PassthroughDenoise;
-    use avi_core::CleanAudio;
-    use avi_store::{SessionId, SessionMeta, SessionStore};
+    use evolutivex_voice_interconnector_core::engine::PassthroughDenoise;
+    use evolutivex_voice_interconnector_core::CleanAudio;
+    use evolutivex_voice_interconnector_store::{SessionId, SessionMeta, SessionStore};
 
     const WINDOW: usize = 512;
 

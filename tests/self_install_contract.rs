@@ -56,7 +56,7 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Direcciones de red de las pruebas, compartidas con las de `avi-lifecycle`:
+/// Direcciones de red de las pruebas, compartidas con las de `evolutivex-voice-interconnector-lifecycle`:
 /// la única definición del endpoint que cierra cada conexión.
 #[path = "../crates/lifecycle/tests/support/net.rs"]
 #[allow(dead_code)]
@@ -67,7 +67,7 @@ mod decoy_daemon;
 use decoy_daemon::{seed_decoy_daemon_pidfile, DecoyPort};
 
 /// Ruta al binario bajo test, inyectada por Cargo en tests de integración.
-const BIN: &str = env!("CARGO_BIN_EXE_ai-voice-interconnector");
+const BIN: &str = env!("CARGO_BIN_EXE_evolutivex-voice-interconnector");
 
 /// Captura anónima para la salida del hijo: un fichero sin nombre en el directorio, que
 /// el sistema retira al soltar el último manejador, así que no queda residuo ni con
@@ -144,16 +144,18 @@ impl Sandbox {
         let guard = tempfile::Builder::new()
             .prefix(&format!(
                 "{}{tag}_",
-                avi_shared::paths::CONTRACT_SANDBOX_PREFIX
+                evolutivex_voice_interconnector_shared::paths::CONTRACT_SANDBOX_PREFIX
             ))
             .tempdir()
             .expect("crear el directorio del sandbox");
         let root = guard.path().to_path_buf();
         let staging = root.join("opt").join(format!(
             "{}contract-{tag}",
-            avi_lifecycle::STAGING_DIR_PREFIX
+            evolutivex_voice_interconnector_lifecycle::STAGING_DIR_PREFIX
         ));
-        let install = root.join("opt").join(avi_lifecycle::APP_NAME);
+        let install = root
+            .join("opt")
+            .join(evolutivex_voice_interconnector_lifecycle::APP_NAME);
         let data = root.join("data");
         let models = root.join("models");
         let temp = root.join("tmp");
@@ -165,8 +167,10 @@ impl Sandbox {
 
         // El bundle: la copia del ejecutable con el nombre del manifiesto y el resto de
         // archivos obligatorios con contenido de marcador. La lista no se escribe a mano.
-        let section = avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-            .expect("el target del host tiene sección en el manifiesto");
+        let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+            evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+        )
+        .expect("el target del host tiene sección en el manifiesto");
         for relative in &section.required {
             let complete = staging.join(relative.replace('/', std::path::MAIN_SEPARATOR_STR));
             if let Some(parent) = complete.parent() {
@@ -183,12 +187,12 @@ impl Sandbox {
         }
 
         // La selección de modelos ya provisionada, para que la provisión no toque la red.
-        for pin in avi_shared::paths::MODEL_REVISIONS {
+        for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
             // El pin sin sembrar es el que dispara el fallo de descarga.
             if pin.name == UNSEEDED_PIN {
                 continue;
             }
-            avi_store::test_support::seed_model(&models, pin.name);
+            evolutivex_voice_interconnector_store::test_support::seed_model(&models, pin.name);
         }
 
         // Endpoint de HuggingFace en un oyente local que cierra cada conexión:
@@ -202,23 +206,38 @@ impl Sandbox {
         let exe = staging.join(section.executable_path());
         let value = |p: &Path| p.display().to_string();
         let mut envs = vec![
-            // `AVI_CACHE_DIR` tiene precedencia sobre `HF_HUB_CACHE`, así que la
+            // `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` tiene precedencia sobre `HF_HUB_CACHE`, así que la
             // raíz de modelos del sandbox es la **exclusiva** de la aplicación; las
             // variables de HuggingFace se fijan igualmente para que ninguna prueba que las
             // herede del entorno de la máquina escriba fuera del sandbox.
-            ("AVI_CACHE_DIR".to_string(), value(&models)),
+            (
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR".to_string(),
+                value(&models),
+            ),
             ("HF_HUB_CACHE".to_string(), value(&hf)),
             ("HF_HOME".to_string(), value(&hf)),
-            ("AVI_INSTALL_DIR".to_string(), value(&install)),
+            (
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR".to_string(),
+                value(&install),
+            ),
             // En Windows la entrada del `PATH` es el propio directorio de programa.
-            ("AVI_BIN_DIR".to_string(), value(&install)),
-            ("AVI_DATA_DIR".to_string(), value(&data)),
+            (
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR".to_string(),
+                value(&install),
+            ),
+            (
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR".to_string(),
+                value(&data),
+            ),
             // El temporal del hijo, aislado: la tabla no declara variable de reubicación para él.
             ("TEMP".to_string(), value(&temp)),
             ("TMP".to_string(), value(&temp)),
             ("TMPDIR".to_string(), value(&temp)),
             // Puerto efímero: la parada del daemon no tiene que poder tocar nada.
-            ("AVI_DAEMON_PORT".to_string(), "0".to_string()),
+            (
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT".to_string(),
+                "0".to_string(),
+            ),
             ("HF_ENDPOINT".to_string(), hf_endpoint),
         ];
         envs.sort();
@@ -251,7 +270,7 @@ impl Sandbox {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(avi_process::CREATE_NO_WINDOW);
+            cmd.creation_flags(evolutivex_voice_interconnector_process::CREATE_NO_WINDOW);
         }
         for (k, v) in &self.envs {
             cmd.env(k, v);
@@ -298,7 +317,7 @@ impl Sandbox {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(avi_process::CREATE_NO_WINDOW);
+            cmd.creation_flags(evolutivex_voice_interconnector_process::CREATE_NO_WINDOW);
         }
         for (k, v) in &self.envs {
             cmd.env(k, v);
@@ -378,7 +397,9 @@ fn self_install_setup_failure_exits_11_with_partial_success() {
     );
     assert_eq!(
         actual["schema_version"],
-        Value::String(avi_core::json_emitter::CLI_SCHEMA_VERSION.to_string())
+        Value::String(
+            evolutivex_voice_interconnector_core::json_emitter::CLI_SCHEMA_VERSION.to_string()
+        )
     );
     assert_eq!(
         actual["status"],
@@ -418,7 +439,7 @@ fn self_install_setup_failure_exits_11_with_partial_success() {
     );
     assert!(
         program_dir
-            .join(avi_lifecycle::receipt::RECEIPT_NAME)
+            .join(evolutivex_voice_interconnector_lifecycle::receipt::RECEIPT_NAME)
             .is_file(),
         "con su recibo: `self install` lo escribe antes de provisionar"
     );
@@ -445,7 +466,9 @@ fn self_install_no_setup_exits_0_without_reason() {
     assert_eq!(code, 0, "`--no-setup` sale con éxito: {actual:?}");
     assert_eq!(
         actual["schema_version"],
-        Value::String(avi_core::json_emitter::CLI_SCHEMA_VERSION.to_string())
+        Value::String(
+            evolutivex_voice_interconnector_core::json_emitter::CLI_SCHEMA_VERSION.to_string()
+        )
     );
     assert_eq!(actual["status"], Value::String("installed".to_string()));
     assert_eq!(actual["reason"], Value::Null, "sin `reason` en el éxito");
@@ -477,7 +500,7 @@ fn self_install_no_setup_exits_0_without_reason() {
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect()
     };
-    let parent = value_of("AVI_INSTALL_DIR")
+    let parent = value_of("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR")
         .parent()
         .expect("el programa tiene padre")
         .to_path_buf();
@@ -491,7 +514,7 @@ fn self_install_no_setup_exits_0_without_reason() {
     );
     let temp_left: Vec<String> = names(value_of("TEMP"))
         .into_iter()
-        .filter(|n| n.starts_with("ai-voice-interconnector-install"))
+        .filter(|n| n.starts_with("evolutivex-voice-interconnector-install"))
         .collect();
     assert!(
         temp_left.is_empty(),
@@ -537,7 +560,7 @@ fn self_install_has_header_stages_and_same_stderr_with_and_without_json() {
     let version = env!("CARGO_PKG_VERSION");
     assert!(
         text.2.starts_with(&format!(
-            "Instalación de ai-voice-interconnector {version} · sin modificar el PATH"
+            "Instalación de evolutivex-voice-interconnector {version} · sin modificar el PATH"
         )),
         "{}",
         text.2
@@ -549,8 +572,9 @@ fn self_install_has_header_stages_and_same_stderr_with_and_without_json() {
         text.2
     );
     assert!(
-        text.2
-            .contains(&format!("✓ ai-voice-interconnector {version} instalado en")),
+        text.2.contains(&format!(
+            "✓ evolutivex-voice-interconnector {version} instalado en"
+        )),
         "{}",
         text.2
     );
@@ -566,7 +590,7 @@ fn self_install_has_header_stages_and_same_stderr_with_and_without_json() {
     assert_eq!(envelope["context"]["version"], version, "{envelope}");
 }
 
-/// Con `AVI_HANDOVER_PARENT_PID` (el hijo del traspaso de `self update`) no hay cabecera,
+/// Con `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID` (el hijo del traspaso de `self update`) no hay cabecera,
 /// ni numeración, ni cierre `✓ … instalado`; las líneas de etapa salen sangradas con 8
 /// espacios; y con la provisión fallida (`setup_failed`) el hijo no escribe `Error:`,
 /// porque el padre lee `models_cause` y lo escribe él.
@@ -576,11 +600,14 @@ fn self_install_handover_child_is_nested_and_does_not_write_the_error() {
     let pid = std::process::id().to_string();
     let (code, _stdout, stderr) = sandbox.run_raw(
         &["self", "install", "--yes", "--no-modify-path"],
-        &[("AVI_HANDOVER_PARENT_PID", pid.as_str())],
+        &[(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID",
+            pid.as_str(),
+        )],
     );
     assert_eq!(code, 11, "setup_failed sale con 11: {stderr}");
     assert!(
-        !stderr.contains("Instalación de ai-voice-interconnector"),
+        !stderr.contains("Instalación de evolutivex-voice-interconnector"),
         "sin cabecera: {stderr}"
     );
     assert!(!stderr.contains("[1/"), "sin numeración: {stderr}");
@@ -616,12 +643,13 @@ fn unreadable_receipt_fails_lifecycle_commands_naming_the_file() {
         sandbox
             .envs
             .iter()
-            .find(|(k, _)| k == "AVI_INSTALL_DIR")
+            .find(|(k, _)| k == "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR")
             .map(|(_, v)| v.clone())
-            .expect("el sandbox define AVI_INSTALL_DIR"),
+            .expect("el sandbox define EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR"),
     );
     std::fs::create_dir_all(&install_dir).expect("crear el directorio de programa");
-    let receipt = install_dir.join(avi_lifecycle::receipt::RECEIPT_NAME);
+    let receipt =
+        install_dir.join(evolutivex_voice_interconnector_lifecycle::receipt::RECEIPT_NAME);
     std::fs::write(&receipt, "esto no es JSON").expect("escribir el recibo corrupto");
 
     let cases: [(&[&str], &str); 7] = [
@@ -674,7 +702,7 @@ fn unreadable_receipt_fails_lifecycle_commands_naming_the_file() {
         );
         let message = envelope["error"].as_str().unwrap_or_default();
         assert!(
-            message.contains(avi_lifecycle::receipt::RECEIPT_NAME),
+            message.contains(evolutivex_voice_interconnector_lifecycle::receipt::RECEIPT_NAME),
             "`{args:?}`: el mensaje nombra el recibo: {message}"
         );
         assert_eq!(

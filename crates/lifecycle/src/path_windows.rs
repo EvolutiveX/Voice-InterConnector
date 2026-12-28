@@ -132,7 +132,7 @@ pub fn read_path(subkey: &str) -> anyhow::Result<Option<RawPath>> {
 
 /// Plan de integración de `entry`: se añade al final **solo si falta**.
 ///
-/// La comparación es la canónica de `avi-store`, que también considera la forma
+/// La comparación es la canónica de `evolutivex-voice-interconnector-store`, que también considera la forma
 /// expandida de cada entrada: por eso una entrada escrita con `%USERPROFILE%\bin`
 /// no se duplica cuando se busca la ruta ya expandida, y al revés.
 ///
@@ -154,7 +154,7 @@ pub fn read_path(subkey: &str) -> anyhow::Result<Option<RawPath>> {
 /// con eso elimina tanto la forma verbatim como la normal, indistintamente.
 ///
 /// Y en la práctica el motor nunca escribe una ruta verbatim: `entry` viene de
-/// `bin_dir()`, que sale de `AVI_BIN_DIR` o de la convención de rutas, ninguna de las
+/// `bin_dir()`, que sale de `EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR` o de la convención de rutas, ninguna de las
 /// dos con prefijo. El prefijo solo puede llegar **desde el registro**, escrito a mano
 /// o por otra herramienta.
 pub fn plan_integrate(actual: Option<&RawPath>, entry: &Path) -> Plan {
@@ -320,11 +320,14 @@ mod tests {
 
     #[test]
     fn path_windows_revert_preserves_empty_entries() {
-        let entry = Path::new(r"C:\AVI");
+        let entry = Path::new(r"C:\Voice-InterConnector");
         let untouched = r"C:\Windows;;%USERPROFILE%\bin;";
         for (value, changed) in [
             (untouched, false),
-            (r"C:\Windows;;C:\AVI;%USERPROFILE%\bin;", true),
+            (
+                r"C:\Windows;;C:\Voice-InterConnector;%USERPROFILE%\bin;",
+                true,
+            ),
         ] {
             let actual = RawPath {
                 value: value.to_string(),
@@ -341,10 +344,12 @@ mod tests {
     /// escribir en el registro: con la entrada ya presente, nada cambia.
     #[test]
     fn path_windows_plan_is_idempotent() {
-        let entry = Path::new(r"C:\Users\ana\AppData\Local\Programs\ai-voice-interconnector");
+        let entry =
+            Path::new(r"C:\Users\ana\AppData\Local\Programs\evolutivex-voice-interconnector");
         let actual = RawPath {
-            value: r"C:\Windows;C:\Users\ana\AppData\Local\Programs\ai-voice-interconnector"
-                .to_string(),
+            value:
+                r"C:\Windows;C:\Users\ana\AppData\Local\Programs\evolutivex-voice-interconnector"
+                    .to_string(),
             kind: REG_EXPAND_SZ,
         };
 
@@ -362,7 +367,7 @@ mod tests {
         assert!(plan.changed);
         assert_eq!(
             plan.value,
-            r"C:\Windows;C:\Tools;C:\Users\ana\AppData\Local\Programs\ai-voice-interconnector",
+            r"C:\Windows;C:\Tools;C:\Users\ana\AppData\Local\Programs\evolutivex-voice-interconnector",
             "al final, con `;` y sin pisar lo anterior"
         );
         assert_eq!(plan.kind, REG_EXPAND_SZ, "el tipo leído se conserva");
@@ -400,7 +405,8 @@ mod tests {
     #[test]
     fn path_windows_canonical_comparison_sees_expanded_form() {
         let profile = std::env::var("USERPROFILE").expect("sesión de Windows con USERPROFILE");
-        let entry = PathBuf::from(&profile).join("AppData/Local/Programs/ai-voice-interconnector");
+        let entry =
+            PathBuf::from(&profile).join("AppData/Local/Programs/evolutivex-voice-interconnector");
         let with_value = RawPath {
             value: format!(
                 r"%SystemRoot%\system32;%USERPROFILE%{}",

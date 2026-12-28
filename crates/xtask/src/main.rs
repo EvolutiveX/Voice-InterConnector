@@ -7,10 +7,10 @@
 #![cfg_attr(not(test), deny(clippy::let_underscore_must_use))]
 
 use anyhow::{anyhow, Result};
-use avi_shared::pins::Pins;
-use avi_shared::target::GITHUB_REPO;
-use avi_term::cli_spanish;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use evolutivex_voice_interconnector_shared::pins::Pins;
+use evolutivex_voice_interconnector_shared::target::GITHUB_REPO;
+use evolutivex_voice_interconnector_term::cli_spanish;
 use regex::Regex;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -35,7 +35,7 @@ mod publish;
 mod test_registry;
 mod ui;
 
-const CASK_NAME: &str = "ai-voice-interconnector";
+const CASK_NAME: &str = "evolutivex-voice-interconnector";
 // Manifiesto raíz embebido: el directorio actual de los tests es el de xtask,
 // cuyo Cargo.toml declara otra descripción, y cargo recompila xtask si cambia.
 const ROOT_MANIFEST: &str = include_str!("../../../Cargo.toml");
@@ -44,8 +44,8 @@ const CASK_TEMPLATE: &str = r#"cask "{cask_name}" do
   version "{cask_version}"
   sha256 "{cask_sha256}"
 
-  url "https://github.com/{repo}/releases/download/v#{version}/ai-voice-interconnector-#{version}-arm64-macos.tar.gz"
-  name "AI Voice-InterConnector"
+  url "https://github.com/{repo}/releases/download/v#{version}/evolutivex-voice-interconnector-#{version}-arm64-macos.tar.gz"
+  name "EvolutiveX Voice-InterConnector"
   desc "{cask_desc}"
   homepage "https://github.com/{repo}"
 
@@ -56,7 +56,7 @@ const CASK_TEMPLATE: &str = r#"cask "{cask_name}" do
 
   depends_on macos: ">= :tahoe"
 
-  binary "ai-voice-interconnector"
+  binary "evolutivex-voice-interconnector"
 
   zap trash: [
 {zap_entries}
@@ -66,7 +66,7 @@ const CASK_TEMPLATE: &str = r#"cask "{cask_name}" do
     Los modelos de voz (traduccion, sintesis, clonado de voz, transcripcion y deteccion de voz; unos 3,7 GB)
     no vienen incluidos:
     descargalos una sola vez con:
-      ai-voice-interconnector setup
+      evolutivex-voice-interconnector setup
 
     Licencia: MPL-2.0. El aviso de disponibilidad del codigo fuente (MPL-2.0
     seccion 3.2) y las atribuciones de terceros viajan dentro del archivo
@@ -79,7 +79,7 @@ end
 
 const SOURCE_OFFER_TEMPLATE: &str = r#"# Disponibilidad del código fuente (MPL-2.0 §3.2)
 
-**AI Voice-InterConnector {version}** se distribuye bajo la licencia
+**EvolutiveX Voice-InterConnector {version}** se distribuye bajo la licencia
 **MPL-2.0** (ver `LICENSE`). Conforme a la sección 3.2 de la MPL-2.0,
 el código fuente correspondiente a esta versión exacta está disponible en:
 
@@ -383,7 +383,7 @@ enum Commands {
 
 fn main() -> Result<()> {
     // Bootstrap: consola antes de cualquier salida.
-    avi_term::line::init_console();
+    evolutivex_voice_interconnector_term::line::init_console();
     let cmd = cli_spanish::localize_command(Cli::command());
     let matches = cmd
         .try_get_matches()
@@ -1085,7 +1085,7 @@ fn validate_changelog_anchors(text: &str) -> Result<()> {
 
 fn parse_macos_sha256(sums_text: &str, version: &str) -> Result<String> {
     let pattern = format!(
-        r"^([0-9a-fA-F]{{64}})\s+\S*ai-voice-interconnector-{}-arm64-macos\.tar\.gz\s*$",
+        r"^([0-9a-fA-F]{{64}})\s+\S*evolutivex-voice-interconnector-{}-arm64-macos\.tar\.gz\s*$",
         regex::escape(version)
     );
     let re = Regex::new(&pattern).unwrap();
@@ -1108,7 +1108,7 @@ fn parse_macos_sha256(sums_text: &str, version: &str) -> Result<String> {
     }
 }
 
-/// Entradas `zap trash:` del Cask derivadas de las canónicas de `avi-shared`:
+/// Entradas `zap trash:` del Cask derivadas de las canónicas de `evolutivex-voice-interconnector-shared`:
 /// la raíz de modelos **exclusiva** de la
 /// aplicación, el directorio de soporte de la aplicación, un snapshot por
 /// modelo pineado en `MODEL_REVISIONS`. Sin `xet` ni
@@ -1124,13 +1124,16 @@ fn cask_zap_entries() -> Vec<String> {
     // `models_cache_dir()` para macOS (`Library`, `Caches`, `APP_NAME`,
     // `models`).
     let mut entries = vec![
-        format!("~/Library/Caches/{}/models", avi_shared::paths::APP_NAME),
+        format!(
+            "~/Library/Caches/{}/models",
+            evolutivex_voice_interconnector_shared::paths::APP_NAME
+        ),
         format!(
             "~/Library/Application Support/{}",
-            avi_shared::paths::APP_NAME
+            evolutivex_voice_interconnector_shared::paths::APP_NAME
         ),
     ];
-    for pin in avi_shared::paths::MODEL_REVISIONS {
+    for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
         entries.push(format!("~/.cache/huggingface/hub/{}", pin.repo_dir_name()));
     }
     entries
@@ -1400,7 +1403,7 @@ fn render_licenses_inventory(packages: &[DistPackage]) -> Result<String> {
         .collect();
     Ok(format!(
         "Generado desde el grafo de dependencias distribuidas ({} paquetes resueltos, {} crates únicos): \
-         dependencias normales de `ai-voice-interconnector` con `--features full`, para los triples de \
+         dependencias normales de `evolutivex-voice-interconnector` con `--features full`, para los triples de \
          `packaging/bundle-manifest.json`, sin dependencias de desarrollo ni de compilación.\n\
          Resumen por familia (paquetes resueltos): {}.\n\
          \n\
@@ -1474,8 +1477,9 @@ fn load_distributed_packages_at(root: &Path) -> Result<Vec<DistPackage>> {
     let manifest_path = root.join(package::MANIFEST_REL);
     let manifest_text = std::fs::read_to_string(&manifest_path)
         .map_err(|e| anyhow!("no se pudo leer {}: {}", manifest_path.display(), e))?;
-    let targets = avi_shared::manifest::parse_manifest_text(&manifest_text)
-        .map_err(|e| anyhow!("{}: {}", package::MANIFEST_REL, e))?;
+    let targets =
+        evolutivex_voice_interconnector_shared::manifest::parse_manifest_text(&manifest_text)
+            .map_err(|e| anyhow!("{}: {}", package::MANIFEST_REL, e))?;
     let mut metadata = Vec::new();
     for triple in targets.keys() {
         let out = std::process::Command::new("cargo")
@@ -1538,7 +1542,7 @@ mod tests {
         for main in [&xtask_main, &product_main] {
             let text = std::fs::read_to_string(main).unwrap();
             assert!(
-                text.contains("avi_term::line::init_console"),
+                text.contains("evolutivex_voice_interconnector_term::line::init_console"),
                 "{} debe llamar al helper compartido",
                 main.display()
             );
@@ -1548,7 +1552,7 @@ mod tests {
     fn sample_sums() -> String {
         let macos = "a".repeat(64);
         format!(
-            "{}  ai-voice-interconnector-1.2.3-x86_64-windows.zip\n{}  ai-voice-interconnector-1.2.3-x86_64-linux.tar.gz\n{}  ai-voice-interconnector-1.2.3-arm64-linux.tar.gz\n{}  ai-voice-interconnector-1.2.3-arm64-macos.tar.gz\n",
+            "{}  evolutivex-voice-interconnector-1.2.3-x86_64-windows.zip\n{}  evolutivex-voice-interconnector-1.2.3-x86_64-linux.tar.gz\n{}  evolutivex-voice-interconnector-1.2.3-arm64-linux.tar.gz\n{}  evolutivex-voice-interconnector-1.2.3-arm64-macos.tar.gz\n",
             "b".repeat(64),
             "c".repeat(64),
             "d".repeat(64),
@@ -1574,9 +1578,9 @@ mod tests {
         let c = render_cask("1.2.3", &"a".repeat(64)).unwrap();
         assert!(c.contains(r#"version "1.2.3""#));
         assert!(c.contains(&format!(r#"sha256 "{}""#, "a".repeat(64))));
-        assert!(c.contains("ai-voice-interconnector-#{version}-arm64-macos.tar.gz"));
-        assert!(c.contains(r#"cask "ai-voice-interconnector" do"#));
-        assert!(c.contains(r#"binary "ai-voice-interconnector""#));
+        assert!(c.contains("evolutivex-voice-interconnector-#{version}-arm64-macos.tar.gz"));
+        assert!(c.contains(r#"cask "evolutivex-voice-interconnector" do"#));
+        assert!(c.contains(r#"binary "evolutivex-voice-interconnector""#));
         assert!(!c.contains("\n  app "));
         assert!(c.contains("releases/download/v#{version}/"));
         assert!(c.contains("zap trash:"));
@@ -1635,8 +1639,9 @@ mod tests {
             "el diagnóstico de install.sh debe nombrar macOS {major}"
         );
         let manifest = include_str!("../../../packaging/bundle-manifest.json");
-        let sections = avi_shared::manifest::parse_manifest_text(manifest)
-            .expect("el manifiesto de bundle es válido");
+        let sections =
+            evolutivex_voice_interconnector_shared::manifest::parse_manifest_text(manifest)
+                .expect("el manifiesto de bundle es válido");
         assert_eq!(
             sections["aarch64-apple-darwin"].min_os.as_deref(),
             Some(target),
@@ -1685,7 +1690,10 @@ mod tests {
         let c = render_cask("9.9.9", &"b".repeat(64)).unwrap();
         // Raíz de modelos exclusiva: el canal Cask no puede usar
         // `self uninstall`, así que este `zap` es su única vía de borrado.
-        let models_root = format!("~/Library/Caches/{}/models", avi_shared::paths::APP_NAME);
+        let models_root = format!(
+            "~/Library/Caches/{}/models",
+            evolutivex_voice_interconnector_shared::paths::APP_NAME
+        );
         assert!(
             c.contains(&models_root),
             "el zap debe incluir la raíz de modelos {models_root}"
@@ -1693,9 +1701,9 @@ mod tests {
         // Soporte de la aplicación desde la canónica.
         assert!(c.contains(&format!(
             "~/Library/Application Support/{}",
-            avi_shared::paths::APP_NAME
+            evolutivex_voice_interconnector_shared::paths::APP_NAME
         )));
-        for pin in avi_shared::paths::MODEL_REVISIONS {
+        for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
             let repo = pin.repo_dir_name();
             assert!(
                 c.contains(&format!(r#""~/.cache/huggingface/hub/{repo}""#)),
@@ -1724,7 +1732,7 @@ mod tests {
         let trash_lines = zap_block.lines().filter(|l| l.contains('"')).count();
         assert_eq!(
             trash_lines,
-            2 + avi_shared::paths::MODEL_REVISIONS.len(),
+            2 + evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS.len(),
             "el zap debe listar exactamente modelos + soporte + snapshots"
         );
     }
@@ -1775,7 +1783,7 @@ mod tests {
         assert!(release.contains("cargo --quiet xtask ffmpeg --sources artifacts"));
         assert!(release
             .contains("cargo --quiet xtask source-offer --notes \"$CIRCLE_TAG\" >> notes.md"));
-        assert!(release.contains("sha256sum ai-voice-interconnector-* ffmpeg-*"));
+        assert!(release.contains("sha256sum evolutivex-voice-interconnector-* ffmpeg-*"));
         assert!(release.contains("artifacts/ffmpeg-*"));
         for job in [
             "build-windows-x64",
@@ -1865,7 +1873,7 @@ mod tests {
             "arm64-linux.tar.gz",
             "arm64-macos.tar.gz",
         ]
-        .map(|suffix| format!("ai-voice-interconnector-{version}-{suffix}"))
+        .map(|suffix| format!("evolutivex-voice-interconnector-{version}-{suffix}"))
         .to_vec();
         expected.extend(
             package::ffmpeg_sources(&pins.ffmpeg)
@@ -2654,7 +2662,7 @@ mod tests {
             "test-shared-process debe guardar sccache (sccache_save_cache)"
         );
         // build-* deben usar cargo_restore_caches con la caché de target/ full (heterogéneo con target en build-*).
-        // NO deben ejecutar `cargo clean -p ai-voice-interconnector`: sin --release/--profile
+        // NO deben ejecutar `cargo clean -p evolutivex-voice-interconnector`: sin --release/--profile
         // es un no-op sobre el perfil release (limpia solo target/debug), y aunque no lo fuera
         // el bump de VERSION ya invalida el fingerprint de cargo por sí solo (mtime + -C
         // metadata) y sccache nunca cachea crates --crate-type bin. Ver la
@@ -3286,7 +3294,7 @@ mod tests {
 
 - release previa ya publicada.
 
-[0.20.3]: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/compare/v0.20.2...v0.20.3
+[0.20.3]: https://github.com/EvolutiveX/Voice-InterConnector/compare/v0.20.2...v0.20.3
 "
         .to_string()
     }
@@ -3310,7 +3318,7 @@ mod tests {
         assert!(!out.contains("- [No publicado](#no-publicado)"));
         // Definición de enlace de comparación añadida al final.
         assert!(out.contains(
-            "[0.20.4]: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/compare/v0.20.3...v0.20.4"
+            "[0.20.4]: https://github.com/EvolutiveX/Voice-InterConnector/compare/v0.20.3...v0.20.4"
         ));
         // El cuerpo curado se conserva bajo la nueva cabecera.
         assert!(out.contains("- algo curado a mano durante el desarrollo."));
@@ -3364,7 +3372,7 @@ mod tests {
         let promoted =
             promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
         let without_link = promoted.replace(
-            "[0.20.4]: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/compare/v0.20.3...v0.20.4\n",
+            "[0.20.4]: https://github.com/EvolutiveX/Voice-InterConnector/compare/v0.20.3...v0.20.4\n",
             "",
         );
         let err = validate_changelog_text(&without_link, "0.20.4").unwrap_err();
@@ -3632,28 +3640,54 @@ mod tests {
     fn sample_metadata() -> serde_json::Value {
         fixture_metadata(
             &[
-                ("ai-voice-interconnector", "1.0.0", Some("MPL-2.0"), true),
+                (
+                    "evolutivex-voice-interconnector",
+                    "1.0.0",
+                    Some("MPL-2.0"),
+                    true,
+                ),
                 ("cfg-if", "0.1.10", Some("MIT/Apache-2.0"), false),
                 ("cfg-if", "1.0.4", Some("MIT OR Apache-2.0"), false),
                 ("macros", "0.2.0", Some("MIT"), false),
                 ("denoise", "1.0.0", Some("MIT"), true),
-                ("avi-core", "0.1.0", Some("MPL-2.0"), true),
+                (
+                    "evolutivex-voice-interconnector-core",
+                    "0.1.0",
+                    Some("MPL-2.0"),
+                    true,
+                ),
                 ("dev-only", "1.0.0", Some("MIT"), false),
                 ("build-only", "1.0.0", Some("MIT"), false),
                 ("build-helper", "1.0.0", Some("Zlib"), false),
             ],
             &[
-                ("ai-voice-interconnector 1.0.0", "cfg-if 1.0.4", None),
-                ("ai-voice-interconnector 1.0.0", "macros 0.2.0", None),
-                ("ai-voice-interconnector 1.0.0", "denoise 1.0.0", None),
-                ("ai-voice-interconnector 1.0.0", "avi-core 0.1.0", None),
                 (
-                    "ai-voice-interconnector 1.0.0",
+                    "evolutivex-voice-interconnector 1.0.0",
+                    "cfg-if 1.0.4",
+                    None,
+                ),
+                (
+                    "evolutivex-voice-interconnector 1.0.0",
+                    "macros 0.2.0",
+                    None,
+                ),
+                (
+                    "evolutivex-voice-interconnector 1.0.0",
+                    "denoise 1.0.0",
+                    None,
+                ),
+                (
+                    "evolutivex-voice-interconnector 1.0.0",
+                    "evolutivex-voice-interconnector-core 0.1.0",
+                    None,
+                ),
+                (
+                    "evolutivex-voice-interconnector 1.0.0",
                     "dev-only 1.0.0",
                     Some("dev"),
                 ),
                 (
-                    "ai-voice-interconnector 1.0.0",
+                    "evolutivex-voice-interconnector 1.0.0",
                     "build-only 1.0.0",
                     Some("build"),
                 ),
@@ -3710,13 +3744,26 @@ mod tests {
     fn test_distributed_packages_union_across_triples() {
         let other = fixture_metadata(
             &[
-                ("ai-voice-interconnector", "1.0.0", Some("MPL-2.0"), true),
+                (
+                    "evolutivex-voice-interconnector",
+                    "1.0.0",
+                    Some("MPL-2.0"),
+                    true,
+                ),
                 ("windows-sys", "0.52.0", Some("MIT OR Apache-2.0"), false),
                 ("cfg-if", "1.0.4", Some("MIT OR Apache-2.0"), false),
             ],
             &[
-                ("ai-voice-interconnector 1.0.0", "windows-sys 0.52.0", None),
-                ("ai-voice-interconnector 1.0.0", "cfg-if 1.0.4", None),
+                (
+                    "evolutivex-voice-interconnector 1.0.0",
+                    "windows-sys 0.52.0",
+                    None,
+                ),
+                (
+                    "evolutivex-voice-interconnector 1.0.0",
+                    "cfg-if 1.0.4",
+                    None,
+                ),
             ],
         );
         let packages = distributed_packages(&[sample_metadata(), other]).unwrap();

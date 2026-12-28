@@ -63,7 +63,7 @@ export class PlayedClock {
     },
   ) {
     // Lo lee `diagnostics/playback.mjs` para contrastar los avisos emitidos.
-    (globalThis as { __aviPlayedLog?: PlayedRecord[] }).__aviPlayedLog = this.log;
+    (globalThis as { __playedLog?: PlayedRecord[] }).__playedLog = this.log;
   }
 
   private nowMs(): number {

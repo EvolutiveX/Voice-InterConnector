@@ -70,8 +70,9 @@ async fn download(
     cache: &std::path::Path,
     force: bool,
 ) -> Result<std::path::PathBuf, hf_hub::HFError> {
-    let client = avi_store::hub_client_builder(
-        avi_store::download_http_client().expect("el cliente HTTP de descargas se construye"),
+    let client = evolutivex_voice_interconnector_store::hub_client_builder(
+        evolutivex_voice_interconnector_store::download_http_client()
+            .expect("el cliente HTTP de descargas se construye"),
     )
     .endpoint(endpoint)
     .cache_dir(cache)
@@ -96,7 +97,7 @@ async fn pointer_and_blob_are_the_same_file() {
     let endpoint = serve_model_file(false).await;
     // Caché con dueño: se borra al salir, también si una aserción falla.
     let cache_guard = tempfile::Builder::new()
-        .prefix("avi_store_hf_layout_")
+        .prefix("evolutivex_voice_interconnector_store_hf_layout_")
         .tempdir()
         .expect("directorio temporal de la caché");
     let cache = cache_guard.path().to_path_buf();
@@ -125,7 +126,7 @@ async fn pointer_and_blob_are_the_same_file() {
 #[tokio::test(flavor = "current_thread")]
 async fn forced_download_cut_midway_keeps_the_previous_file() {
     let cache_guard = tempfile::Builder::new()
-        .prefix("avi_store_hf_forced_")
+        .prefix("evolutivex_voice_interconnector_store_hf_forced_")
         .tempdir()
         .expect("directorio temporal de la caché");
     let cache = cache_guard.path().to_path_buf();

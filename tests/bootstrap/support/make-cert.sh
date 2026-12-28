@@ -20,7 +20,7 @@ cat > "$dest/openssl-test.cnf" <<'EOF'
 distinguished_name = dn
 prompt = no
 [ dn ]
-CN = avi-bootstrap-test
+CN = evolutivex-voice-interconnector-bootstrap-test
 [ v3_ca ]
 basicConstraints = critical, CA:TRUE
 keyUsage = critical, keyCertSign, cRLSign
@@ -34,7 +34,7 @@ EOF
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
   -config "$dest/openssl-test.cnf" -extensions v3_ca \
-  -subj "/CN=avi-bootstrap-test-ca" \
+  -subj "/CN=evolutivex-voice-interconnector-bootstrap-test-ca" \
   -keyout "$dest/ca-key.pem" -out "$dest/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes \
   -config "$dest/openssl-test.cnf" -subj "/CN=127.0.0.1" \

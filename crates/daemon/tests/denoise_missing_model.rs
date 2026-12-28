@@ -15,17 +15,20 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
 
-use avi_daemon::{build_router_with_state, DaemonState};
-use avi_store::{SpeechStore, VoiceStore};
+use evolutivex_voice_interconnector_daemon::{build_router_with_state, DaemonState};
+use evolutivex_voice_interconnector_store::{SpeechStore, VoiceStore};
 
 #[tokio::test]
 async fn denoise_true_without_model_returns_model_missing() {
     let cache = tempfile::tempdir().expect("sandbox de cache");
     let cache_path = cache.path().to_path_buf();
-    unsafe { std::env::set_var("AVI_CACHE_DIR", &cache_path) };
-    let scratch = avi_shared::paths::scratch_root().expect("raíz scratch del sandbox");
-    std::fs::create_dir_all(cache_path.join(avi_shared::paths::MODELS_SUBDIR))
-        .expect("crear modelos vacíos");
+    unsafe { std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR", &cache_path) };
+    let scratch = evolutivex_voice_interconnector_shared::paths::scratch_root()
+        .expect("raíz scratch del sandbox");
+    std::fs::create_dir_all(
+        cache_path.join(evolutivex_voice_interconnector_shared::paths::MODELS_SUBDIR),
+    )
+    .expect("crear modelos vacíos");
     std::fs::create_dir_all(&scratch).expect("crear scratch vacío");
 
     let mut state = DaemonState::for_contract_tests(
@@ -79,12 +82,12 @@ async fn denoise_true_without_model_returns_model_missing() {
         1
     );
     assert!(!cache_path.join("data/voices/missing_model.qvoice").exists());
-    assert!(
-        std::fs::read_dir(avi_process::scratch::dir().expect("scratch del proceso"))
-            .expect("leer temporales de la petición")
-            .next()
-            .is_none()
-    );
+    assert!(std::fs::read_dir(
+        evolutivex_voice_interconnector_process::scratch::dir().expect("scratch del proceso")
+    )
+    .expect("leer temporales de la petición")
+    .next()
+    .is_none());
 }
 
 fn minimal_wav() -> Vec<u8> {

@@ -22,7 +22,7 @@
 //! Los que no llevan PID se retiran tras un día; los sandboxes de ciclo de
 //! vida se retiran solo si su PID ya no está vivo.
 //! En Windows, la capa repo (con o sin `--prune`) borra además las claves de registro de prueba
-//! (`HKCU\Software\AI-Voice-InterConnector-sandbox-<pid>-…` y `…-lifecycle-test-<pid>-…`) cuyo
+//! (`HKCU\Software\Voice-InterConnector-sandbox-<pid>-…` y `…-lifecycle-test-<pid>-…`) cuyo
 //! PID ya no vive, porque no están bajo `target/`.
 //!
 //! La capa global (`--global`) es explícita y nunca entra en `--all`: borra
@@ -39,16 +39,16 @@
 //! versionado y aplica las reglas de confirmación (`--dry-run`, `--yes`
 //! obligatorio sin terminal). En Windows, el `xtask.exe` en ejecución se
 //! borra con la misma implementación de borrado diferido que el producto
-//! (`avi-process`). El cierre distingue «Limpieza completada» (todo se borró en
+//! (`evolutivex-voice-interconnector-process`). El cierre distingue «Limpieza completada» (todo se borró en
 //! el acto) de «Limpieza programada» (`target/` sigue borrándose en segundo
 //! plano), y añade una nota solo si el limpiador no pudo separarse del proceso
 //! de cargo y una interrupción de este lo cortaría.
 //!
-//! Las rutas de la capa app viven en `avi-shared` y las ejecuta el binario
-//! del repositorio: este módulo no replica ni una (fuente única en `avi-shared`).
+//! Las rutas de la capa app viven en `evolutivex-voice-interconnector-shared` y las ejecuta el binario
+//! del repositorio: este módulo no replica ni una (fuente única en `evolutivex-voice-interconnector-shared`).
 
 use anyhow::{bail, Result};
-use avi_shared::paths::APP_NAME;
+use evolutivex_voice_interconnector_shared::paths::APP_NAME;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 
@@ -166,7 +166,8 @@ fn prune_old_pdbs(deps: &Path, out: &mut Vec<PathBuf>) {
 /// La etiqueta admite guiones pero no dígitos como único componente; PID y
 /// nanosegundos son decimales no vacíos, y el PID debe caber en `u32`.
 fn lifecycle_sandbox_pid(name: &str) -> Option<u32> {
-    let suffix = name.strip_prefix(avi_shared::paths::LIFECYCLE_SANDBOX_PREFIX)?;
+    let suffix =
+        name.strip_prefix(evolutivex_voice_interconnector_shared::paths::LIFECYCLE_SANDBOX_PREFIX)?;
     let (tag_and_pid, nanos) = suffix.rsplit_once('-')?;
     let (tag, pid) = tag_and_pid.rsplit_once('-')?;
     if tag.is_empty()
@@ -200,13 +201,16 @@ fn prune_old_test_sandboxes(temp_root: &Path, out: &mut Vec<PathBuf>) {
             continue;
         }
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with(avi_shared::paths::LIFECYCLE_SANDBOX_PREFIX) {
-            if lifecycle_sandbox_pid(&name).is_some_and(|pid| !avi_process::pid_alive_exact(pid)) {
+        if name.starts_with(evolutivex_voice_interconnector_shared::paths::LIFECYCLE_SANDBOX_PREFIX)
+        {
+            if lifecycle_sandbox_pid(&name)
+                .is_some_and(|pid| !evolutivex_voice_interconnector_process::pid_alive_exact(pid))
+            {
                 out.push(path);
             }
             continue;
         }
-        if !avi_shared::paths::TEST_SANDBOX_PREFIXES
+        if !evolutivex_voice_interconnector_shared::paths::TEST_SANDBOX_PREFIXES
             .iter()
             .any(|prefix| name.starts_with(prefix))
         {
@@ -236,14 +240,14 @@ fn prune_old_test_sandboxes(temp_root: &Path, out: &mut Vec<PathBuf>) {
 /// La familia de ciclo de vida se decide por PID; las demás, por antigüedad.
 pub(crate) fn prune_system_temp_sandboxes() -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let Ok(temp_root) = avi_shared::paths::system_temp_dir() else {
+    let Ok(temp_root) = evolutivex_voice_interconnector_shared::paths::system_temp_dir() else {
         return out;
     };
     prune_old_test_sandboxes(&temp_root, &mut out);
     // La raíz de las pruebas golden se barre por PID, no por antigüedad: la
     // carpeta de un proceso vivo se respeta aunque sea vieja.
-    out.extend(avi_process::dead_pid_dirs(
-        &temp_root.join(avi_shared::paths::GOLDEN_DAEMON_DIR_NAME),
+    out.extend(evolutivex_voice_interconnector_process::dead_pid_dirs(
+        &temp_root.join(evolutivex_voice_interconnector_shared::paths::GOLDEN_DAEMON_DIR_NAME),
     ));
     out
 }
@@ -287,8 +291,8 @@ pub(crate) fn prune_targets(root: &Path) -> Vec<PathBuf> {
     }
     // La raíz de las pruebas golden se barre por PID y no por antigüedad: la
     // carpeta de un proceso vivo se respeta aunque sea vieja.
-    out.extend(avi_process::dead_pid_dirs(
-        &target.join(avi_shared::paths::GOLDEN_DAEMON_DIR_NAME),
+    out.extend(evolutivex_voice_interconnector_process::dead_pid_dirs(
+        &target.join(evolutivex_voice_interconnector_shared::paths::GOLDEN_DAEMON_DIR_NAME),
     ));
     out
 }
@@ -326,9 +330,12 @@ impl Size {
     /// Texto legible; una cota inferior se marca como incompleta.
     pub(crate) fn text(self) -> String {
         if self.incomplete {
-            format!("≥ {} (incompleto)", avi_term::fmt::bytes(self.bytes))
+            format!(
+                "≥ {} (incompleto)",
+                evolutivex_voice_interconnector_term::fmt::bytes(self.bytes)
+            )
         } else {
-            avi_term::fmt::bytes(self.bytes)
+            evolutivex_voice_interconnector_term::fmt::bytes(self.bytes)
         }
     }
 }
@@ -939,13 +946,13 @@ pub fn run(layer: Layer, global: bool, dry_run: bool, yes: bool, prune: bool) ->
     // `deferred_target` solo se activa en Windows, así que en otras plataformas
     // `deferred` queda en `None`.
     #[allow(unused_mut)] // en plataformas distintas de Windows nunca se asigna
-    let mut deferred: Option<avi_process::Scheduling> = None;
+    let mut deferred: Option<evolutivex_voice_interconnector_process::Scheduling> = None;
     if deferred_target {
         #[cfg(windows)]
         {
-            deferred = Some(avi_process::schedule_removal(
+            deferred = Some(evolutivex_voice_interconnector_process::schedule_removal(
                 &target_dir,
-                &avi_process::current_owner_token()?,
+                &evolutivex_voice_interconnector_process::current_owner_token()?,
             )?);
         }
     }
@@ -957,7 +964,7 @@ pub fn run(layer: Layer, global: bool, dry_run: bool, yes: bool, prune: bool) ->
             } else {
                 "No se pudieron borrar"
             },
-            avi_term::fmt::count(failed.len() as u64, "ruta", "rutas")
+            evolutivex_voice_interconnector_term::fmt::count(failed.len() as u64, "ruta", "rutas")
         );
         for (p, e) in &failed {
             eprintln!("  ✗ {}: {}", p.display(), e);
@@ -976,18 +983,21 @@ pub fn run(layer: Layer, global: bool, dry_run: bool, yes: bool, prune: bool) ->
 /// `target/` sigue borrándose en segundo plano; si el limpiador quedó dentro del
 /// Job del proceso de cargo, se avisa de que una interrupción lo corta y de que
 /// la próxima limpieza retira el resto.
-fn closing_message(removed: usize, deferred: Option<avi_process::Scheduling>) -> String {
+fn closing_message(
+    removed: usize,
+    deferred: Option<evolutivex_voice_interconnector_process::Scheduling>,
+) -> String {
     match deferred {
         None => format!(
             "Limpieza completada: {}.",
-            avi_term::fmt::count(removed as u64, "ruta", "rutas")
+            evolutivex_voice_interconnector_term::fmt::count(removed as u64, "ruta", "rutas")
         ),
         Some(scheduling) => {
             let mut msg = format!(
                 "Limpieza programada: {}; `target/` se termina de borrar en segundo plano al salir este comando.",
-                avi_term::fmt::count(removed as u64, "ruta borrada", "rutas borradas")
+                evolutivex_voice_interconnector_term::fmt::count(removed as u64, "ruta borrada", "rutas borradas")
             );
-            if scheduling == avi_process::Scheduling::Attached {
+            if scheduling == evolutivex_voice_interconnector_process::Scheduling::Attached {
                 msg.push_str(" Si se interrumpe cargo antes, la próxima limpieza retira el resto.");
             }
             msg
@@ -1007,7 +1017,10 @@ mod tests {
 
     #[test]
     fn closing_message_detached_has_no_interruption_note() {
-        let msg = closing_message(2, Some(avi_process::Scheduling::Detached));
+        let msg = closing_message(
+            2,
+            Some(evolutivex_voice_interconnector_process::Scheduling::Detached),
+        );
         assert_eq!(
             msg,
             "Limpieza programada: 2 rutas borradas; `target/` se termina de borrar en segundo plano al salir este comando."
@@ -1016,7 +1029,10 @@ mod tests {
 
     #[test]
     fn closing_message_attached_adds_interruption_note() {
-        let msg = closing_message(2, Some(avi_process::Scheduling::Attached));
+        let msg = closing_message(
+            2,
+            Some(evolutivex_voice_interconnector_process::Scheduling::Attached),
+        );
         assert!(msg.starts_with("Limpieza programada: 2 rutas borradas;"));
         assert!(msg.ends_with("Si se interrumpe cargo antes, la próxima limpieza retira el resto."));
     }
@@ -1193,13 +1209,13 @@ mod tests {
     #[test]
     fn caskroom_detection_by_component() {
         assert!(path_has_caskroom(Path::new(
-            "/opt/homebrew/Caskroom/ai-voice-interconnector/0.24.0/ai-voice-interconnector"
+            "/opt/homebrew/Caskroom/evolutivex-voice-interconnector/0.24.0/evolutivex-voice-interconnector"
         )));
         assert!(!path_has_caskroom(Path::new(
-            "/opt/homebrew/bin/ai-voice-interconnector"
+            "/opt/homebrew/bin/evolutivex-voice-interconnector"
         )));
         assert!(!path_has_caskroom(Path::new(
-            r"C:\Users\ana\.local\bin\ai-voice-interconnector.exe"
+            r"C:\Users\ana\.local\bin\evolutivex-voice-interconnector.exe"
         )));
     }
 
@@ -1283,9 +1299,11 @@ mod tests {
         // Un sandbox de cada prefijo reconocido: uno viejo y uno joven.
         let mut old_sandboxes = Vec::new();
         let mut fresh_sandboxes = Vec::new();
-        for prefix in avi_shared::paths::TEST_SANDBOX_PREFIXES
+        for prefix in evolutivex_voice_interconnector_shared::paths::TEST_SANDBOX_PREFIXES
             .iter()
-            .filter(|prefix| **prefix != avi_shared::paths::LIFECYCLE_SANDBOX_PREFIX)
+            .filter(|prefix| {
+                **prefix != evolutivex_voice_interconnector_shared::paths::LIFECYCLE_SANDBOX_PREFIX
+            })
         {
             let old = root.join(format!("{prefix}caso_AbCd12"));
             let fresh = root.join(format!("{prefix}caso_ZzYy34"));
@@ -1324,7 +1342,7 @@ mod tests {
             .tempdir()
             .unwrap();
         let root = guard.path();
-        let prefix = avi_shared::paths::LIFECYCLE_SANDBOX_PREFIX;
+        let prefix = evolutivex_voice_interconnector_shared::paths::LIFECYCLE_SANDBOX_PREFIX;
         let dead = root.join(format!("{prefix}daemon-stop-4294967000-1"));
         let alive = root.join(format!("{prefix}daemon-stop-{}-2", std::process::id()));
         let invalid = root.join(format!("{prefix}daemon-stop-4294967000-extra"));
@@ -1364,7 +1382,7 @@ mod tests {
             std::fs::create_dir_all(dir).unwrap();
         }
 
-        let got = avi_process::dead_pid_dirs(root);
+        let got = evolutivex_voice_interconnector_process::dead_pid_dirs(root);
 
         assert!(got.contains(&dead), "falta la carpeta del PID muerto");
         assert!(!got.contains(&alive), "no debe borrar la de un PID vivo");
@@ -1402,7 +1420,7 @@ mod tests {
     }
 
     /// La capa app la ejecuta el binario del repositorio; `xtask` solo depende
-    /// de `avi-store` para consultar el contrato canónico de modelos, no rutas de
+    /// de `evolutivex-voice-interconnector-store` para consultar el contrato canónico de modelos, no rutas de
     /// instalación ni `directories`.
     #[test]
     fn no_product_path_dependencies() {

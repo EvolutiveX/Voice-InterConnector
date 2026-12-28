@@ -1,6 +1,6 @@
 # `speech`
 
-Síntesis, transcripción, doblaje voz→voz y limpieza local de archivos de audio y vídeo, más el CRUD de los audios sintetizados persistidos. Es el comando más grande de la CLI: reúne varios subcomandos y los motores de voz (`avi-tts`, `avi-stt`, `avi-translation`, `denoise`); sus subcomandos de síntesis, transcripción y doblaje admiten el
+Síntesis, transcripción, doblaje voz→voz y limpieza local de archivos de audio y vídeo, más el CRUD de los audios sintetizados persistidos. Es el comando más grande de la CLI: reúne varios subcomandos y los motores de voz (`evolutivex-voice-interconnector-tts`, `evolutivex-voice-interconnector-stt`, `evolutivex-voice-interconnector-translation`, `denoise`); sus subcomandos de síntesis, transcripción y doblaje admiten el
 [despacho al daemon](../CONTRACT.md#5-el-despacho-al-daemon).
 
 Implementación: enum `SpeechCommands`, `handle_speech` para las demás acciones y `handle_denoise` desde `main` para el veredicto de archivos. Helpers de despacho al daemon: `route_to_daemon`, `transcribe_via_daemon`,
@@ -11,7 +11,7 @@ Implementación: enum `SpeechCommands`, `handle_speech` para las demás acciones
 ## Superficie CLI
 
 ```
-ai-voice-interconnector [--json] speech <subcomando> [flags]
+evolutivex-voice-interconnector [--json] speech <subcomando> [flags]
 ```
 
 `--daemon`/`--no-daemon` (mutuamente excluyentes) fijan el `DaemonMode`
@@ -31,7 +31,7 @@ subcomandos delegables (`transcribe`, `synthesize`, `say` y `dub`), no de
 | `speech remove` | No | Sí |
 | `speech denoise` | No | Sí; archivos locales de audio/vídeo |
 
-`denoise` solo está disponible con `native-denoise`, incluido en `full`. Usa DPDFNet provisionado por `setup` y FFmpeg incluido en el paquete; no llama al daemon ni procesa la imagen del vídeo. `--json` global emite un único envelope con `status` (`completed`, o `planned` en la simulación), `files`, `summary` y las claves comunes. El modelo y FFmpeg tienen resolución única de AVI.
+`denoise` solo está disponible con `native-denoise`, incluido en `full`. Usa DPDFNet provisionado por `setup` y FFmpeg incluido en el paquete; no llama al daemon ni procesa la imagen del vídeo. `--json` global emite un único envelope con `status` (`completed`, o `planned` en la simulación), `files`, `summary` y las claves comunes. El modelo y FFmpeg tienen resolución única de Voice-InterConnector.
 
 **La limpieza de ruido no se pide.** `transcribe` y `dub` limpian siempre el audio de entrada antes de reconocerlo, igual en la ruta directa y en el daemon, con el mismo modelo y la misma configuración que `speech denoise`, la clonación de voces y la sesión en vivo. Se limpia a 48 kHz, y lo que llega al reconocedor es la señal limpia con un 30 % de la original, a 16 kHz: el reconocedor acierta más con esa mezcla que con cualquiera de las dos por separado. Limpiar añade unos 0,06 s por segundo de audio. Si la limpieza no está disponible, el comando falla y explica el motivo; nunca sigue con el audio sin limpiar.
 
@@ -56,7 +56,7 @@ En `synthesize`, `say` y `dub`, el motor tiene un único perfil de precisión, s
 
 **Invariante de captura de audio:** en `transcribe`/`dub`, la captura o
 lectura del WAV ocurre siempre en el cliente (`AudioService::capture_mono_pcm(48_000, ...)`
-o `avi_audio::load_wav_48k_mono_pcm`); el daemon nunca recibe una ruta de
+o `evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm`); el daemon nunca recibe una ruta de
 archivo, solo PCM `i16` little-endian 48 kHz mono codificado en base64 en
 `audio_b64`. Es la frecuencia a la que se limpia: reducirlo antes empeora el
 reconocimiento.
@@ -66,7 +66,7 @@ reconocimiento.
 ## `speech list`
 
 ```
-ai-voice-interconnector speech list [--voice <nombre>]
+evolutivex-voice-interconnector speech list [--voice <nombre>]
 ```
 
 Lista los audios sintetizados persistidos en `SpeechStore`
@@ -101,10 +101,10 @@ línea `Solución:` remite a `speech remove`.
 Limpia archivos locales de audio o la pista de audio de archivos de vídeo; la imagen del vídeo se conserva y no se procesa. Es una operación local-only: no envía rutas al daemon ni expone un endpoint genérico de limpieza.
 
 ```text
-ai-voice-interconnector [--json] speech denoise <entrada>... [opciones]
+evolutivex-voice-interconnector [--json] speech denoise <entrada>... [opciones]
 ```
 
-Requiere el feature `native-denoise` (incluido en `full`), el modelo DPDFNet provisionado con `ai-voice-interconnector setup` y el FFmpeg verificado del paquete AVI. No busca FFmpeg en `PATH`. El binario integrado debe declarar versión 6 o superior en la primera línea de `ffmpeg -version`, con o sin el prefijo de `git describe` que anteponen los builds de Linux; una versión anterior, o una línea que no declare ninguna, se rechaza con un error que nombra lo que encontró y pide reinstalar el paquete. La comprobación `ffmpeg` de [`doctor`](DOCTOR.md) informa la línea de versión y la ruta del FFmpeg integrado.
+Requiere el feature `native-denoise` (incluido en `full`), el modelo DPDFNet provisionado con `evolutivex-voice-interconnector setup` y el FFmpeg verificado del paquete Voice-InterConnector. No busca FFmpeg en `PATH`. El binario integrado debe declarar versión 6 o superior en la primera línea de `ffmpeg -version`, con o sin el prefijo de `git describe` que anteponen los builds de Linux; una versión anterior, o una línea que no declare ninguna, se rechaza con un error que nombra lo que encontró y pide reinstalar el paquete. La comprobación `ffmpeg` de [`doctor`](DOCTOR.md) informa la línea de versión y la ruta del FFmpeg integrado.
 
 | Opción | Función |
 |---|---|
@@ -139,7 +139,7 @@ Provisiona el modelo con `setup`; se usa el FFmpeg integrado. El único comando 
 ## `speech transcribe`
 
 ```
-ai-voice-interconnector speech transcribe (--audio <archivo.wav> | --mic) [--duration <segs>] --source-language <es|en> [--word-timestamps] [--daemon|--no-daemon]
+evolutivex-voice-interconnector speech transcribe (--audio <archivo.wav> | --mic) [--duration <segs>] --source-language <es|en> [--word-timestamps] [--daemon|--no-daemon]
 ```
 
 | Flag | Tipo | Default | Descripción |
@@ -166,7 +166,7 @@ Validaciones puras antes de despachar:
  `● Grabando… · máximo m:ss`; nunca espera en silencio) y
  captura hasta que el usuario presiona Enter. Si el tramo más fuerte de la
  grabación no supera −43 dBFS, avisa que no se detectó voz y continúa. Hay un techo de seguridad
- configurable con la variable de entorno `AVI_PUSH_TO_TALK_MAX_SECS`
+ configurable con la variable de entorno `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`
  (el default es el de [`push_to_talk_max_secs`](../../../crates/audio/src/lib.rs) si no está definida): al alcanzarlo, detiene la grabación,
  avisa por stderr y devuelve lo grabado hasta ese punto con exit **0** (no es
  un error). Una variable definida que no sea un entero de segundos sin signo
@@ -179,7 +179,7 @@ Validaciones puras antes de despachar:
  vía local y en la del daemon. Un WAV que lo supera sale con exit 2
  `audio_too_long`; la duración se mide por la cabecera del WAV y luego por el
  PCM decodificado, y solo se admiten WAV. Con `--mic`, un `--duration` mayor
- que ese máximo y un `AVI_PUSH_TO_TALK_MAX_SECS` mayor que él (push-to-talk) salen
+ que ese máximo y un `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` mayor que él (push-to-talk) salen
  con el mismo `audio_too_long` antes de grabar (y, en el segundo caso, antes
  de exigir terminal). Esta comprobación precede a la de `model_missing`, a la
  de `stt_unsupported` y al contacto con el daemon.
@@ -190,13 +190,13 @@ Despacho:
  envelope que la rama local. Con `--word-timestamps`, el cliente envía
  `word_timestamps: true` y el daemon añade `words` al evento `result`. Un error HTTP del daemon se traduce por su
  `reason` con la tabla única; un 404 sin `reason` ni `error` sale con exit 1
- `daemon_error`, y la línea `Solución:` indica reiniciar el daemon con `ai-voice-interconnector daemon restart`.
+ `daemon_error`, y la línea `Solución:` indica reiniciar el daemon con `evolutivex-voice-interconnector daemon restart`.
 2. Rama directa: verifica que `parakeet-tdt-v3/nemo128.onnx` exista (si no,
  exit 4 `model_missing` antes de instanciar nada); si el binario se compiló
  sin el feature `native-stt`, exit 1 `stt_unsupported`; si el feature está
  activo, limpia el audio (exit 4 `model_missing` si falta el modelo de
  limpieza), instancia `ParakeetEngine` (`crates/stt/src/lib.rs`) y transcribe
- con `avi_core::engine::transcribe_speech`, la misma función que usa el daemon;
+ con `evolutivex_voice_interconnector_core::engine::transcribe_speech`, la misma función que usa el daemon;
  `--word-timestamps` solo decide si `words` se serializa.
 
 `ParakeetEngine` solo transcribe, nunca traduce. Recibe el idioma declarado porque el reconocedor, sin él, puede escribir en inglés un audio en español.
@@ -229,7 +229,7 @@ detalle de `--json`.
 ## `speech synthesize`
 
 ```
-ai-voice-interconnector speech synthesize --text <texto> --label <etiqueta> [--voice <nombre>] [--force | --skip-existing] [--play] [--source-language <es|en>] [--target-language <es|en>] [--temperature <0<t<=2.0>] [--daemon|--no-daemon]
+evolutivex-voice-interconnector speech synthesize --text <texto> --label <etiqueta> [--voice <nombre>] [--force | --skip-existing] [--play] [--source-language <es|en>] [--target-language <es|en>] [--temperature <0<t<=2.0>] [--daemon|--no-daemon]
 ```
 
 | Flag | Tipo | Default | Descripción |
@@ -311,7 +311,7 @@ por el daemon o en local, y tarda de 2 a 6 s), y vuelve a la fila sin detalle cu
 el residente está listo. Nunca cierran la síntesis como hecha. Sin terminal solo se
 escribe el anuncio inicial de la etapa y sus latidos de 10 s.
 
-**Persistencia.** Todo audio sintetizado se guarda con `avi_store::persist_locution`
+**Persistencia.** Todo audio sintetizado se guarda con `evolutivex_voice_interconnector_store::persist_locution`
 (`crates/store/src/lib.rs`), la única forma de escribir en `SpeechStore`, en
 las dos rutas, con y sin `--play`. La CLI resuelve la identidad de la voz
 (`VoiceStore::resolve`: la ruta del `reference.qvoice` y su huella sha256) antes
@@ -365,7 +365,7 @@ toma no se ofrece en el menú ni se guarda, y el comando sale con 1
 ## `speech say`
 
 ```
-ai-voice-interconnector speech say --text <texto> [--voice <nombre>] [--source-language <es|en>] [--target-language <es|en>] [--temperature <0<t<=2.0>] [--daemon|--no-daemon]
+evolutivex-voice-interconnector speech say --text <texto> [--voice <nombre>] [--source-language <es|en>] [--target-language <es|en>] [--temperature <0<t<=2.0>] [--daemon|--no-daemon]
 ```
 
 Sintetiza y reproduce a la vez, en streaming, sin persistir en `SpeechStore` (no tiene `--label`): la voz empieza a sonar en cuanto hay audio suficiente, sin esperar a que termine la síntesis.
@@ -426,12 +426,12 @@ paridad de inteligibilidad la cubre `synthesize`.
 ## `speech dub`
 
 ```
-ai-voice-interconnector speech dub (--audio <archivo.wav> | --mic) [--duration <segs>] --source-language <es|en> [--target-language <es|en>] [--voice <nombre>] [--temperature <0<t<=2.0>] [--daemon|--no-daemon]
+evolutivex-voice-interconnector speech dub (--audio <archivo.wav> | --mic) [--duration <segs>] --source-language <es|en> [--target-language <es|en>] [--voice <nombre>] [--temperature <0<t<=2.0>] [--daemon|--no-daemon]
 ```
 
 Pipeline voz→voz: elimina el ruido → transcribe → traduce (si
 `source != target`) → sintetiza → reproduce. Las dos vías comparten el mismo recorrido `SegmentPipeline` de
-`avi-session` (el mismo de `/dub` y de la sesión en vivo): la vía local
+`evolutivex-voice-interconnector-session` (el mismo de `/dub` y de la sesión en vivo): la vía local
 inyecta sus motores con envoltorios que aportan la temperatura, la
 referencia de voz y los errores tipados de cada etapa, y un destino propio
 que muestra la transcripción y la traducción en cuanto llegan y lleva el
@@ -462,14 +462,14 @@ Validaciones puras (en este orden):
 1. `validate_temperature`.
 2. `--mic` sin `--duration` sin TTY: exit 2 `usage_error`. **Con TTY, mismo
  push-to-talk que en `transcribe`**: fila `● Grabando…  <t> · máximo m:ss · <medidor>`
- por stderr, captura hasta Enter o hasta el techo `AVI_PUSH_TO_TALK_MAX_SECS` (exit 0
+ por stderr, captura hasta Enter o hasta el techo `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` (exit 0
  al vencer). No hay panic por `duration` ausente en este caso.
 3. Si `--audio` apunta a un archivo inexistente: exit 3 `audio_not_found`.
 4. Duración del audio: el audio de entrada dura como máximo `MAX_DUB_AUDIO_SECS`
  ([`limits.rs`](../../../crates/core/src/limits.rs)). Un WAV que
  lo supera, o un `--duration` mayor, sale con exit 2 `audio_too_long`;
  el push-to-talk se corta a ese máximo (además del techo
- `AVI_PUSH_TO_TALK_MAX_SECS`). La duración del `--audio` se mide por la
+ `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`). La duración del `--audio` se mide por la
  cabecera del WAV antes de contactar con el daemon, de comprobar los modelos y
  de `stt_unsupported`, igual en las dos vías. Un WAV corrupto sale con exit 2
  `invalid_audio` y un fallo de E/S al leerlo con exit 1 `io_error`.
@@ -494,7 +494,7 @@ Todo error de la ruta (404 incluido) se traduce por su `reason` con la tabla
 `model_missing` con exit 4. Un 404 sin `reason` ni `error` sale con exit 1
 `daemon_error` y el mensaje «El daemon no expone esta ruta (HTTP 404): es
 anterior a este programa o no incluye la función.», con la línea `Solución:` de
-reiniciar el daemon con `ai-voice-interconnector daemon restart`.
+reiniciar el daemon con `evolutivex-voice-interconnector daemon restart`.
 
 Rama directa (requiere feature `native-stt`; sin
 ella, exit 1 `stt_unsupported`): verifica `parakeet-tdt-v3` provisionado (exit
@@ -581,7 +581,7 @@ humo sin puerta de calidad sobre lo que sonó.
 ## `speech play`
 
 ```
-ai-voice-interconnector speech play --label <etiqueta> [--voice <nombre>]
+evolutivex-voice-interconnector speech play --label <etiqueta> [--voice <nombre>]
 ```
 
 Local-only. Busca el audio sintetizado en `SpeechStore` por
@@ -605,7 +605,7 @@ Por stderr abre con el contexto `Reproducción del audio sintetizado <etiqueta> 
 ## `speech remove`
 
 ```
-ai-voice-interconnector speech remove --label <etiqueta> [--voice <nombre>] [--yes]
+evolutivex-voice-interconnector speech remove --label <etiqueta> [--voice <nombre>] [--yes]
 ```
 
 Local-only. Elimina el WAV y el sidecar del audio sintetizado de `SpeechStore` sin
@@ -673,7 +673,7 @@ Las etapas de los subcomandos de voz son estas, tomadas del catálogo del termin
 
 Las esperas de la síntesis no son etapas propias, sino detalles de la fila de síntesis, con su mismo reloj, que nunca la cierran como hecha: `esperando turno` (otra síntesis tiene el turno), `calentando el motor` (el daemon aún calienta el motor) y `cargando la voz` (el motor arranca el residente de la voz pedida). En la reproducción simultánea el detalle es `reproduciendo` o `reproduciendo el resto`, con `N cortes` si los hubo. La grabación lleva `máximo m:ss`, el medidor de nivel y `Enter para detener` en el detalle, con el `●` en rojo. Una etapa omitida (`○`) deja en blanco el hueco de la duración y pone el motivo en la columna del detalle. Cuando un comando solo tiene una etapa de trabajo (`speech play` y `speech synthesize` sin `--play` y sin traducción), esa etapa no deja su línea y queda solo el cierre, igual con y sin `--json`. El **resultado** —el texto, la ruta o el envelope `--json`— va por stdout en cuanto existe, y el cierre (`✓ <acción> en <duración total>`) va por stderr, una sola vez.
 
-`AVI_NO_PROGRESS=1` silencia solo las etapas por stderr —línea activa, líneas terminadas y latidos—, y nada más: el contexto, los resultados por stdout, el cierre, el envelope `--json` y los códigos de salida no cambian. `NO_COLOR` desactiva el color; la salida redirigida nunca lleva color.
+`EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS=1` silencia solo las etapas por stderr —línea activa, líneas terminadas y latidos—, y nada más: el contexto, los resultados por stdout, el cierre, el envelope `--json` y los códigos de salida no cambian. `NO_COLOR` desactiva el color; la salida redirigida nunca lleva color.
 
 ---
 
@@ -685,7 +685,7 @@ Las esperas de la síntesis no son etapas propias, sino detalles de la fila de s
 | `empty_text` | 2 | El texto a sintetizar no tiene letras ni cifras |
 | `empty_transcript` | 2 | La transcripción (`transcribe`) o el doblaje (`dub`), directos o por el daemon, no reconocieron voz: la transcripción resultante está vacía |
 | `text_too_long` | 2 | El texto a sintetizar (o el traducido en `dub`) supera `MAX_TEXT_LENGTH` caracteres Unicode ([`limits.rs`](../../../crates/core/src/limits.rs)) |
-| `audio_too_long` | 2 | El audio de `dub` supera `MAX_DUB_AUDIO_SECS`, o `--duration` lo supera; el de `transcribe` supera `MAX_TRANSCRIBE_AUDIO_SECS`, o `--duration` o `AVI_PUSH_TO_TALK_MAX_SECS` lo superan ([`limits.rs`](../../../crates/core/src/limits.rs)) |
+| `audio_too_long` | 2 | El audio de `dub` supera `MAX_DUB_AUDIO_SECS`, o `--duration` lo supera; el de `transcribe` supera `MAX_TRANSCRIBE_AUDIO_SECS`, o `--duration` o `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` lo superan ([`limits.rs`](../../../crates/core/src/limits.rs)) |
 | `invalid_audio` | 2 | El audio no es un WAV decodificable, o está truncado (`--audio` de transcribe y dub); la referencia de `voice clone` no es un audio válido en un formato admitido (WAV, FLAC, MP3, Ogg Vorbis o M4A) |
 | `empty_audio` | 2 | La captura de micrófono (`--mic` de transcribe y dub) terminó sin ninguna muestra |
 | `invalid_voice_name` | 2 | El nombre de voz está vacío, tiene caracteres fuera de `[A-Za-z0-9._-]` o es `.` o `..` (todos los subcomandos que toman `--voice`) |
@@ -717,22 +717,22 @@ Las esperas de la síntesis no son etapas propias, sino detalles de la fila de s
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector speech list
-ai-voice-interconnector speech list --voice mi_voz
-ai-voice-interconnector speech transcribe --audio entrada.wav --source-language es
-ai-voice-interconnector speech transcribe --audio entrada.wav --source-language es --word-timestamps --json
-ai-voice-interconnector speech transcribe --mic --duration 5 --source-language en
-ai-voice-interconnector speech synthesize --text "Hola mundo" --label saludo --voice default
-ai-voice-interconnector speech synthesize --text "Hello" --label greeting --source-language en --target-language es --play
-ai-voice-interconnector speech say --text "Probando" --voice default
-ai-voice-interconnector speech dub --audio entrevista.wav --source-language en --target-language es --voice default
-ai-voice-interconnector speech synthesize --daemon --text "Vía daemon" --label demo
-ai-voice-interconnector speech synthesize --text "Hola mundo" --label saludo --skip-existing
-ai-voice-interconnector speech transcribe --no-daemon --audio entrada.wav --source-language es
-ai-voice-interconnector speech play --label saludo
-ai-voice-interconnector speech remove --label saludo
-ai-voice-interconnector --json speech list
-ai-voice-interconnector --json speech list --voice mi_voz
+evolutivex-voice-interconnector speech list
+evolutivex-voice-interconnector speech list --voice mi_voz
+evolutivex-voice-interconnector speech transcribe --audio entrada.wav --source-language es
+evolutivex-voice-interconnector speech transcribe --audio entrada.wav --source-language es --word-timestamps --json
+evolutivex-voice-interconnector speech transcribe --mic --duration 5 --source-language en
+evolutivex-voice-interconnector speech synthesize --text "Hola mundo" --label saludo --voice default
+evolutivex-voice-interconnector speech synthesize --text "Hello" --label greeting --source-language en --target-language es --play
+evolutivex-voice-interconnector speech say --text "Probando" --voice default
+evolutivex-voice-interconnector speech dub --audio entrevista.wav --source-language en --target-language es --voice default
+evolutivex-voice-interconnector speech synthesize --daemon --text "Vía daemon" --label demo
+evolutivex-voice-interconnector speech synthesize --text "Hola mundo" --label saludo --skip-existing
+evolutivex-voice-interconnector speech transcribe --no-daemon --audio entrada.wav --source-language es
+evolutivex-voice-interconnector speech play --label saludo
+evolutivex-voice-interconnector speech remove --label saludo
+evolutivex-voice-interconnector --json speech list
+evolutivex-voice-interconnector --json speech list --voice mi_voz
 ```
 
 ---
@@ -752,7 +752,7 @@ Voz
 
 Guardado
   [2/2] ✓ Audio guardado     0,2 s
-        │ %LOCALAPPDATA%\ai-voice-interconnector\data\speech\default\muestra.wav
+        │ %LOCALAPPDATA%\evolutivex-voice-interconnector\data\speech\default\muestra.wav
 ──────────────────────────────────────────────────
 ✓ Síntesis completada en 4,6 s · 2,8 s de audio
   Voz 4,3 s · Guardado 0,2 s
@@ -767,7 +767,7 @@ Voz
 
 Guardado
   [2/2] ○ Guardando…               · ya existía
-        │ %LOCALAPPDATA%\ai-voice-interconnector\data\speech\default\muestra.wav
+        │ %LOCALAPPDATA%\evolutivex-voice-interconnector\data\speech\default\muestra.wav
 ──────────────────────────────────────────────────
 ✓ Ya existía; se conserva sin sintetizar de nuevo.
 
@@ -902,7 +902,7 @@ Audios sintetizados guardados:
 Borrado del audio sintetizado muestra · voz default
 
 Se borrará el audio sintetizado muestra de la voz default:
-  %LOCALAPPDATA%\ai-voice-interconnector\data\speech\default\muestra.wav (134,4 KB)
+  %LOCALAPPDATA%\evolutivex-voice-interconnector\data\speech\default\muestra.wav (134,4 KB)
 ✓ Audio sintetizado muestra de la voz default borrado en 0,0 s
 
 # speech denoise clip8.wav clip3.wav --output-dir limpios
@@ -930,7 +930,7 @@ Con `--json`, stdout lleva **solo** el envelope y stderr es el mismo que sin `--
 
 ```json
 {
-  "audio_path": "%LOCALAPPDATA%\\ai-voice-interconnector\\data\\speech\\default\\muestra-json.wav",
+  "audio_path": "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\data\\speech\\default\\muestra-json.wav",
   "context": {
     "label": "muestra-json",
     "route": "local",

@@ -138,11 +138,12 @@ pub fn read_journal(program_dir: &Path) -> anyhow::Result<Option<Journal>> {
 pub fn replace(program_dir: &Path, source_dir: &Path) -> anyhow::Result<ReplaceOutcome> {
     // El aparcado lleva el token del proceso que sustituye, que tiene el
     // bloqueo exclusivo: así la recuperación sabe si su dueño sigue vivo.
-    let owner = avi_process::current_owner_token()?;
+    let owner = evolutivex_voice_interconnector_process::current_owner_token()?;
     let unique = new_unique();
     let txid = format!("{}-{unique}", owner.format());
     std::fs::create_dir_all(program_dir)?;
-    let parked = program_dir.join(avi_shared::staging_names::parked::name(&owner, unique));
+    let parked = program_dir
+        .join(evolutivex_voice_interconnector_shared::staging_names::parked::name(&owner, unique));
     let mut journal = Journal {
         schema_version: JOURNAL_SCHEMA_VERSION,
         txid: txid.clone(),
@@ -222,7 +223,7 @@ fn run(
     // La transacción ya está confirmada: un diario que no se pueda borrar no la
     // revierte. Se avisa, y la recuperación lo completa como commit.
     if let Err(e) = remove_journal(program_dir) {
-        avi_term::line::warn(format!(
+        evolutivex_voice_interconnector_term::line::warn(format!(
             "No se pudo borrar {}: {e}",
             journal_path(program_dir).display()
         ));
@@ -309,7 +310,7 @@ fn place_entry(source_dir: &Path, program_dir: &Path, relative: &str) -> anyhow:
 }
 
 /// `true` si `path` es el ejecutable que está corriendo ahora mismo. La
-/// comparación es la canónica de entradas de `avi-store` porque en Windows dos
+/// comparación es la canónica de entradas de `evolutivex-voice-interconnector-store` porque en Windows dos
 /// rutas al mismo fichero pueden diferir en mayúsculas.
 fn is_running_executable(path: &Path) -> bool {
     let actual = match std::env::current_exe() {
@@ -433,7 +434,7 @@ fn restore_entry(source: &Path, dest: &Path) -> anyhow::Result<()> {
 /// Escribe el diario de forma atómica, porque un diario a medio escribir es peor
 /// que no tener diario.
 fn write_journal(program_dir: &Path, journal: &Journal) -> anyhow::Result<()> {
-    avi_process::write_atomically(
+    evolutivex_voice_interconnector_process::write_atomically(
         &journal_path(program_dir),
         &serde_json::to_vec_pretty(journal)?,
     )
@@ -648,7 +649,7 @@ mod tests {
     #[test]
     #[cfg(feature = "faults")]
     fn interrupted_transaction_leaves_previous_version_usable() {
-        use avi_core::exit_codes::ExitCode;
+        use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
         let triple = target::host_triple();
         let executable = manifest::target_section(triple).unwrap().executable;

@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use anyhow::{anyhow, Context, Result};
-use avi_shared::{OwnerState, OwnerToken, TempWav};
+use evolutivex_voice_interconnector_shared::{OwnerState, OwnerToken, TempWav};
 
 /// Intentos de crear el scratch cuando otro proceso retira la raíz a la vez
 /// (un barrido o un `cleanup` concurrente). Pasado el límite se devuelve error.
@@ -42,8 +42,8 @@ pub fn dir() -> Result<PathBuf> {
     if let Some(path) = slot.as_ref() {
         return Ok(path.clone());
     }
-    let root =
-        avi_shared::paths::scratch_root().context("no se pudo resolver la raíz de temporales")?;
+    let root = evolutivex_voice_interconnector_shared::paths::scratch_root()
+        .context("no se pudo resolver la raíz de temporales")?;
     let own = crate::current_owner_token()?;
     let path = root.join(own.format());
     let mut last_error = None;
@@ -97,7 +97,7 @@ fn sweep_siblings(
         match std::fs::remove_dir_all(entry.path()) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => avi_shared::console::warn(format_args!(
+            Err(e) => evolutivex_voice_interconnector_shared::console::warn(format_args!(
                 "no se pudo borrar el scratch huérfano '{}': {e}",
                 entry.path().display()
             )),
@@ -139,7 +139,7 @@ pub fn release() {
     match std::fs::remove_dir_all(&path) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => avi_shared::console::warn(format_args!(
+        Err(e) => evolutivex_voice_interconnector_shared::console::warn(format_args!(
             "no se pudo borrar el scratch '{}': {e}",
             path.display()
         )),

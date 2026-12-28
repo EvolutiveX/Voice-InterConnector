@@ -54,15 +54,15 @@ mod runtime;
 mod shared;
 mod support;
 
-use avi_core::exit_codes::ExitCode;
-use avi_lifecycle::channel::Channel;
-use avi_lifecycle::cleanup;
-use avi_lifecycle::install::{self, ModelsState};
-use avi_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
-use avi_lifecycle::setup;
-use avi_lifecycle::uninstall;
-use avi_shared::paths::{ModelPin, MODEL_REVISIONS};
-use avi_store::ModelStore;
+use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+use evolutivex_voice_interconnector_lifecycle::channel::Channel;
+use evolutivex_voice_interconnector_lifecycle::cleanup;
+use evolutivex_voice_interconnector_lifecycle::install::{self, ModelsState};
+use evolutivex_voice_interconnector_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
+use evolutivex_voice_interconnector_lifecycle::setup;
+use evolutivex_voice_interconnector_lifecycle::uninstall;
+use evolutivex_voice_interconnector_shared::paths::{ModelPin, MODEL_REVISIONS};
+use evolutivex_voice_interconnector_store::ModelStore;
 use inert::Inert;
 use registered::Now;
 use std::path::{Path, PathBuf};
@@ -101,7 +101,9 @@ fn paths(plan: &cleanup::DeletionPlan) -> Vec<String> {
 }
 
 /// Rutas de las entradas de un plan de desinstalación, como cadenas.
-fn entry_paths(plan: &[avi_lifecycle::confirm::PlanEntry]) -> Vec<String> {
+fn entry_paths(
+    plan: &[evolutivex_voice_interconnector_lifecycle::confirm::PlanEntry],
+) -> Vec<String> {
     plan.iter().map(|e| e.path.display().to_string()).collect()
 }
 
@@ -152,7 +154,10 @@ fn run_category(sandbox: &Sandbox, runtime: &tokio::runtime::Runtime, options: c
 /// toque la red**: con ellos ya en su sitio no tiene nada que descargar.
 fn provision_selection(sandbox: &Sandbox) {
     for pin in MODEL_REVISIONS {
-        avi_store::test_support::seed_model(&sandbox.models_dir, pin.name);
+        evolutivex_voice_interconnector_store::test_support::seed_model(
+            &sandbox.models_dir,
+            pin.name,
+        );
     }
 }
 
@@ -175,7 +180,7 @@ fn translation_pin() -> &'static ModelPin {
 #[test]
 fn install_places_only_the_manifest_files_from_a_cluttered_bundle_dir() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("install-cluttered");
     sandbox.seed_env();
     let options = Sandbox::install_options();
@@ -199,8 +204,10 @@ fn install_places_only_the_manifest_files_from_a_cluttered_bundle_dir() {
         .expect("la instalación se completa");
     assert_eq!(outcome.status, "installed");
 
-    let section = avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-        .expect("el target del host tiene sección en el manifiesto");
+    let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+    )
+    .expect("el target del host tiene sección en el manifiesto");
     let mut expected: Vec<String> = section
         .required
         .iter()
@@ -226,7 +233,7 @@ fn install_places_only_the_manifest_files_from_a_cluttered_bundle_dir() {
 #[test]
 fn install_twice_is_idempotent() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("install-twice");
     sandbox.seed_env();
     let options = Sandbox::install_options();
@@ -315,11 +322,14 @@ fn install_twice_is_idempotent() {
         let profile = sandbox.home.join(".profile");
         let text = std::fs::read_to_string(&profile).expect("el perfil se escribió");
         assert_eq!(
-            text.matches(avi_lifecycle::path_unix::BLOCK_BEGIN).count(),
+            text.matches(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_BEGIN)
+                .count(),
             1,
             "un solo bloque delimitado tras dos instalaciones: {text}"
         );
-        let link = sandbox.bin_dir.join(avi_lifecycle::APP_NAME);
+        let link = sandbox
+            .bin_dir
+            .join(evolutivex_voice_interconnector_lifecycle::APP_NAME);
         let dest = std::fs::read_link(&link).expect("el enlace existe");
         assert_eq!(
             dest.parent(),
@@ -329,10 +339,12 @@ fn install_twice_is_idempotent() {
     }
     #[cfg(windows)]
     {
-        let value = avi_lifecycle::path_windows::read_path(&sandbox.registry_subkey)
-            .expect("se lee el valor de la clave de prueba")
-            .expect("la integración escribió el valor")
-            .value;
+        let value = evolutivex_voice_interconnector_lifecycle::path_windows::read_path(
+            &sandbox.registry_subkey,
+        )
+        .expect("se lee el valor de la clave de prueba")
+        .expect("la integración escribió el valor")
+        .value;
         let entry = sandbox.bin_dir.display().to_string();
         assert_eq!(
             value.matches(&entry).count(),
@@ -344,7 +356,7 @@ fn install_twice_is_idempotent() {
 
 /// Identificador de la última etapa del registro, o cero si no hay ninguna.
 fn last_stage_id() -> u64 {
-    avi_term::report::snapshot()
+    evolutivex_voice_interconnector_term::report::snapshot()
         .stages
         .last()
         .map_or(0, |stage| stage.id)
@@ -352,7 +364,7 @@ fn last_stage_id() -> u64 {
 
 /// Etiqueta y nota de las etapas abiertas después de la etapa `after`.
 fn stages_since(after: u64) -> Vec<(&'static str, Option<String>)> {
-    avi_term::report::snapshot()
+    evolutivex_voice_interconnector_term::report::snapshot()
         .stages
         .into_iter()
         .filter(|stage| stage.id > after)
@@ -370,7 +382,7 @@ fn stages_since(after: u64) -> Vec<(&'static str, Option<String>)> {
 #[test]
 fn install_path_stage_reports_the_path_state_once() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     // ── Estado 1: esta pasada **reescribió** el `PATH` ────────────────────────────
@@ -392,7 +404,7 @@ fn install_path_stage_reports_the_path_state_once() {
     );
     let path_notes: Vec<_> = stages_since(before)
         .into_iter()
-        .filter(|(label, _)| *label == avi_term::stage::PATH_ADD.label)
+        .filter(|(label, _)| *label == evolutivex_voice_interconnector_term::stage::PATH_ADD.label)
         .collect();
     assert_eq!(
         path_notes.len(),
@@ -430,11 +442,14 @@ fn install_path_stage_reports_the_path_state_once() {
     assert!(!second.path_rewritten);
     let path_notes: Vec<_> = stages_since(before)
         .into_iter()
-        .filter(|(label, _)| *label == avi_term::stage::PATH_ADD.label)
+        .filter(|(label, _)| *label == evolutivex_voice_interconnector_term::stage::PATH_ADD.label)
         .collect();
     assert_eq!(
         path_notes,
-        vec![(avi_term::stage::PATH_ADD.label, None)],
+        vec![(
+            evolutivex_voice_interconnector_term::stage::PATH_ADD.label,
+            None
+        )],
         "en la repetición la etapa sale sin nota: no se tocó nada"
     );
     assert!(
@@ -465,7 +480,7 @@ fn install_path_stage_reports_the_path_state_once() {
     assert!(
         stages_since(before)
             .iter()
-            .all(|(label, _)| *label != avi_term::stage::PATH_ADD.label),
+            .all(|(label, _)| *label != evolutivex_voice_interconnector_term::stage::PATH_ADD.label),
         "con `--no-modify-path` no hay etapa del `PATH`: no se toca nada"
     );
 }
@@ -484,7 +499,7 @@ fn install_path_stage_reports_the_path_state_once() {
 #[test]
 fn no_setup_provisions_nothing() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("no-setup");
     sandbox.seed_env();
 
@@ -524,7 +539,8 @@ fn no_setup_provisions_nothing() {
     assert!(
         stages_since(before)
             .iter()
-            .all(|(label, _)| *label != avi_term::stage::DOWNLOADING.label),
+            .all(|(label, _)| *label
+                != evolutivex_voice_interconnector_term::stage::DOWNLOADING.label),
         "con `--no-setup` no hay ninguna etapa de descarga"
     );
     assert_eq!(
@@ -575,7 +591,7 @@ fn no_setup_provisions_nothing() {
 #[test]
 fn setup_failure_keeps_install() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("setup-failure");
     sandbox.seed_env();
     provision_selection(&sandbox);
@@ -674,7 +690,7 @@ fn setup_failure_keeps_install() {
     assert!(
         failure
             .message
-            .contains("reintentarlo con `ai-voice-interconnector setup`"),
+            .contains("reintentarlo con `evolutivex-voice-interconnector setup`"),
         "y que puede reintentarse con `setup`, que es la otra mitad del aviso: {}",
         failure.message
     );
@@ -698,15 +714,15 @@ fn setup_failure_keeps_install() {
 
     // El texto lo escribe el binario con el mismo `lifecycle_error` que el envelope: la
     // librería deja la etapa de descarga en `✗` y no emite el mensaje como aviso.
-    let download = avi_term::report::snapshot()
+    let download = evolutivex_voice_interconnector_term::report::snapshot()
         .stages
         .into_iter()
         .rev()
-        .find(|stage| stage.label == avi_term::stage::DOWNLOADING.label)
+        .find(|stage| stage.label == evolutivex_voice_interconnector_term::stage::DOWNLOADING.label)
         .expect("la descarga fallida deja su etapa en el registro");
     assert_eq!(
         download.outcome,
-        avi_term::report::StageOutcome::Failed,
+        evolutivex_voice_interconnector_term::report::StageOutcome::Failed,
         "la etapa de descarga queda `✗`"
     );
     assert!(
@@ -740,7 +756,7 @@ fn setup_failure_keeps_install() {
 #[test]
 fn successful_provisioning_has_no_reason() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("setup-ok");
     sandbox.seed_env();
     provision_selection(&sandbox);
@@ -788,10 +804,11 @@ fn successful_provisioning_has_no_reason() {
         outcome.warnings
     );
     assert!(
-        avi_term::report::snapshot()
+        evolutivex_voice_interconnector_term::report::snapshot()
             .stages
             .iter()
-            .all(|stage| stage.label != avi_term::stage::DOWNLOADING.label),
+            .all(|stage| stage.label
+                != evolutivex_voice_interconnector_term::stage::DOWNLOADING.label),
         "y no abre ninguna etapa de descarga: ya estaba todo provisionado"
     );
 }
@@ -815,7 +832,7 @@ fn successful_provisioning_has_no_reason() {
 #[test]
 fn uninstall_leaves_no_residue() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("uninstall-residue");
     sandbox.seed_env();
     let runtime = runtime::runtime();
@@ -858,12 +875,13 @@ fn uninstall_leaves_no_residue() {
             "el contenido propio está al principio y no se tocó: {text}"
         );
         assert_eq!(
-            text.matches(avi_lifecycle::path_unix::BLOCK_BEGIN).count(),
+            text.matches(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_BEGIN)
+                .count(),
             1,
             "y el bloque delimitado está al final: {text}"
         );
         assert!(
-            text.ends_with(avi_lifecycle::path_unix::BLOCK_END),
+            text.ends_with(evolutivex_voice_interconnector_lifecycle::path_unix::BLOCK_END),
             "con su marcador de cierre al final del archivo: {text}"
         );
     }
@@ -944,7 +962,9 @@ fn uninstall_leaves_no_residue() {
     );
 
     if cfg!(unix) {
-        let link = sandbox.bin_dir.join(avi_lifecycle::APP_NAME);
+        let link = sandbox
+            .bin_dir
+            .join(evolutivex_voice_interconnector_lifecycle::APP_NAME);
         assert!(!inspect::exists(&link), "el enlace del `PATH` se retira");
         assert!(outcome.path_reverted, "y el motor lo dice");
         let text = std::fs::read_to_string(&profile).expect("el perfil se lee");
@@ -966,7 +986,7 @@ fn uninstall_leaves_no_residue() {
 #[test]
 fn keep_data_preserves_state() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("keep-data");
     sandbox.seed_env();
     sandbox.seed_state();
@@ -1152,7 +1172,7 @@ fn child_without_terminal() {
         ))
         .expect_err("`self uninstall` sin terminal y sin `--yes` se niega");
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo es un `LifecycleError`");
     assert_eq!(failure.reason, "confirmation_required");
     assert_eq!(
@@ -1178,7 +1198,7 @@ fn child_without_terminal() {
         ))
         .expect_err("`cleanup` sin terminal y sin `--yes` se niega");
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo es un `LifecycleError`");
     assert_eq!(failure.reason, "confirmation_required");
     assert_eq!(
@@ -1215,7 +1235,7 @@ fn child_without_terminal() {
 #[test]
 fn dry_run_does_not_touch_disk() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("dry-run");
     sandbox.seed_env();
     sandbox.seed_state();
@@ -1378,7 +1398,7 @@ fn dry_run_does_not_touch_disk() {
 #[test]
 fn uninstall_is_idempotent() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     // ── Instalar, desinstalar, desinstalar ──────────────────────────────────────
@@ -1475,7 +1495,7 @@ fn uninstall_is_idempotent() {
 #[test]
 fn cleanup_scope_and_usage_error() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     // ── El gate: sin categoría, `usage_error` y nada borrado ────────────────────
@@ -1494,7 +1514,7 @@ fn cleanup_scope_and_usage_error() {
         ))
         .expect_err("sin categoría es un error");
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo declara un `reason`");
     assert_eq!(failure.reason, "usage_error");
     assert_eq!(
@@ -1633,28 +1653,28 @@ fn cleanup_scope_and_usage_error() {
 /// Ninguna operación borra recursos compartidos: una caché HF
 /// configurada por el usuario —salvo los repos propios—, `~/.cargo` o sccache.
 ///
-/// La caché compartida se monta de verdad, con `HF_HUB_CACHE` y **sin** `AVI_CACHE_DIR`,
-/// que es la única forma de que `avi-store` la reconozca como compartida: la variable de
+/// La caché compartida se monta de verdad, con `HF_HUB_CACHE` y **sin** `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR`,
+/// que es la única forma de que `evolutivex-voice-interconnector-store` la reconozca como compartida: la variable de
 /// reubicación de la aplicación tiene precedencia y su presencia volvería exclusiva una
 /// raíz que el test declara compartida. Los casos se afirman contra el disco después de
 /// la operación, no contra el plan.
 #[test]
 fn shared_resources_survive() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     // ── La raíz compartida se reconoce como tal ────────────────────────────────
     let sandbox = Sandbox::new_shared("shared-cleanup");
     sandbox.seed_env();
     assert!(
-        avi_shared::paths::models_root_is_shared(),
+        evolutivex_voice_interconnector_shared::paths::models_root_is_shared(),
         "`HF_HUB_CACHE` convierte la raíz en compartida"
     );
     assert_eq!(
-        avi_shared::paths::models_cache_dir().unwrap(),
+        evolutivex_voice_interconnector_shared::paths::models_cache_dir().unwrap(),
         sandbox.models_dir,
-        "y `avi-shared` resuelve la misma ruta que el sandbox"
+        "y `evolutivex-voice-interconnector-shared` resuelve la misma ruta que el sandbox"
     );
     assert!(
         cleanup::is_shared_models_root(&sandbox.models_dir),
@@ -1937,7 +1957,7 @@ fn shared_resources_survive() {
     s.seed_env();
     s.seed_state();
     assert!(
-        !avi_shared::paths::models_root_is_shared(),
+        !evolutivex_voice_interconnector_shared::paths::models_root_is_shared(),
         "sin `HF_HUB_CACHE` la raíz es exclusiva"
     );
     assert!(
@@ -1974,7 +1994,7 @@ fn shared_resources_survive() {
 #[test]
 fn uninstall_dry_run_needs_no_confirmation() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("dry-run-without-confirmation");
     sandbox.seed_env();
     sandbox.seed_state();
@@ -2055,7 +2075,7 @@ fn uninstall_plan_lists_path_revert_apart_from_preserved() {
     let profile = sandbox.home.join(".profile");
     let mut with_block = receipt.clone();
     with_block.path_integration = PathIntegration::unix(
-        sandbox.bin_dir.join("avi-voice-interconnector"),
+        sandbox.bin_dir.join("evolutivex-voice-interconnector"),
         vec![profile.clone()],
     );
 
@@ -2116,7 +2136,7 @@ fn uninstall_plan_lists_path_revert_apart_from_preserved() {
 #[test]
 fn uninstall_path_reverted_matches_the_real_run() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("revert-with-block");
     sandbox.seed_env();
     sandbox.seed_state();
@@ -2127,11 +2147,15 @@ fn uninstall_path_reverted_matches_the_real_run() {
     let with_block = {
         // El enlace del recibo hace que `receipt_bin_dir` deduzca el `bin_dir` de su
         // directorio padre, así que el bloque se escribe con ese mismo valor.
-        let link = bin_dir.join("avi-voice-interconnector");
+        let link = bin_dir.join("evolutivex-voice-interconnector");
         let mut copy = receipt.clone();
         copy.path_integration = PathIntegration::unix(link, vec![profile.clone()]);
-        avi_lifecycle::path_unix::write_block(&profile, &bin_dir, &sandbox.home)
-            .expect("se escribe el bloque delimitado");
+        evolutivex_voice_interconnector_lifecycle::path_unix::write_block(
+            &profile,
+            &bin_dir,
+            &sandbox.home,
+        )
+        .expect("se escribe el bloque delimitado");
         copy
     };
     let without_block = {
@@ -2253,14 +2277,14 @@ fn uninstall_path_reverted_matches_the_real_run() {
 #[test]
 fn uninstall_plan_does_not_promise_a_program_dir_it_refuses_to_delete() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("program-rejected");
     sandbox.seed_env();
     sandbox.seed_state();
     let program_dir = sandbox.home.clone();
     let receipt = InstallReceipt::new(
         "0.24.0",
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
         &program_dir,
         vec![uninstall::executable_name_default()],
@@ -2361,24 +2385,27 @@ fn uninstall_plan_does_not_promise_a_program_dir_it_refuses_to_delete() {
 /// plan, porque la operación sí se lo lleva.
 ///
 /// «No lo borro yo» no es «no se borra». Sin esta distinción, con
-/// `AVI_INSTALL_DIR` dentro de la raíz de datos —una disposición posible— el
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` dentro de la raíz de datos —una disposición posible— el
 /// comando anunciaría «no se tocará» sobre un directorio que el borrado de la
 /// raíz entera se lleva: la misma afirmación falsa que el envelope del plan y el
 /// resumen en texto tienen que evitar.
 #[test]
 fn uninstall_announces_a_program_dir_swallowed_by_its_root() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("program-inside-root");
     sandbox.seed_env();
     sandbox.seed_state();
     // Directorio de programa dentro de la raíz de datos: no es borrable por sí mismo
     // porque cuelga de una raíz del producto, y la desinstalación borra esa raíz completa.
-    let program_dir = sandbox.data_dir.join("bin").join("ai-voice-interconnector");
+    let program_dir = sandbox
+        .data_dir
+        .join("bin")
+        .join("evolutivex-voice-interconnector");
     std::fs::create_dir_all(&program_dir).expect("se crea el directorio anidado");
     let receipt = InstallReceipt::new(
         "0.24.0",
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
         &program_dir,
         vec![uninstall::executable_name_default()],
@@ -2446,7 +2473,7 @@ fn uninstall_announces_a_program_dir_swallowed_by_its_root() {
 #[test]
 fn uninstall_plan_does_not_preserve_a_missing_program_dir() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("program-missing");
     sandbox.seed_env();
     sandbox.seed_state();
@@ -2475,7 +2502,7 @@ fn uninstall_plan_does_not_preserve_a_missing_program_dir() {
 #[test]
 fn hf_cache_set_after_install_keeps_exclusive_leaf_removable() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     for uninstalling in [false, true] {
@@ -2489,7 +2516,7 @@ fn hf_cache_set_after_install_keeps_exclusive_leaf_removable() {
         s.seed_state();
         let receipt = s.install_registered(PathIntegration::none());
 
-        // El usuario fija su caché HF después de instalar: sin `AVI_CACHE_DIR` en el
+        // El usuario fija su caché HF después de instalar: sin `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` en el
         // entorno, que es lo que hace vigente la variable.
         let hub = s.root.join("late-hub");
         let repo = translation_pin().repo_dir_name();
@@ -2499,7 +2526,7 @@ fn hf_cache_set_after_install_keeps_exclusive_leaf_removable() {
         support::write(&hub.join(".locks").join(&repo).join("l"), "");
         support::write(&hub.join("xet").join("shard"), "xet");
         support::write(&foreign.join("other.safetensors"), "ajeno");
-        std::env::remove_var("AVI_CACHE_DIR");
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR");
         std::env::set_var("HF_HUB_CACHE", &hub);
 
         let mut roots = cleanup::Roots::from_receipt(Some(&receipt)).expect("raíces del recibo");

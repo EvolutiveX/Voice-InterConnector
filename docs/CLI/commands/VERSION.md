@@ -11,7 +11,7 @@ Implementación: `handle_version` (`src/main.rs`).
 ## Superficie CLI
 
 ```
-ai-voice-interconnector version [--json]
+evolutivex-voice-interconnector version [--json]
 ```
 
 | Flag | Tipo | Default | Descripción |
@@ -51,7 +51,7 @@ fn handle_version(json_mode: bool) -> Result<(), CliError> {
 ```
 
 - Camino de texto plano: `{APP_NAME} {VERSION}` a stdout (p. ej.
-  `ai-voice-interconnector X.Y.Z`).
+  `evolutivex-voice-interconnector X.Y.Z`).
 - Camino JSON: payload de dos claves (`name`, `version`) pasado a
   `emit_raw_json`, que inyecta `schema_version` automáticamente.
 - Siempre retorna `Ok(())`: no hay ningún `CliError` posible en este handler.
@@ -62,7 +62,7 @@ fn handle_version(json_mode: bool) -> Result<(), CliError> {
 
 ```rust
 const VERSION: &str = "X.Y.Z";
-const APP_NAME: &str = "ai-voice-interconnector";
+const APP_NAME: &str = "evolutivex-voice-interconnector";
 ```
 
 - Literales de cadena, sin mecanismo dinámico (no usan `env!("CARGO_PKG_VERSION")`
@@ -82,7 +82,7 @@ const APP_NAME: &str = "ai-voice-interconnector";
 ```json
 {
   "schema_version": "7",
-  "name": "ai-voice-interconnector",
+  "name": "evolutivex-voice-interconnector",
   "version": "X.Y.Z"
 }
 ```
@@ -103,7 +103,7 @@ Fixture verificado por test: `tests/golden/cli_version.json`.
 
 | Test | Archivo:línea | Verificación |
 |---|---|---|
-| `version_matches_fixture` | `tests/cli_golden.rs` | `ai-voice-interconnector --json version` produce exit `0` y el JSON coincide exactamente con `tests/golden/cli_version.json` |
+| `version_matches_fixture` | `tests/cli_golden.rs` | `evolutivex-voice-interconnector --json version` produce exit `0` y el JSON coincide exactamente con `tests/golden/cli_version.json` |
 | `json_version_flags_match_version_command` | `tests/cli_golden.rs` | `--json --version` y `--json -V` emiten exactamente el mismo objeto que `--json version` |
 
 ---
@@ -111,8 +111,8 @@ Fixture verificado por test: `tests/golden/cli_version.json`.
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector version           # ai-voice-interconnector X.Y.Z
-ai-voice-interconnector --json version    # payload legible por máquina con schema_version
-ai-voice-interconnector -V                # flag nativo de clap: imprime `<nombre> <versión>`
-ai-voice-interconnector --json -V         # mismo payload que `--json version`
+evolutivex-voice-interconnector version           # evolutivex-voice-interconnector X.Y.Z
+evolutivex-voice-interconnector --json version    # payload legible por máquina con schema_version
+evolutivex-voice-interconnector -V                # flag nativo de clap: imprime `<nombre> <versión>`
+evolutivex-voice-interconnector --json -V         # mismo payload que `--json version`
 ```

@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "avi-tts"
+name = "evolutivex-voice-interconnector-tts"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
@@ -16,13 +16,13 @@ anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 hound = "3"
-avi-core = { path = "../core" }
-avi-store = { path = "../store" }
-avi-shared = { path = "../shared" }
-avi-process = { path = "../process" }
-avi-audio = { path = "../audio" }
+evolutivex-voice-interconnector-core = { path = "../core" }
+evolutivex-voice-interconnector-store = { path = "../store" }
+evolutivex-voice-interconnector-shared = { path = "../shared" }
+evolutivex-voice-interconnector-process = { path = "../process" }
+evolutivex-voice-interconnector-audio = { path = "../audio" }
 tempfile = "3"
 
 [dev-dependencies]
 # Solo para los tests: siembra modelos completos sin descargar nada.
-avi-store = { path = "../store", features = ["test-support"] }
+evolutivex-voice-interconnector-store = { path = "../store", features = ["test-support"] }

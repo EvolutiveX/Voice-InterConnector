@@ -544,7 +544,7 @@ pub fn context_with(text: &str, pairs: &[(&str, ContextValue)]) {
 
 /// Registra el texto que se acaba de escribir por stderr. Además de
 /// [`write_err`], lo llama quien escribe en stderr sin pasar por él (el plan de
-/// una confirmación, en `avi-lifecycle`), para que la separación siga siendo
+/// una confirmación, en `evolutivex-voice-interconnector-lifecycle`), para que la separación siga siendo
 /// correcta.
 pub fn note_written(text: &str) {
     if text.is_empty() {

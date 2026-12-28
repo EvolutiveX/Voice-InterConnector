@@ -31,7 +31,7 @@ function noisyMicrophone(source: string): string {
     const noise = Math.round((state / 2 ** 32 - 0.5) * 600);
     wav.writeInt16LE(Math.max(-32768, Math.min(32767, wav.readInt16LE(at) + noise)), at);
   }
-  const noisy = join(tmpdir(), "avi-e2e-microfono.wav");
+  const noisy = join(tmpdir(), "evolutivex-voice-interconnector-e2e-microfono.wav");
   writeFileSync(noisy, wav);
   return noisy;
 }

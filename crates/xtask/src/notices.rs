@@ -411,14 +411,17 @@ const GCC_EXCEPTION: ComponentText = ComponentText {
 };
 
 const ENGINE_BINARIES: &[&str] = &["evolutivex-voice-engine.exe", "evolutivex-voice-engine"];
-const MAIN_BINARIES: &[&str] = &["ai-voice-interconnector.exe", "ai-voice-interconnector"];
+const MAIN_BINARIES: &[&str] = &[
+    "evolutivex-voice-interconnector.exe",
+    "evolutivex-voice-interconnector",
+];
 
 /// Atribución de cada archivo no documental del paquete. Una prueba exige que toda entrada
 /// de `required` del manifiesto del paquete aparezca en `covers` de algún componente de su
 /// plataforma.
 const COMPONENTS: &[Component] = &[
     Component {
-        name: "AI Voice-InterConnector",
+        name: "EvolutiveX Voice-InterConnector",
         platforms: ALL_TARGETS,
         spdx: "MPL-2.0",
         texts: &[ComponentText {
@@ -433,7 +436,7 @@ const COMPONENTS: &[Component] = &[
         platforms: &[LINUX_X64, LINUX_ARM64],
         spdx: "GPL-3.0-or-later WITH GCC-exception-3.1",
         texts: &[GCC_EXCEPTION],
-        covers: &["ai-voice-interconnector"],
+        covers: &["evolutivex-voice-interconnector"],
         note: "Enlazado estáticamente desde el gcc-toolset de la imagen de build.",
     },
     Component {
@@ -593,7 +596,7 @@ const COMPONENTS: &[Component] = &[
                 begin: "Copyright (C) 2011  Julien Pommier",
             },
         }],
-        covers: &["ai-voice-interconnector"],
+        covers: &["evolutivex-voice-interconnector"],
         note: "Funciones matemáticas NEON (`neon_mathfun.h`).",
     },
     Component {
@@ -1154,7 +1157,8 @@ mod tests {
     #[test]
     fn every_non_document_package_file_has_a_component() {
         let text = std::fs::read_to_string(repo_root().join(crate::package::MANIFEST_REL)).unwrap();
-        let targets = avi_shared::manifest::parse_manifest_text(&text).unwrap();
+        let targets =
+            evolutivex_voice_interconnector_shared::manifest::parse_manifest_text(&text).unwrap();
         let documents = [
             "LICENSE",
             "NOTICE",
@@ -1181,7 +1185,8 @@ mod tests {
     #[test]
     fn every_component_platform_and_file_exists_in_the_manifest() {
         let text = std::fs::read_to_string(repo_root().join(crate::package::MANIFEST_REL)).unwrap();
-        let targets = avi_shared::manifest::parse_manifest_text(&text).unwrap();
+        let targets =
+            evolutivex_voice_interconnector_shared::manifest::parse_manifest_text(&text).unwrap();
         for component in COMPONENTS {
             for triple in component.platforms {
                 assert!(
@@ -1205,7 +1210,8 @@ mod tests {
 
     #[test]
     fn the_onnx_runtime_notices_match_the_pinned_version() {
-        let pins = avi_shared::pins::load_from_root(&repo_root()).unwrap();
+        let pins =
+            evolutivex_voice_interconnector_shared::pins::load_from_root(&repo_root()).unwrap();
         let directory = repo_root()
             .join("packaging")
             .join("notices")

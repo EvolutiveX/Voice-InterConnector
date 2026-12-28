@@ -312,7 +312,7 @@ export class CaptureController {
       this.fatal("No se pudo cargar el procesador de captura de audio.");
       return;
     }
-    const node = new AudioWorkletNode(ctx, "avi-capture");
+    const node = new AudioWorkletNode(ctx, "capture");
     this.workletNode = node;
     node.port.onmessage = (event) => this.handleWorkletMessage(event.data);
 

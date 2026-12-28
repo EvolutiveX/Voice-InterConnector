@@ -22,11 +22,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use avi_audio::AntialiasStreamResampler;
-use avi_core::engine::{
+use evolutivex_voice_interconnector_audio::AntialiasStreamResampler;
+use evolutivex_voice_interconnector_core::engine::{
     TranscriptWithWords, VoiceActivityDetector, WordTimestamp, SPEECH_THRESHOLD,
 };
-use avi_core::{VoiceSelection, ENGINE_SAMPLE_RATE};
+use evolutivex_voice_interconnector_core::{VoiceSelection, ENGINE_SAMPLE_RATE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -1399,7 +1399,7 @@ pub fn render_mp4(
     report: &dyn Fn(f64),
 ) -> Result<PathBuf, ExportFailure> {
     std::fs::create_dir_all(dest_dir).map_err(|_| failure("io_error"))?;
-    let work = dest_dir.join(format!(".avi-tmp-{gid}"));
+    let work = dest_dir.join(format!(".evolutivex-voice-interconnector-tmp-{gid}"));
     if let Err(error) = std::fs::remove_dir_all(&work) {
         if error.kind() != std::io::ErrorKind::NotFound {
             eprintln!(
@@ -1519,7 +1519,9 @@ fn render_in_work(
 mod tests {
     use super::*;
     use crate::pipeline::test_doubles::*;
-    use avi_core::{SpeechSynthesizer, SynthesisRequest, SynthesisStep};
+    use evolutivex_voice_interconnector_core::{
+        SpeechSynthesizer, SynthesisRequest, SynthesisStep,
+    };
     use serde_json::json;
     use std::collections::VecDeque;
     use std::sync::atomic::AtomicBool;

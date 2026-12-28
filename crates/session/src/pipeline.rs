@@ -23,17 +23,19 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 
 use anyhow::Context;
-use avi_core::engine::{
+use evolutivex_voice_interconnector_core::engine::{
     transcribe_complete, SttEngine, TranscriptWithWords, TranslationEngine, VadModel,
     VoiceActivityDetector,
 };
-use avi_core::exit_codes::CliError;
-use avi_core::{validate_synthesis_text, SpeechSynthesizer, SynthesisRequest, VoiceSelection};
+use evolutivex_voice_interconnector_core::exit_codes::CliError;
+use evolutivex_voice_interconnector_core::{
+    validate_synthesis_text, SpeechSynthesizer, SynthesisRequest, VoiceSelection,
+};
 
 use crate::events::{IncidentStage, InputLanguage, OutputMode, OutputStatus};
 use crate::tempo::TempoController;
 use crate::timeline::LagSource;
-use avi_core::spoken::spoken_text;
+use evolutivex_voice_interconnector_core::spoken::spoken_text;
 
 /// Motores que usa una sesión: un traductor por par de idiomas, que se elige
 /// según el idioma de entrada.
@@ -237,7 +239,7 @@ impl SegmentPipeline {
         let stage_cancel = cancel.clone();
         let language = config.input_language;
         let transcription = std::thread::Builder::new()
-            .name("avi-session-transcription".to_string())
+            .name("evolutivex-voice-interconnector-session-transcription".to_string())
             .spawn(move || {
                 transcription_stage(
                     job_rx,
@@ -262,7 +264,7 @@ impl SegmentPipeline {
             context_pair: None,
         };
         let confirmation = std::thread::Builder::new()
-            .name("avi-session-confirmation".to_string())
+            .name("evolutivex-voice-interconnector-session-confirmation".to_string())
             .spawn(move || confirmer.run(text_rx))
             .context("no se pudo arrancar el hilo de confirmación")?;
 
@@ -399,7 +401,7 @@ struct EdgeSilenceTrimmer {
 
 impl EdgeSilenceTrimmer {
     fn new() -> Self {
-        let rate = f64::from(avi_core::ENGINE_SAMPLE_RATE);
+        let rate = f64::from(evolutivex_voice_interconnector_core::ENGINE_SAMPLE_RATE);
         Self {
             frame_len: (rate * TRIM_FRAME_SECS).round() as usize,
             max_edge: (rate * MAX_EDGE_SILENCE_SECS).round() as usize,
@@ -812,7 +814,8 @@ impl Confirmer {
                         &text,
                         language,
                         own_secs,
-                        delivered_samples as f64 / avi_core::ENGINE_SAMPLE_RATE as f64,
+                        delivered_samples as f64
+                            / evolutivex_voice_interconnector_core::ENGINE_SAMPLE_RATE as f64,
                         rate,
                     );
                 }
@@ -844,7 +847,7 @@ impl Confirmer {
 #[cfg(test)]
 pub(crate) mod test_doubles {
     use super::*;
-    use avi_core::SynthesisStep;
+    use evolutivex_voice_interconnector_core::SynthesisStep;
     use std::collections::VecDeque;
     use std::sync::Mutex;
 
@@ -874,7 +877,8 @@ pub(crate) mod test_doubles {
             &self,
             audio_pcm: &[i16],
             _language: InputLanguage,
-        ) -> anyhow::Result<avi_core::engine::TranscriptWithWords> {
+        ) -> anyhow::Result<evolutivex_voice_interconnector_core::engine::TranscriptWithWords>
+        {
             let text = match self.0.lock().unwrap().pop_front() {
                 Some(Ok(text)) => text,
                 Some(Err(e)) => return Err(anyhow::anyhow!(e)),
@@ -887,14 +891,14 @@ pub(crate) mod test_doubles {
                 .enumerate()
                 .map(|(k, word)| {
                     let start_sec = length - 0.001 * (tokens.len() - k) as f64;
-                    avi_core::engine::WordTimestamp {
+                    evolutivex_voice_interconnector_core::engine::WordTimestamp {
                         word: word.to_string(),
                         start_sec,
                         end_sec: start_sec + 0.0005,
                     }
                 })
                 .collect();
-            Ok(avi_core::engine::TranscriptWithWords { text, words })
+            Ok(evolutivex_voice_interconnector_core::engine::TranscriptWithWords { text, words })
         }
     }
 
@@ -1027,7 +1031,7 @@ pub(crate) mod test_doubles {
         }
 
         fn sample_rate(&self) -> u32 {
-            avi_core::ENGINE_SAMPLE_RATE
+            evolutivex_voice_interconnector_core::ENGINE_SAMPLE_RATE
         }
     }
 
@@ -1495,21 +1499,23 @@ mod tests {
         let job = SegmentJob {
             segment_id: 0,
             mode: OutputMode::Es,
-            input: SegmentInput::Transcribed(avi_core::engine::TranscriptWithWords {
-                text: "hola mundo".to_string(),
-                words: vec![
-                    avi_core::engine::WordTimestamp {
-                        word: "hola".to_string(),
-                        start_sec: 0.0,
-                        end_sec: 0.0005,
-                    },
-                    avi_core::engine::WordTimestamp {
-                        word: "mundo".to_string(),
-                        start_sec: 0.001,
-                        end_sec: 0.0015,
-                    },
-                ],
-            }),
+            input: SegmentInput::Transcribed(
+                evolutivex_voice_interconnector_core::engine::TranscriptWithWords {
+                    text: "hola mundo".to_string(),
+                    words: vec![
+                        evolutivex_voice_interconnector_core::engine::WordTimestamp {
+                            word: "hola".to_string(),
+                            start_sec: 0.0,
+                            end_sec: 0.0005,
+                        },
+                        evolutivex_voice_interconnector_core::engine::WordTimestamp {
+                            word: "mundo".to_string(),
+                            start_sec: 0.001,
+                            end_sec: 0.0015,
+                        },
+                    ],
+                },
+            ),
             own_secs: 0.01,
             own_end_secs: 0.01,
             context_only: false,
@@ -1700,10 +1706,12 @@ mod tests {
         SegmentJob {
             segment_id,
             mode,
-            input: SegmentInput::Transcribed(avi_core::engine::TranscriptWithWords {
-                text: text.to_string(),
-                words: Vec::new(),
-            }),
+            input: SegmentInput::Transcribed(
+                evolutivex_voice_interconnector_core::engine::TranscriptWithWords {
+                    text: text.to_string(),
+                    words: Vec::new(),
+                },
+            ),
             own_secs: 10.0,
             own_end_secs: 10.0 * f64::from(segment_id + 1),
             context_only: false,
@@ -1830,14 +1838,14 @@ mod tests {
                 request: &SynthesisRequest,
                 _cancel: &AtomicBool,
                 sink: &mut dyn FnMut(&[i16]) -> anyhow::Result<()>,
-                _on_step: &mut dyn FnMut(avi_core::SynthesisStep),
+                _on_step: &mut dyn FnMut(evolutivex_voice_interconnector_core::SynthesisStep),
             ) -> anyhow::Result<()> {
                 self.0.lock().unwrap().push(request.text.clone());
                 sink(&loud(1000))
             }
 
             fn sample_rate(&self) -> u32 {
-                avi_core::ENGINE_SAMPLE_RATE
+                evolutivex_voice_interconnector_core::ENGINE_SAMPLE_RATE
             }
         }
         for (mode, expected) in [

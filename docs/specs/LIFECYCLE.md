@@ -4,7 +4,7 @@
 
 > **Directiva de no retrocompatibilidad.** El proyecto es pre-1.0: sin alias, flags deprecados ni migraciones; las rutas pueden cambiar entre versiones.
 
-Este documento especifica cómo se **instala, actualiza, desinstala y limpia** `ai-voice-interconnector` en el entorno del usuario final, y cómo se **prepara, actualiza y limpia** el entorno del desarrollador, con el mismo comportamiento en los cuatro targets de compilación. Fija la arquitectura y el contrato funcional del motor de ciclo de vida del proyecto.
+Este documento especifica cómo se **instala, actualiza, desinstala y limpia** `evolutivex-voice-interconnector` en el entorno del usuario final, y cómo se **prepara, actualiza y limpia** el entorno del desarrollador, con el mismo comportamiento en los cuatro targets de compilación. Fija la arquitectura y el contrato funcional del motor de ciclo de vida del proyecto.
 
 Es la fuente de verdad funcional del ciclo de vida: la guía de usuario, el contrato de la CLI y la guía de build se derivan de ella y no deben contradecirla.
 
@@ -62,10 +62,10 @@ Es la fuente de verdad funcional del ciclo de vida: la guía de usuario, el cont
 
 | Target | Triple de Rust | Archivo de release | Mínimo declarado |
 |---|---|---|---|
-| Windows x86_64 | `x86_64-pc-windows-msvc` | `ai-voice-interconnector-<ver>-x86_64-windows.zip` | [Windows 10 1903+ x64](../../README.md#requisitos) |
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | `ai-voice-interconnector-<ver>-x86_64-linux.tar.gz` | glibc ≥ 2.28 |
-| Linux arm64 | `aarch64-unknown-linux-gnu` | `ai-voice-interconnector-<ver>-arm64-linux.tar.gz` | glibc ≥ 2.28, userland de 64 bits |
-| macOS arm64 | `aarch64-apple-darwin` | `ai-voice-interconnector-<ver>-arm64-macos.tar.gz` | macOS 26 (Tahoe), cualquier Mac con Apple Silicon |
+| Windows x86_64 | `x86_64-pc-windows-msvc` | `evolutivex-voice-interconnector-<ver>-x86_64-windows.zip` | [Windows 10 1903+ x64](../../README.md#requisitos) |
+| Linux x86_64 | `x86_64-unknown-linux-gnu` | `evolutivex-voice-interconnector-<ver>-x86_64-linux.tar.gz` | glibc ≥ 2.28 |
+| Linux arm64 | `aarch64-unknown-linux-gnu` | `evolutivex-voice-interconnector-<ver>-arm64-linux.tar.gz` | glibc ≥ 2.28, userland de 64 bits |
+| macOS arm64 | `aarch64-apple-darwin` | `evolutivex-voice-interconnector-<ver>-arm64-macos.tar.gz` | macOS 26 (Tahoe), cualquier Mac con Apple Silicon |
 
 **Detección del target.** El bootstrap y el binario aplican la misma tabla:
 
@@ -97,7 +97,7 @@ Es la fuente de verdad funcional del ciclo de vida: la guía de usuario, el cont
 
 El ciclo de vida implementa el patrón de binario autogestionado con bootstrap mínimo:
 
-1. **Usuario final**: el binario del producto gestiona su propio ciclo de vida (`self install`, `self update`, `self uninstall`, `cleanup`, `setup`, `doctor`) a través del crate `avi-lifecycle`.
+1. **Usuario final**: el binario del producto gestiona su propio ciclo de vida (`self install`, `self update`, `self uninstall`, `cleanup`, `setup`, `doctor`) a través del crate `evolutivex-voice-interconnector-lifecycle`.
 2. **Desarrollador**: `cargo xtask` (`doctor`, `bootstrap`, `package`, `install`, `clean`) centraliza las tareas de desarrollo y delega en el binario del producto cualquier operación sobre el estado del usuario, evitando duplicación de rutas.
 3. **Primer contacto**: dos scripts de bootstrap mínimos (`packaging/bootstrap/install.sh` y `install.ps1`) publicados como assets del release, cuya única responsabilidad es verificar la integridad del bundle descargado y delegar en `self install`.
 
@@ -137,7 +137,7 @@ packaging/bootstrap/install.{sh,ps1}                  doctor · bootstrap
         │                                                   │ invocación por proceso
         └──────────────────┐        ┌───────────────────────┘ (sin enlazar el motor)
                            ▼        ▼
-          ai-voice-interconnector  self install · self update · self uninstall
+          evolutivex-voice-interconnector  self install · self update · self uninstall
                                    cleanup · setup · doctor
                                         │
                                         ▼
@@ -145,22 +145,22 @@ packaging/bootstrap/install.{sh,ps1}                  doctor · bootstrap
 ```
 
 - **`crates/lifecycle`** concentra el motor: detección de target, resolución y descarga de releases, verificación SHA-256, extracción, reemplazo transaccional, integración de PATH por SO, recibo, bloqueo, recuperación, plan de desinstalación y de limpieza. La lógica de `uninstall` y `cleanup` vive aquí; el binario principal solo cablea los subcomandos.
-- **`crates/shared`** es la fuente única de rutas; `avi-store`, `avi-lifecycle`, `avi-daemon`, `avi-tts` y la CLI la consumen directamente, sin reexportaciones intermedias.
+- **`crates/shared`** es la fuente única de rutas; `evolutivex-voice-interconnector-store`, `evolutivex-voice-interconnector-lifecycle`, `evolutivex-voice-interconnector-daemon`, `evolutivex-voice-interconnector-tts` y la CLI la consumen directamente, sin reexportaciones intermedias.
 - **`crates/xtask`** delega en el binario del producto por invocación de proceso. Así no arrastra dependencias de red ni TLS (el tiempo de compilación de `xtask` precede a toda tarea de desarrollo) y no replica rutas.
 
 ### 5.3 Organización del repositorio
 
 ```text
-AI-Voice-InterConnector/
+Voice-InterConnector/
 ├── packaging/
 │   └── bootstrap/
 │       ├── install.sh            # Linux + macOS (POSIX sh)
 │       └── install.ps1           # Windows (PowerShell 5.1+ y 7+)
 ├── crates/
-│   ├── avi-lifecycle/            # motor de ciclo de vida del usuario
-│   ├── avi-process/              # flags de creación de procesos y borrado diferido (Windows); sondas de loopback
-│   ├── avi-shared/                # rutas canonicas (fuente unica)
-│   └── avi-store/                # VoiceStore, SpeechStore, ModelStore
+│   ├── evolutivex-voice-interconnector-lifecycle/            # motor de ciclo de vida del usuario
+│   ├── evolutivex-voice-interconnector-process/              # flags de creación de procesos y borrado diferido (Windows); sondas de loopback
+│   ├── evolutivex-voice-interconnector-shared/                # rutas canonicas (fuente unica)
+│   └── evolutivex-voice-interconnector-store/                # VoiceStore, SpeechStore, ModelStore
 ├── src/main.rs                   # cablea `self …`, `cleanup`, `setup`, `doctor`
 ├── tests/bootstrap/              # pruebas de los dos bootstrap (bats + Pester)
 ├── rust-toolchain.toml           # versión de Rust fijada para desarrollo y CI
@@ -186,15 +186,15 @@ AI-Voice-InterConnector/
 Uso típico:
 
 ```sh
-curl -fsSL https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.sh | sh
-ai-voice-interconnector self update --check     # ¿hay versión nueva?
-ai-voice-interconnector self update             # actualizar
-ai-voice-interconnector cleanup --model         # liberar espacio (reintentable con `setup`)
-ai-voice-interconnector self uninstall          # desinstalar
+curl -fsSL https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.sh | sh
+evolutivex-voice-interconnector self update --check     # ¿hay versión nueva?
+evolutivex-voice-interconnector self update             # actualizar
+evolutivex-voice-interconnector cleanup --model         # liberar espacio (reintentable con `setup`)
+evolutivex-voice-interconnector self uninstall          # desinstalar
 ```
 
 ```powershell
-irm https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.ps1 | iex
+irm https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.ps1 | iex
 ```
 
 **Desarrollador** (`cargo xtask`):
@@ -211,47 +211,47 @@ irm https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/re
 
 ## 6. Modelo de rutas y propiedad
 
-Las rutas se resuelven con las convenciones de cada SO (XDG en Linux, `~/Library` en macOS, Known Folders en Windows) y se definen unicamente en `avi-shared`. Si no se pueden resolver (sin `HOME`, `USERPROFILE` ni variable de reubicación), el comando falla en vez de usar el directorio de trabajo.
+Las rutas se resuelven con las convenciones de cada SO (XDG en Linux, `~/Library` en macOS, Known Folders en Windows) y se definen unicamente en `evolutivex-voice-interconnector-shared`. Si no se pueden resolver (sin `HOME`, `USERPROFILE` ni variable de reubicación), el comando falla en vez de usar el directorio de trabajo.
 
 | Recurso | Propiedad | Linux (x86_64, arm64) | macOS arm64 | Windows x86_64 |
 |---|---|---|---|---|
-| Directorio de programa (bundle + recibo) | Exclusiva | `~/.local/opt/ai-voice-interconnector/` | `~/.local/opt/ai-voice-interconnector/` | `%LOCALAPPDATA%\Programs\ai-voice-interconnector\` |
-| Comando en el PATH | Exclusiva (solo el enlace o la entrada) | Enlace `~/.local/bin/ai-voice-interconnector` | Ídem | Entrada en el valor `Path` de `HKCU\Environment` |
+| Directorio de programa (bundle + recibo) | Exclusiva | `~/.local/opt/evolutivex-voice-interconnector/` | `~/.local/opt/evolutivex-voice-interconnector/` | `%LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\` |
+| Comando en el PATH | Exclusiva (solo el enlace o la entrada) | Enlace `~/.local/bin/evolutivex-voice-interconnector` | Ídem | Entrada en el valor `Path` de `HKCU\Environment` |
 | Bloque en perfiles de shell | Exclusiva (solo el bloque delimitado) | [§8.3.1](#831-integración-de-path) | Ídem | — |
-| Datos de usuario y estado (voces, audios sintetizados, configuración, `daemon.pid`, logs) | Exclusiva | `$XDG_DATA_HOME/ai-voice-interconnector/` | `~/Library/Application Support/ai-voice-interconnector/` | `%LOCALAPPDATA%\ai-voice-interconnector\data\` |
-| Contenedor de caché (solo alberga `models` y `tmp`) | Exclusiva (contenedor) | `$XDG_CACHE_HOME/ai-voice-interconnector/` | `~/Library/Caches/ai-voice-interconnector/` | `%LOCALAPPDATA%\ai-voice-interconnector\cache\` |
-| Modelos (hoja `models` del contenedor de caché; regenerable) | Exclusiva | `$XDG_CACHE_HOME/ai-voice-interconnector/models/` | `~/Library/Caches/ai-voice-interconnector/models/` | `%LOCALAPPDATA%\ai-voice-interconnector\cache\models\` |
-| Temporales de ejecución (hoja `tmp` del contenedor de caché): un scratch por proceso, `tmp/<token>/` | Exclusiva por token | `$XDG_CACHE_HOME/ai-voice-interconnector/tmp/<token>/` | `~/Library/Caches/ai-voice-interconnector/tmp/<token>/` | `%LOCALAPPDATA%\ai-voice-interconnector\cache\tmp\<token>\` |
-| Contenedor raíz de la aplicación (solo Windows; alberga `data` y `cache`) | Exclusiva (contenedor) | — | — | `%LOCALAPPDATA%\ai-voice-interconnector\` |
-| Staging de instalación y aparcados (recursos de ciclo de vida) | Exclusiva: dueño es quien tiene el bloqueo exclusivo, y el nombre lleva además su token | `~/.local/opt/.ai-voice-interconnector-staging-<token>-<etiqueta>` y `<programa>/.old-<token>-<nanos>` | Ídem | `%LOCALAPPDATA%\Programs\.ai-voice-interconnector-staging-<token>-<etiqueta>` y `<programa>\.old-<token>-<nanos>` |
+| Datos de usuario y estado (voces, audios sintetizados, configuración, `daemon.pid`, logs) | Exclusiva | `$XDG_DATA_HOME/evolutivex-voice-interconnector/` | `~/Library/Application Support/evolutivex-voice-interconnector/` | `%LOCALAPPDATA%\evolutivex-voice-interconnector\data\` |
+| Contenedor de caché (solo alberga `models` y `tmp`) | Exclusiva (contenedor) | `$XDG_CACHE_HOME/evolutivex-voice-interconnector/` | `~/Library/Caches/evolutivex-voice-interconnector/` | `%LOCALAPPDATA%\evolutivex-voice-interconnector\cache\` |
+| Modelos (hoja `models` del contenedor de caché; regenerable) | Exclusiva | `$XDG_CACHE_HOME/evolutivex-voice-interconnector/models/` | `~/Library/Caches/evolutivex-voice-interconnector/models/` | `%LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models\` |
+| Temporales de ejecución (hoja `tmp` del contenedor de caché): un scratch por proceso, `tmp/<token>/` | Exclusiva por token | `$XDG_CACHE_HOME/evolutivex-voice-interconnector/tmp/<token>/` | `~/Library/Caches/evolutivex-voice-interconnector/tmp/<token>/` | `%LOCALAPPDATA%\evolutivex-voice-interconnector\cache\tmp\<token>\` |
+| Contenedor raíz de la aplicación (solo Windows; alberga `data` y `cache`) | Exclusiva (contenedor) | — | — | `%LOCALAPPDATA%\evolutivex-voice-interconnector\` |
+| Staging de instalación y aparcados (recursos de ciclo de vida) | Exclusiva: dueño es quien tiene el bloqueo exclusivo, y el nombre lleva además su token | `~/.local/opt/.evolutivex-voice-interconnector-staging-<token>-<etiqueta>` y `<programa>/.old-<token>-<nanos>` | Ídem | `%LOCALAPPDATA%\Programs\.evolutivex-voice-interconnector-staging-<token>-<etiqueta>` y `<programa>\.old-<token>-<nanos>` |
 | Temporales de destino y staging de voz (recursos de ejecución) | Exclusiva por token | `<destino>.<token>.tmp` junto a su destino y `.staging-<token>-<voz>` en el directorio de datos | Ídem | Ídem |
 | Logs | Exclusiva por token | `<datos>/logs/<familia>_<token>_<ms>.log` | Ídem | Ídem |
 | Registro de borrado diferido fallido (solo Windows) | Exclusiva | — | — | `<destino>.removal-failed.log`, junto al destino que no se pudo retirar |
-| Bloqueo de ciclo de vida | Exclusiva | `~/.local/opt/.ai-voice-interconnector.lock` | Ídem | `%LOCALAPPDATA%\Programs\.ai-voice-interconnector.lock` |
-| Compuerta de traspaso (hermana del bloqueo) | Exclusiva | `~/.local/opt/.ai-voice-interconnector.gate` | Ídem | `%LOCALAPPDATA%\Programs\.ai-voice-interconnector.gate` |
+| Bloqueo de ciclo de vida | Exclusiva | `~/.local/opt/.evolutivex-voice-interconnector.lock` | Ídem | `%LOCALAPPDATA%\Programs\.evolutivex-voice-interconnector.lock` |
+| Compuerta de traspaso (hermana del bloqueo) | Exclusiva | `~/.local/opt/.evolutivex-voice-interconnector.gate` | Ídem | `%LOCALAPPDATA%\Programs\.evolutivex-voice-interconnector.gate` |
 | Caché HF elegida por el usuario (`HF_HUB_CACHE` o `HF_HOME`) | **Compartida** | La indicada | Ídem | Ídem |
-| Datos del sistema operativo (permisos, reglas del firewall, preferencias de audio) | Del sistema y del usuario: AVI no los borra | Sin firewall por aplicación ni permisos de micrófono; WirePlumber recuerda volúmenes por aplicación | Permiso de micrófono de la aplicación desde la que se ejecuta AVI (normalmente la terminal) y firewall de aplicaciones, si está activado | Permiso de micrófono, reglas del firewall de versiones anteriores a la 0.26.0 y preferencias de audio por aplicación |
+| Datos del sistema operativo (permisos, reglas del firewall, preferencias de audio) | Del sistema y del usuario: Voice-InterConnector no los borra | Sin firewall por aplicación ni permisos de micrófono; WirePlumber recuerda volúmenes por aplicación | Permiso de micrófono de la aplicación desde la que se ejecuta Voice-InterConnector (normalmente la terminal) y firewall de aplicaciones, si está activado | Permiso de micrófono, reglas del firewall de versiones anteriores a la 0.26.0 y preferencias de audio por aplicación |
 
 **Reubicación.** Cada raíz admite una variable de entorno de reubicación. Además de permitir ubicaciones personalizadas, es lo que hace posibles las pruebas aisladas en CI, porque en Windows las Known Folders ignoran `LOCALAPPDATA`. Los valores efectivos se registran en el recibo, así que la actualización y la desinstalación operan sobre las mismas ubicaciones aunque la variable ya no esté definida.
 
 | Variable | Raíz |
 |---|---|
-| `AVI_INSTALL_DIR` | Directorio de programa |
-| `AVI_BIN_DIR` | Directorio del enlace (Unix) |
-| `AVI_DATA_DIR` | Datos de usuario y estado |
-| `AVI_CACHE_DIR` | Contenedor de caché: los modelos son `$AVI_CACHE_DIR/models` y los temporales `$AVI_CACHE_DIR/tmp` |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` | Directorio de programa |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR` | Directorio del enlace (Unix) |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR` | Datos de usuario y estado |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` | Contenedor de caché: los modelos son `$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR/models` y los temporales `$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR/tmp` |
 | `HF_HUB_CACHE` / `HF_HOME` | Usa una caché HF compartida elegida por el usuario; su propiedad pasa a ser compartida |
-| `AVI_DOWNLOAD_BASE_URL` | Base de descarga de releases (espejos, redes aisladas, pruebas) |
+| `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL` | Base de descarga de releases (espejos, redes aisladas, pruebas) |
 
 **Reglas de propiedad:**
 
 - **R1.** Las operaciones destructivas solo actúan dentro de raíces de propiedad exclusiva. Una ruta fuera de ellas es un error interno y nunca se borra.
 - **R2.** El directorio de programa solo se borra si contiene el recibo o el ejecutable de la aplicación. Nunca se borra `$HOME`, la raíz de una unidad ni un directorio del sistema, aunque una variable de reubicación o un recibo manipulado apunten allí.
 - **R3.** En una raíz compartida solo se borran entradas atribuibles a la aplicación (los repos fijados, `models--<org>--<nombre>`, y sus bloqueos). Nunca se borran subdirectorios globales de la caché (`xet`, `.locks` completo).
-- **Datos del sistema operativo.** Lo que el SO registra por su cuenta no es una modificación de AVI y queda fuera de P8 y de R1; escuchar solo en `127.0.0.1` evita crear reglas de firewall. Cómo borrar cada uno en cada SO: [`SELF.md`](../CLI/commands/SELF.md#datos-del-sistema-operativo).
+- **Datos del sistema operativo.** Lo que el SO registra por su cuenta no es una modificación de Voice-InterConnector y queda fuera de P8 y de R1; escuchar solo en `127.0.0.1` evita crear reglas de firewall. Cómo borrar cada uno en cada SO: [`SELF.md`](../CLI/commands/SELF.md#datos-del-sistema-operativo).
 - **R4.** Todo recurso nuevo que la aplicación empiece a crear se añade a esta tabla, al árbol de propiedad y a los planes de limpieza y desinstalación en el mismo cambio. Los temporales de trabajo se crean en el scratch del proceso. Tres familias van junto a su destino porque el renombrado final exige el mismo volumen: los temporales de reemplazo atómico y los enlaces temporales (`<destino>.<token>.tmp`), los stagings de voz (junto al almacén de voces) y los stagings de instalación (junto al directorio de programa). El binario no escribe en el directorio temporal del sistema; solo lo hacen los bootstraps, que se ejecutan antes de que el binario exista.
 
-**Árbol de propiedad.** Las raíces de propiedad exclusiva forman un árbol declarado una sola vez en `avi-shared`, con tres papeles de nodo:
+**Árbol de propiedad.** Las raíces de propiedad exclusiva forman un árbol declarado una sola vez en `evolutivex-voice-interconnector-shared`, con tres papeles de nodo:
 
 - **Contenedor**: directorio de la aplicación que solo alberga nodos suyos (el contenedor raíz en Windows y el contenedor de caché).
 - **Hoja**: directorio cuyo contenido es todo de la aplicación (datos, modelos, temporales).
@@ -277,7 +277,7 @@ Las rutas se resuelven con las convenciones de cada SO (XDG en Linux, `~/Library
 |---|---|---|
 | Temporal de destino y enlace temporal | `<destino>.<token>.tmp` | Junto al destino |
 | Staging de voz | `.staging-<token>-<voz>` | En el directorio de datos, junto al almacén de voces |
-| Staging de instalación | `.ai-voice-interconnector-staging-<token>-<etiqueta>` | Hermano del directorio de programa |
+| Staging de instalación | `.evolutivex-voice-interconnector-staging-<token>-<etiqueta>` | Hermano del directorio de programa |
 | Aparcado | `.old-<token>-<nanos>` | Dentro del directorio de programa |
 | Log | `<familia>_<token>_<ms>.log` | `data/logs/` |
 
@@ -292,13 +292,13 @@ El recibo `install-receipt.json` vive en el directorio de programa y se escribe 
 ```json
 {
   "schema_version": 2,
-  "app": "ai-voice-interconnector",
+  "app": "evolutivex-voice-interconnector",
   "version": "0.24.0",
   "target": "x86_64-unknown-linux-gnu",
   "channel": "script",
-  "install_dir": "/home/ana/.local/opt/ai-voice-interconnector",
+  "install_dir": "/home/ana/.local/opt/evolutivex-voice-interconnector",
   "files": [
-    "ai-voice-interconnector",
+    "evolutivex-voice-interconnector",
     "libonnxruntime.so",
     "evolutivex-voice-engine",
     "LICENSE",
@@ -309,13 +309,13 @@ El recibo `install-receipt.json` vive en el directorio de programa y se escribe 
   ],
   "path_integration": {
     "modify_path": true,
-    "symlink": "/home/ana/.local/bin/ai-voice-interconnector",
+    "symlink": "/home/ana/.local/bin/evolutivex-voice-interconnector",
     "profile_blocks": ["/home/ana/.bash_profile", "/home/ana/.bashrc"],
     "registry_entry": null
   },
   "roots": {
-    "data_dir": "/home/ana/.local/share/ai-voice-interconnector",
-    "cache_dir": "/home/ana/.cache/ai-voice-interconnector"
+    "data_dir": "/home/ana/.local/share/evolutivex-voice-interconnector",
+    "cache_dir": "/home/ana/.cache/evolutivex-voice-interconnector"
   },
   "installed_at": "2026-09-25T18:00:00Z"
 }
@@ -330,7 +330,7 @@ El recibo `install-receipt.json` vive en el directorio de programa y se escribe 
 | Canal | Cómo se origina | `self install` | `self update` | `self uninstall` | `cleanup` |
 |---|---|---|---|---|---|
 | `script` | Bootstrap, o `self install` desde un archivo extraído a mano | Instala o repara | ✅ | ✅ | ✅ |
-| `homebrew` | Cask de Homebrew (detectado, sin recibo) | `externally_managed` | `externally_managed` → `brew upgrade --cask ai-voice-interconnector` | `externally_managed` → `brew uninstall --cask --zap ai-voice-interconnector` | ✅ |
+| `homebrew` | Cask de Homebrew (detectado, sin recibo) | `externally_managed` | `externally_managed` → `brew upgrade --cask evolutivex-voice-interconnector` | `externally_managed` → `brew uninstall --cask --zap evolutivex-voice-interconnector` | ✅ |
 | `unmanaged` | Binario ejecutado fuera de una instalación (bundle sin instalar, `target/`) | Instala si el bundle es válido; si no, `bundle_invalid` | Actúa sobre la instalación registrada, si existe; si no, `not_installed` | Actúa sobre la instalación registrada, si existe | ✅ |
 
 **Detección del canal:** `homebrew` si el ejecutable resuelto está bajo el prefijo de Homebrew (`Caskroom`); `script` según el recibo; `unmanaged` en cualquier otro caso. `self update` y `self uninstall` siempre actúan sobre la **instalación registrada** (el recibo en su ubicación), independientemente de qué copia del binario ejecute el comando. Si conviven dos instalaciones (Cask y `script`), `doctor` lo informa junto con cuál tiene precedencia en el PATH.
@@ -357,7 +357,7 @@ Los dos prompts terminan con un espacio, para que la respuesta no quede pegada. 
 | `reason` | Operaciones | Significado | Resultado |
 |---|---|---|---|
 | `already_up_to_date` | `self update` | Ya se está en la versión objetivo | Éxito |
-| `not_installed` | `self update`, `self uninstall` | No hay instalación registrada: ni recibo en el directorio de programa de la convención (el que `AVI_INSTALL_DIR` desvía) ni junto al ejecutable que corre | `uninstall`: éxito (idempotente); `update`: error, con el one-liner |
+| `not_installed` | `self update`, `self uninstall` | No hay instalación registrada: ni recibo en el directorio de programa de la convención (el que `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` desvía) ni junto al ejecutable que corre | `uninstall`: éxito (idempotente); `update`: error, con el one-liner |
 | `externally_managed` | `self *` | La copia la gestiona otra herramienta | Error, con el comando correcto |
 | `unsupported_platform` | Bootstrap, `self install`, `self update`, `setup` | Target no soportado, o procesador sin las instrucciones exigidas (salvo en el bootstrap, que delega en `self install`); en el bootstrap de Windows, también un entorno de PowerShell sin los cmdlets estándar requeridos | Error (código 18); la versión instalada no cambia |
 | `binary_incompatible` | Bootstrap, `self update` | El binario descargado no arranca en este sistema | Error, con diagnóstico |
@@ -382,7 +382,7 @@ Los dos prompts terminan con un espacio, para que la respuesta no quede pegada. 
 
 - Las operaciones de ciclo de vida (`self install`, `self update`, `self uninstall`, `cleanup`, `doctor --repair`, `setup --force-update`) toman compuerta y bloqueo en modo **exclusivo**, en ese orden. `setup --force-update` lo es porque reescribe la caché de modelos que leen el daemon y los comandos de uso, y por eso además detiene el daemon antes de descargar.
 - Los comandos de uso (los que leen o escriben datos y modelos: `translate`, `voice`, `speech`, `setup` sin `--force-update`, `daemon start`, `daemon restart` y `daemon serve`) toman ambos en modo **compartido** y lo retienen toda su vida: coexisten entre sí y no se cruzan con ninguna operación. `daemon serve` lo suelta al quedar registrado en `daemon.pid`, porque desde entonces lo alcanza la parada de las operaciones. Con una operación en curso terminan con `lifecycle_locked` sin lanzar nada, y por eso no arranca un daemon de la versión saliente en mitad de una actualización. No lo toman `daemon status`, `daemon stop`, `doctor` sin `--repair` ni las simulaciones `--dry-run`.
-- `self update` suelta el bloqueo antes de lanzar el `self install` del binario nuevo, que lo necesita, pero **retiene la compuerta** hasta que el traspaso vuelve: ningún comando de uso se cuela en esa ventana. El hijo se reconoce por `AVI_HANDOVER_PARENT_PID` y toma solo el bloqueo; fijar esa variable a mano solo se salta la compuerta, porque el bloqueo exclusivo sigue excluyendo al uso y a las demás operaciones.
+- `self update` suelta el bloqueo antes de lanzar el `self install` del binario nuevo, que lo necesita, pero **retiene la compuerta** hasta que el traspaso vuelve: ningún comando de uso se cuela en esa ventana. El hijo se reconoce por `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID` y toma solo el bloqueo; fijar esa variable a mano solo se salta la compuerta, porque el bloqueo exclusivo sigue excluyendo al uso y a las demás operaciones.
 - `self install` retiene el bloqueo hasta terminar su provisión de modelos, y `self uninstall` borra el bloqueo y la compuerta como último paso con efectos.
 - En Unix, tras bloquear se comprueba que el inodo bloqueado sigue siendo el de la ruta; si no, o si la ruta falta, el resultado es `lifecycle_locked`. Eso hace seguro el borrado final de `self uninstall`: quien abrió el archivo antes de que se desvinculara no cree tener un bloqueo que nadie respeta.
 
@@ -409,21 +409,21 @@ El bootstrap es el único código que corre antes de que exista el binario. Su r
 
 | Uso | URL |
 |---|---|
-| Última versión | `https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.sh` (o `install.ps1`) |
-| Versión fijada | `https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/download/vX.Y.Z/install.sh` |
+| Última versión | `https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.sh` (o `install.ps1`) |
+| Versión fijada | `https://github.com/EvolutiveX/Voice-InterConnector/releases/download/vX.Y.Z/install.sh` |
 | Alternativa inspeccionable | Descargar el script, leerlo y ejecutarlo como archivo |
 
 **Entradas.** Bajo `irm | iex` no se pueden pasar parámetros, así que toda opción tiene una variable de entorno equivalente.
 
 | `install.sh` | `install.ps1` (como archivo) | Variable de entorno | Efecto |
 |---|---|---|---|
-| `--version X.Y.Z` | `-Version X.Y.Z` | `AVI_VERSION` | Instala esa versión en lugar de la estampada; debe ser exactamente `X.Y.Z` (si no, `usage_error`) |
-| `--no-setup` | `-NoSetup` | `AVI_NO_SETUP=1` | No provisiona modelos |
-| `--no-modify-path` | `-NoModifyPath` | `AVI_NO_MODIFY_PATH=1` | No modifica el PATH persistente |
-| `--yes` | `-Yes` | `AVI_YES=1` | Acepta la confirmación (modo desatendido) |
-| — | — | `AVI_DOWNLOAD_BASE_URL` | Base de descarga alternativa |
+| `--version X.Y.Z` | `-Version X.Y.Z` | `EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION` | Instala esa versión en lugar de la estampada; debe ser exactamente `X.Y.Z` (si no, `usage_error`) |
+| `--no-setup` | `-NoSetup` | `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP=1` | No provisiona modelos |
+| `--no-modify-path` | `-NoModifyPath` | `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH=1` | No modifica el PATH persistente |
+| `--yes` | `-Yes` | `EVOLUTIVEX_VOICE_INTERCONNECTOR_YES=1` | Acepta la confirmación (modo desatendido) |
+| — | — | `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL` | Base de descarga alternativa |
 
-Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:AVI_NO_SETUP = "1"; irm <url> | iex`.
+Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP = "1"; irm <url> | iex`.
 
 **Flujo:**
 
@@ -435,8 +435,8 @@ Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:AVI_NO_SETUP = "1"; i
 6. **Unix: comprobar que el staging permite ejecutar ficheros.** Escribe un `#!/bin/sh` mínimo, le da permiso de ejecución y lo ejecuta. Si falla —el caso de un `$TMPDIR` montado `noexec`— el bootstrap aborta antes de descargar nada con `staging_not_executable` (salida 1), nombrando el directorio de staging y `TMPDIR`. No elige otro directorio en silencio: el diagnóstico de glibc, musl y 32 bits queda solo para un binario que no arranca desde un staging ejecutable.
 7. **Descargar** el archivo del target y `SHA256SUMS.txt` por HTTPS. Anuncia `Descargando <archivo>...` antes de empezar; no se dibuja la barra nativa de PowerShell porque ralentiza la descarga en 5.1. Si GitHub responde 404 (la versión pedida no existe o no publica ese archivo) → `release_unavailable`, que reintentar no resuelve; un fallo de escritura reconocido (código 23 de `curl` en Unix o los códigos de disco lleno de Windows) → `io_error`; cualquier otro fallo de la descarga (sin red, 5xx, el 403 del límite de peticiones) → `network_error`.
 8. **Verificar y extraer** en el directorio temporal. Localiza en `SHA256SUMS.txt` la línea cuyo nombre coincide exactamente con el archivo y compara el hash en minúsculas. Si el hash no coincide o falta → `checksum_mismatch`. Tras verificar, informa el tamaño descargado y la duración. El archivo y el contenido extraído coexisten en el staging; un fallo de extracción se clasifica como `io_error` y se borra el temporal.
-9. **Comprobar el arranque** con `<temporal>/ai-voice-interconnector --version`. Si falla → `binary_incompatible` con diagnóstico ([§3](#3-targets-soportados)); la instalación existente no se toca.
-10. **Delegar**: `<temporal>/ai-voice-interconnector self install`, pasando las opciones. En Unix, si stdin no es una terminal y `/dev/tty` está disponible, stdin se redirige desde `/dev/tty`.
+9. **Comprobar el arranque** con `<temporal>/evolutivex-voice-interconnector --version`. Si falla → `binary_incompatible` con diagnóstico ([§3](#3-targets-soportados)); la instalación existente no se toca.
+10. **Delegar**: `<temporal>/evolutivex-voice-interconnector self install`, pasando las opciones. En Unix, si stdin no es una terminal y `/dev/tty` está disponible, stdin se redirige desde `/dev/tty`.
 11. **Terminar**: borrar el directorio temporal, tanto si hubo éxito como error (en Unix también ante `INT` y `TERM`), y propagar el código de salida de `self install`. Si el borrado falla, avisa con la ruta para que el usuario lo retire a mano y no cambia el código de salida.
 
 **Requisitos de `install.sh`:** POSIX sh (dash, bash, busybox sh, zsh en modo sh); `curl` (exigido, sin `wget`: solo `curl` limita también las redirecciones a HTTPS); `sha256sum` o `shasum -a 256`; `tar` y `mktemp`.
@@ -467,11 +467,11 @@ Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:AVI_NO_SETUP = "1"; i
 4. **Resumen y confirmación.** Ejemplo:
 
    ```text
-   Se instalará ai-voice-interconnector 0.24.0 (x86_64-unknown-linux-gnu)
-     Programa:  ~/.local/opt/ai-voice-interconnector   (reemplaza 0.23.1)
-     Comando:   ~/.local/bin/ai-voice-interconnector
+   Se instalará evolutivex-voice-interconnector 0.24.0 (x86_64-unknown-linux-gnu)
+     Programa:  ~/.local/opt/evolutivex-voice-interconnector   (reemplaza 0.23.1)
+     Comando:   ~/.local/bin/evolutivex-voice-interconnector
      PATH:      se añadirá ~/.local/bin en ~/.bash_profile y ~/.bashrc
-     Modelos:   se descargarán unos 3,7 GB en ~/.cache/ai-voice-interconnector/models
+     Modelos:   se descargarán unos 3,7 GB en ~/.cache/evolutivex-voice-interconnector/models
    ¿Instalar el programa? [S/n]
    ```
 
@@ -489,7 +489,7 @@ Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:AVI_NO_SETUP = "1"; i
 
    Instalar una versión menor que la instalada es una degradación y se confirma como operación destructiva.
 5. **Parar el daemon** si está activo, incluido el proceso residente del motor, con el protocolo estable entre versiones (`daemon.pid` + `POST /shutdown` + árbol de procesos). Si no se detiene → `daemon_stop_failed`, sin modificar nada.
-6. **Reemplazo transaccional**, con el mismo algoritmo en los cuatro targets. Parte siempre de un staging propio, hermano del directorio de programa y con el token de este proceso en el nombre: si el bundle ya está en un staging con el token de este mismo proceso, se usa tal cual; en cualquier otro caso (descarga del bootstrap, staging de `self update`, extracción manual) `self install` lo copia, con el bloqueo ya tomado, a un staging nuevo `.ai-voice-interconnector-staging-<token>-self-install` y lo borra al terminar, con aviso si no puede. Esa copia se escribe en el volumen del programa, así que antes de crearla se comprueba que quepa el bundle completo —la suma de los archivos obligatorios, que es exactamente lo que se copia—: si no cabe → `io_error`, con el volumen y las dos cifras, antes de haber escrito nada.
+6. **Reemplazo transaccional**, con el mismo algoritmo en los cuatro targets. Parte siempre de un staging propio, hermano del directorio de programa y con el token de este proceso en el nombre: si el bundle ya está en un staging con el token de este mismo proceso, se usa tal cual; en cualquier otro caso (descarga del bootstrap, staging de `self update`, extracción manual) `self install` lo copia, con el bloqueo ya tomado, a un staging nuevo `.evolutivex-voice-interconnector-staging-<token>-self-install` y lo borra al terminar, con aviso si no puede. Esa copia se escribe en el volumen del programa, así que antes de crearla se comprueba que quepa el bundle completo —la suma de los archivos obligatorios, que es exactamente lo que se copia—: si no cabe → `io_error`, con el volumen y las dos cifras, antes de haber escrito nada.
    1. **Aparcar** el contenido actual del directorio de programa en `<programa>/.old-<token>-<único>/` por renombrado, registrándolo en el diario. En Windows, renombrar un ejecutable en uso está permitido; borrarlo no.
    2. **Colocar** el bundle nuevo. Los archivos se mueven desde el staging (renombrado en el mismo volumen), salvo el ejecutable que está corriendo, que se copia.
    3. **Ajustar permisos**: en Unix, 0755 para ejecutables y 0644 para el resto.
@@ -499,13 +499,13 @@ Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:AVI_NO_SETUP = "1"; i
 8. **Integración de PATH** ([§8.3.1](#831-integración-de-path)).
 9. **Escribir el recibo** (de forma atómica).
 10. **Provisionar como `setup`** en el mismo proceso (misma función de provisión: descarga según el estado real del almacén), salvo `--no-setup` ([§8.7](#87-setup-en-el-ciclo-de-vida)). Si falla → `setup_failed`: el programa queda instalado y el consejo depende de la causa anidada en `models_cause`: con `network_error` basta reintentar con `setup`; con `model_unavailable` reintentar no lo resuelve y hace falta una versión que vuelva a fijar el modelo. El bloqueo se retiene hasta aquí y se libera al terminar la provisión. La provisión es una etapa `downloading` por modelo pendiente, con el nombre del modelo en la fila desde que se abre: con terminal, su fila viva muestra en el detalle porcentaje, tamaño y velocidad de los últimos 3 s; sin terminal, se anuncia una vez (`[i/N] ● <modelo> · descargando`) y deja un latido cada 10 s; al terminar deja `[i/N] ✓ <modelo>` con duración, tamaño y velocidad media. La vista no escribe el total: el cierre del comando lo da.
-11. **Cierre**: por stderr, tras el separador, `✓ ai-voice-interconnector <versión> instalado en <total>` (o `reparado en`), y nada más: ni detalles de `PATH:` o `Modelos:` ni consejo bajo el cierre. Lo que se hizo con el `PATH` lo dicen la nota de su etapa (`se añadió <bin>`) y, si esta pasada lo reescribió, un aviso `⚠` aparte de que las terminales ya abiertas no lo verán, con la línea que lo activa en la actual (`export PATH="…:$PATH"`; con fish como shell, `fish_add_path …`). Los detalles `PATH: …` y `Modelos: …` viven solo en el resumen previo a la confirmación.
+11. **Cierre**: por stderr, tras el separador, `✓ evolutivex-voice-interconnector <versión> instalado en <total>` (o `reparado en`), y nada más: ni detalles de `PATH:` o `Modelos:` ni consejo bajo el cierre. Lo que se hizo con el `PATH` lo dicen la nota de su etapa (`se añadió <bin>`) y, si esta pasada lo reescribió, un aviso `⚠` aparte de que las terminales ya abiertas no lo verán, con la línea que lo activa en la actual (`export PATH="…:$PATH"`; con fish como shell, `fish_add_path …`). Los detalles `PATH: …` y `Modelos: …` viven solo en el resumen previo a la confirmación.
 
 #### 8.3.1 Integración de PATH
 
 **Linux y macOS**
 
-- El enlace simbólico `~/.local/bin/ai-voice-interconnector` apunta al ejecutable del directorio de programa. Se crea de forma atómica (enlace temporal + renombrado). Si en esa ruta hay algo que no es un enlace propio → `path_conflict`, salvo `--force`.
+- El enlace simbólico `~/.local/bin/evolutivex-voice-interconnector` apunta al ejecutable del directorio de programa. Se crea de forma atómica (enlace temporal + renombrado). Si en esa ruta hay algo que no es un enlace propio → `path_conflict`, salvo `--force`.
 - Si `~/.local/bin` no está en el PATH y no se pasó `--no-modify-path`, se añade un bloque delimitado e idempotente al archivo de arranque del shell de `$SHELL` y a los archivos de arranque de otros shells que ya existen. Nunca se crea el archivo de un shell que no se detecta:
 
   | Shell de `$SHELL` | Archivo propio (se crea si no existe) |
@@ -518,9 +518,9 @@ Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:AVI_NO_SETUP = "1"; i
   Además se escribe en cada uno de estos archivos que ya exista: `~/.profile`, `~/.bash_profile`, `~/.bash_login`, `~/.bashrc` y `${ZDOTDIR:-$HOME}/.zshrc`. Todos los archivos escritos quedan en `profile_blocks` del recibo y `self uninstall` retira el bloque de cada uno.
 
   ```sh
-  # >>> ai-voice-interconnector >>>
+  # >>> evolutivex-voice-interconnector >>>
   case ":${PATH}:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
-  # <<< ai-voice-interconnector <<<
+  # <<< evolutivex-voice-interconnector <<<
   ```
 
 - La escritura es transaccional: si falla en cualquier archivo, los ya escritos recuperan su contenido original (y el que no existía se borra) y la instalación termina con `io_error`, nombrando el archivo que falló y los que no se pudieron restaurar. Si el enlace del comando lo creó esa misma pasada, también se retira; el de una instalación previa válida se conserva.
@@ -542,27 +542,27 @@ Todo lo modificado queda en el recibo, y `self uninstall` lo revierte exactament
 ### 8.4 `self update`
 
 ```text
-ai-voice-interconnector self update [--check] [--version X.Y.Z] [--force] [--no-setup] [--yes] [--json]
+evolutivex-voice-interconnector self update [--check] [--version X.Y.Z] [--force] [--no-setup] [--yes] [--json]
 ```
 
 **Flujo:**
 
 1. **Recuperación y bloqueo.**
 2. **Leer el recibo y el canal** ([§7.2](#72-canales)). Si el canal es `homebrew` → `externally_managed` con el comando correcto; si no hay instalación → `not_installed` con el one-liner.
-3. **Resolver la versión objetivo**: `--version`, o la última estable obtenida por la redirección de `releases/latest`, sin API. La API REST solo se usa como respaldo. Se respeta `AVI_DOWNLOAD_BASE_URL`.
+3. **Resolver la versión objetivo**: `--version`, o la última estable obtenida por la redirección de `releases/latest`, sin API. La API REST solo se usa como respaldo. Se respeta `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL`.
 4. **Comparar las versiones** semánticamente:
    - iguales → `already_up_to_date`, sin descargar nada (`--force` reinstala la misma versión);
    - objetivo menor → solo con `--version` explícito, y se trata como operación destructiva por la compatibilidad de datos.
 5. **`--check`**: informa la transición (`0.23.1 → 0.24.0`, o que ya se está en la última) y termina sin cambios. En JSON: `current`, `latest`, `update_available` y `channel`.
 6. **Resumen y confirmación.**
-7. **Preparar el bundle nuevo**: descargar el archivo y `SHA256SUMS.txt` en un staging hermano del programa (`.ai-voice-interconnector-staging-<token>-update-<versión>`), verificar el SHA-256 (y la firma, cuando exista, [§11](#11-seguridad)), extraer, y comprobar que el binario nuevo arranca y que `--version` coincide con la versión objetivo. Antes de escribir el archivo se comprueba que el volumen tenga libre el doble de la longitud anunciada: si no → `io_error` con el volumen y las dos cifras, y el staging se borra. Es una estimación, no una garantía de que quepa el contenido extraído. Una respuesta sin longitud declarada se rechaza con `network_error`.
+7. **Preparar el bundle nuevo**: descargar el archivo y `SHA256SUMS.txt` en un staging hermano del programa (`.evolutivex-voice-interconnector-staging-<token>-update-<versión>`), verificar el SHA-256 (y la firma, cuando exista, [§11](#11-seguridad)), extraer, y comprobar que el binario nuevo arranca y que `--version` coincide con la versión objetivo. Antes de escribir el archivo se comprueba que el volumen tenga libre el doble de la longitud anunciada: si no → `io_error` con el volumen y las dos cifras, y el staging se borra. Es una estimación, no una garantía de que quepa el contenido extraído. Una respuesta sin longitud declarada se rechaza con `network_error`.
 8. **Parar el daemon con el binario actual**, que conoce su propio protocolo y la ruta de su `daemon.pid`. Se anota si estaba en ejecución.
-9. **Traspaso**: ejecutar `<staging>/ai-voice-interconnector --json self install --yes`, capturando stdout estructurado y dejando que el hijo herede stderr, donde pinta sus etapas anidadas dentro de la etapa `replacing`, sin numerar; se propagan las preferencias registradas en el recibo y `--no-setup` si se pidió. En éxito parcial, se valida y conserva `models_cause` del hijo; stdout inválido o sin causa es un error explícito de handover.
+9. **Traspaso**: ejecutar `<staging>/evolutivex-voice-interconnector --json self install --yes`, capturando stdout estructurado y dejando que el hijo herede stderr, donde pinta sus etapas anidadas dentro de la etapa `replacing`, sin numerar; se propagan las preferencias registradas en el recibo y `--no-setup` si se pidió. En éxito parcial, se valida y conserva `models_cause` del hijo; stdout inválido o sin causa es un error explícito de handover.
 
-La variable interna `AVI_HANDOVER_PARENT_PID` se pasa exclusivamente al proceso hijo; no se modifica el entorno global del actualizador.
+La variable interna `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID` se pasa exclusivamente al proceso hijo; no se modifica el entorno global del actualizador.
 10. **Limpiar**: borrar el staging. El aparcado que siga en uso (en Windows, lo retiene el ejecutable del `self update` que lanzó el traspaso) lo retira el propio `self install` **como unidad**: un único borrado diferido de la carpeta `.old-*` entera, que espera por identidad a que ese proceso termine y borra con reintentos acotados, de modo que no queda una carpeta vacía ni se lanza un limpiador por archivo, y el registro de un fallo queda junto al aparcado, donde la recuperación lo busca. Si no se pudo programar, o el borrado falla, la recuperación de la siguiente operación lo completa.
 
-    El borrado tiene **un solo mecanismo de plataforma** (`avi_lifecycle::removal::PathRemover`, que el binario implementa: `remove_dir_all` en Unix y el limpiador propio en Windows) y **dos políticas del motor con nombre**: `retire` para la basura del ciclo —el staging y el aparcado—, que borra ya, si no puede programa y si tampoco puede deja el artefacto al barrido, sin fallar nunca la operación; y `remove_program_dir` para el programa en uso ([§8.5](#85-self-uninstall)), que con el ejecutable dentro solo programa y, si no puede, falla. El limpiador recibe siempre la carpeta raíz de un artefacto propio, y la decisión es siempre del motor.
+    El borrado tiene **un solo mecanismo de plataforma** (`evolutivex_voice_interconnector_lifecycle::removal::PathRemover`, que el binario implementa: `remove_dir_all` en Unix y el limpiador propio en Windows) y **dos políticas del motor con nombre**: `retire` para la basura del ciclo —el staging y el aparcado—, que borra ya, si no puede programa y si tampoco puede deja el artefacto al barrido, sin fallar nunca la operación; y `remove_program_dir` para el programa en uso ([§8.5](#85-self-uninstall)), que con el ejecutable dentro solo programa y, si no puede, falla. El limpiador recibe siempre la carpeta raíz de un artefacto propio, y la decisión es siempre del motor.
 11. **Resultado**: `0.23.1 → 0.24.0`. Si el daemon estaba activo, el resumen indica cómo reiniciarlo.
 
 **Garantías.** Un fallo antes del traspaso deja todo intacto. Un fallo durante el traspaso se revierte con la transacción del `self install` nuevo. Una interrupción en cualquier punto se recupera en la siguiente operación de ciclo de vida.
@@ -572,12 +572,12 @@ La variable interna `AVI_HANDOVER_PARENT_PID` se pasa exclusivamente al proceso 
 ### 8.5 `self uninstall`
 
 ```text
-ai-voice-interconnector self uninstall [--keep-data] [--dry-run] [--yes] [--json]
+evolutivex-voice-interconnector self uninstall [--keep-data] [--dry-run] [--yes] [--json]
 ```
 
 Actúa sobre la instalación registrada, sea cual sea la copia del binario que lo invoque.
 
-1. **Recuperación y bloqueo.** Si el canal es `homebrew` → `externally_managed` con `brew uninstall --cask --zap ai-voice-interconnector`; para el estado, se sugiere `cleanup --all`.
+1. **Recuperación y bloqueo.** Si el canal es `homebrew` → `externally_managed` con `brew uninstall --cask --zap evolutivex-voice-interconnector`; para el estado, se sugiere `cleanup --all`.
 2. **Plan**: rutas con tamaños del directorio de programa, la integración de PATH (enlace, bloques de perfil, entrada de registro) y el estado (salvo con `--keep-data`). También se listan, marcados como "no se tocará", los recursos compartidos. Con recibo, la última línea avisa de los datos que el SO guarda por su cuenta (permisos, reglas del firewall, preferencias de audio) y enlaza su documentación en la versión instalada, [`SELF.md`](../CLI/commands/SELF.md#datos-del-sistema-operativo); no es una ruta y no cuenta en la cabecera ni en el JSON.
 3. **`--dry-run`**: imprime el plan y termina.
 4. **Confirmación destructiva.**
@@ -597,7 +597,7 @@ Actúa sobre la instalación registrada, sea cual sea la copia del binario que l
 ### 8.6 `cleanup`
 
 ```text
-ai-voice-interconnector cleanup (--model | --voices | --sessions | --synthetic-speech | --all) [--dry-run] [--yes] [--json]
+evolutivex-voice-interconnector cleanup (--model | --voices | --sessions | --synthetic-speech | --all) [--dry-run] [--yes] [--json]
 ```
 
 | Flag | Borra | Nunca borra |
@@ -613,7 +613,7 @@ ai-voice-interconnector cleanup (--model | --voices | --sessions | --synthetic-s
 - Cualquier invocación barre además los residuos de dueño `Dead` (scratch, temporales con token, stagings de instalación, aparcados y registros de borrado resueltos) y conserva e informa los de dueño `Unknown`.
 - Tras borrar, el ejecutor del árbol de propiedad poda de abajo arriba los contenedores que quedaron vacíos (por ejemplo, el contenedor de caché tras `--all`). Un contenedor con entradas ajenas se conserva y se informa. Con recibo, `cleanup --all` no retira el contenedor raíz de la aplicación en Windows, porque conserva los datos de fábrica (las voces embebidas); `self uninstall` sí, y también `cleanup --all` sin recibo.
 - Tras `--model`, la aplicación queda reintentable: `setup` descarga de nuevo lo necesario.
-- La carpeta Vídeos del usuario (`AI Voice-InterConnector/<id de sesión>/`, desviable con `AVI_VIDEOS_DIR`), donde la interfaz guarda los MP4 exportados, está **fuera de la propiedad del programa**: ninguna categoría la borra, ni siquiera `--all` sin recibo, y `self uninstall` tampoco la toca en ningún caso.
+- La carpeta Vídeos del usuario (`EvolutiveX Voice-InterConnector/<id de sesión>/`, desviable con `EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR`), donde la interfaz guarda los MP4 exportados, está **fuera de la propiedad del programa**: ninguna categoría la borra, ni siquiera `--all` sin recibo, y `self uninstall` tampoco la toca en ningún caso.
 
 ### 8.7 `setup` en el ciclo de vida
 
@@ -676,7 +676,7 @@ Es **convergente**: la misma orden prepara el entorno la primera vez y lo pone a
 Produce el bundle y el archivo de release del target del host. No hay compilación cruzada: cada target se empaqueta en su runner nativo.
 
 1. Valida la versión contra `--expect-version` (en CI, el tag).
-2. Compila el binario desde el árbol actual con `cargo build --release --package ai-voice-interconnector --features full`, más los argumentos que reciba tras `--` (en CI, `--verbose --timings`), y exige los documentos de licencia. Es la única fuente del binario del bundle: un `target/release/` de otra compilación nunca llega a empaquetarse, y con el árbol al día Cargo no rehace nada. El motor TTS lo aprovisiona en `engine-bundle/` la misma función que `bootstrap`.
+2. Compila el binario desde el árbol actual con `cargo build --release --package evolutivex-voice-interconnector --features full`, más los argumentos que reciba tras `--` (en CI, `--verbose --timings`), y exige los documentos de licencia. Es la única fuente del binario del bundle: un `target/release/` de otra compilación nunca llega a empaquetarse, y con el árbol al día Cargo no rehace nada. El motor TTS lo aprovisiona en `engine-bundle/` la misma función que `bootstrap`.
 3. Hace la única prueba de humo del binario, con la raíz de datos y el contenedor de caché en un temporal propio para no tocar el estado del usuario: `version --json` con el nombre, la versión del `Cargo.toml` y la `schema_version` vigente; `voice list --json` con `default`; `speech denoise --help` y el rechazo del alias raíz `denoise`.
 4. Asegura `ort-bundle/` y `ffmpeg-bundle/` en sus versiones fijadas con la misma función que `bootstrap` (reutiliza cada uno si está completo y su marcador coincide; si no, lo descarga).
 5. Monta el bundle con la lista canónica de archivos del target (la misma que valida `self install`): ejecutable, motor TTS, ONNX Runtime (más las DLL del runtime de VC++ en Windows), el ejecutable de FFmpeg y documentos de licencia.
@@ -686,10 +686,10 @@ Los cuatro jobs de build de CI invocan este comando en lugar de repetir cada uno
 
 ### 9.5 `cargo xtask install`
 
-Ejecuta `package --no-compress`, que compila el binario, en un staging y después `<staging>/ai-voice-interconnector self install` (sin canal: deja una instalación `script`). El build local queda instalado **por el mismo camino que un release**, de modo que cada instalación de desarrollo ejercita el instalador real. `--no-setup` y `--yes` se reenvían a `self install`; con `--yes` se instala sin terminal.
+Ejecuta `package --no-compress`, que compila el binario, en un staging y después `<staging>/evolutivex-voice-interconnector self install` (sin canal: deja una instalación `script`). El build local queda instalado **por el mismo camino que un release**, de modo que cada instalación de desarrollo ejercita el instalador real. `--no-setup` y `--yes` se reenvían a `self install`; con `--yes` se instala sin terminal.
 
-- **Volver al release publicado**: `ai-voice-interconnector self update --force`.
-- **Desinstalar**: `ai-voice-interconnector self uninstall`, o `cargo run -- self uninstall` si la copia instalada está rota.
+- **Volver al release publicado**: `evolutivex-voice-interconnector self update --force`.
+- **Desinstalar**: `evolutivex-voice-interconnector self uninstall`, o `cargo run -- self uninstall` si la copia instalada está rota.
 
 ### 9.6 `cargo xtask clean`
 
@@ -702,13 +702,13 @@ Ejecuta `package --no-compress`, que compila el binario, en un staging y despué
 
 - `--global` es explícita y, sola, no limpia el repositorio. Nunca toca `CARGO_HOME/bin`, rustup, la caché de sccache ni la instalación de MSYS2.
 - La capa repo retira `target.removal-failed.log` (el registro que deja el borrado diferido de `target/` cuando falla) si `target/` ya no existe, y lo informa mientras siga existiendo.
-- **Confinamiento de temporales.** `.cargo/config.toml` fija `TMP`, `TEMP` y `TMPDIR` a `target` para todo lo que lanza Cargo (pruebas, `cargo run`, `cargo xtask`), de modo que los restos de una prueba abortada quedan bajo `target/` y los retira esta orden. Los temporales de `xtask` usan los prefijos de sus pruebas. Antes de guardar la caché de `target/`, la CI retira los temporales `.tmp*` de `tempfile`, los directorios de prueba cuyos prefijos reconoce la poda fina y la raíz `golden-avi-daemon`, también si son recientes; `cargo xtask pins --check` verifica que la orden de la CI cubra todos esos nombres.
-- **Sandboxes de prueba huérfanos.** Las pruebas crean su sandbox con `tempfile`, que lo borra al soltarse; si la corrida se interrumpe, el `Drop` no corre y el directorio queda en el temporal. La poda fina los retira del temporal del **sistema** —donde caen las corridas que no pasaron por Cargo— y de `target/`, y solo los que su nombre reconoce como propios del motor. El criterio de borrado depende de la familia: la que lleva el **PID** en el nombre —el sandbox de ciclo de vida— se decide por el proceso, de modo que la carpeta de un PID muerto se borra aunque sea reciente y la de un PID vivo se respeta aunque sea vieja; las demás familias se borran por **antigüedad**, más de un día, porque su nombre no lleva PID y la antigüedad es lo único que distingue el residuo de una corrida viva. La raíz `golden-avi-daemon/<pid>` se barre por PID, por la misma razón que la familia del sandbox de ciclo de vida. En Windows, la capa repo borra también, con o sin `--prune`, las claves de registro de prueba de `HKCU\Software` (`AI-Voice-InterConnector-sandbox-<pid>-…` y `AI-Voice-InterConnector-lifecycle-test-<pid>-…`) cuyo PID ya no vive, porque no están bajo `target/`.
+- **Confinamiento de temporales.** `.cargo/config.toml` fija `TMP`, `TEMP` y `TMPDIR` a `target` para todo lo que lanza Cargo (pruebas, `cargo run`, `cargo xtask`), de modo que los restos de una prueba abortada quedan bajo `target/` y los retira esta orden. Los temporales de `xtask` usan los prefijos de sus pruebas. Antes de guardar la caché de `target/`, la CI retira los temporales `.tmp*` de `tempfile`, los directorios de prueba cuyos prefijos reconoce la poda fina y la raíz `golden-daemon`, también si son recientes; `cargo xtask pins --check` verifica que la orden de la CI cubra todos esos nombres.
+- **Sandboxes de prueba huérfanos.** Las pruebas crean su sandbox con `tempfile`, que lo borra al soltarse; si la corrida se interrumpe, el `Drop` no corre y el directorio queda en el temporal. La poda fina los retira del temporal del **sistema** —donde caen las corridas que no pasaron por Cargo— y de `target/`, y solo los que su nombre reconoce como propios del motor. El criterio de borrado depende de la familia: la que lleva el **PID** en el nombre —el sandbox de ciclo de vida— se decide por el proceso, de modo que la carpeta de un PID muerto se borra aunque sea reciente y la de un PID vivo se respeta aunque sea vieja; las demás familias se borran por **antigüedad**, más de un día, porque su nombre no lleva PID y la antigüedad es lo único que distingue el residuo de una corrida viva. La raíz `golden-daemon/<pid>` se barre por PID, por la misma razón que la familia del sandbox de ciclo de vida. En Windows, la capa repo borra también, con o sin `--prune`, las claves de registro de prueba de `HKCU\Software` (`Voice-InterConnector-sandbox-<pid>-…` y `Voice-InterConnector-lifecycle-test-<pid>-…`) cuyo PID ya no vive, porque no están bajo `target/`.
 - Detiene primero los daemons lanzados desde `target/`.
 - `--prune` modera la capa repo a la poda fina (cachés, cruces ajenos y PDBs viejos) y conserva la compilación vigente; el defecto sin flag no cambia. Ver [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - Nunca borra código fuente versionado.
 - Aplica las reglas de confirmación de [§8.1](#81-reglas-transversales): `--dry-run`, y `--yes` obligatorio sin terminal.
-- En Windows, el `xtask.exe` en ejecución se borra con la misma implementación de borrado diferido que el producto (el crate `avi-process`).
+- En Windows, el `xtask.exe` en ejecución se borra con la misma implementación de borrado diferido que el producto (el crate `evolutivex-voice-interconnector-process`).
 
 ### 9.7 Mapa de operaciones del desarrollador
 
@@ -719,7 +719,7 @@ Ejecuta `package --no-compress`, que compila el binario, en un staging y despué
 | Verificar el entorno | `cargo xtask doctor` |
 | Reproducir el artefacto de release | `cargo xtask package` |
 | Instalar el build local | `cargo xtask install` |
-| Desinstalar el build local | `ai-voice-interconnector self uninstall` |
+| Desinstalar el build local | `evolutivex-voice-interconnector self uninstall` |
 | Limpiar el repositorio / la aplicación / todo | `cargo xtask clean` / `clean --app` / `clean --all` |
 
 ## 10. Matriz de paridad por target
@@ -727,12 +727,12 @@ Ejecuta `package --no-compress`, que compila el binario, en un staging y despué
 | Operación | Windows x86_64 | Linux x86_64 | Linux arm64 | macOS arm64 |
 |---|---|---|---|---|
 | Primera instalación | `irm …/install.ps1 \| iex` | `curl …/install.sh \| sh` | Ídem | Ídem (o Cask) |
-| Directorio de programa | `%LOCALAPPDATA%\Programs\ai-voice-interconnector` | `~/.local/opt/ai-voice-interconnector` | Ídem | Ídem |
+| Directorio de programa | `%LOCALAPPDATA%\Programs\evolutivex-voice-interconnector` | `~/.local/opt/evolutivex-voice-interconnector` | Ídem | Ídem |
 | Integración de PATH | `HKCU\Environment\Path` (tipo conservado) + `WM_SETTINGCHANGE` | Enlace en `~/.local/bin` + bloque en los perfiles | Ídem | Ídem |
 | Particularidad | Ejecutable en uso: se aparca y se borra de forma diferida | glibc ≥ 2.28 comprobada al arrancar | Ídem + userland de 64 bits | Cuarentena limpiada en todo el bundle; detección correcta bajo Rosetta |
-| Actualizar | `ai-voice-interconnector self update` | Ídem | Ídem | Ídem (Cask: `brew upgrade --cask`) |
-| Desinstalar | `ai-voice-interconnector self uninstall` | Ídem | Ídem | Ídem (Cask: `brew uninstall --cask --zap`) |
-| Limpiar estado | `ai-voice-interconnector cleanup …` | Ídem | Ídem | Ídem |
+| Actualizar | `evolutivex-voice-interconnector self update` | Ídem | Ídem | Ídem (Cask: `brew upgrade --cask`) |
+| Desinstalar | `evolutivex-voice-interconnector self uninstall` | Ídem | Ídem | Ídem (Cask: `brew uninstall --cask --zap`) |
+| Limpiar estado | `evolutivex-voice-interconnector cleanup …` | Ídem | Ídem | Ídem |
 | Provisión de modelos | `setup` encadenado por `self install` | Ídem | Ídem | `setup` **ofrecido** (Cask): paso explícito, no encadenado |
 | Entorno de desarrollo | `cargo xtask bootstrap` (Build Tools + CMake) | `cargo xtask bootstrap` (apt/dnf/pacman/zypper) | Ídem | `cargo xtask bootstrap` (Xcode CLT, Homebrew) |
 
@@ -750,7 +750,7 @@ Son las únicas asimetrías que permanecen abiertas, por decisión y no por olvi
 |---|---|---|
 | **Firma de código** | Windows y macOS | Los binarios no van firmados ni notarizados. Los one-liners descargan por CLI (sin Mark-of-the-Web) y `self install` limpia la cuarentena de macOS; un archivo descargado por navegador y el Cask de Homebrew, que no la limpia, sí disparan SmartScreen o Gatekeeper. Es cross-SO y está diferida al goal a largo plazo porque depende de terceros (el proveedor del certificado de Windows y Apple Developer). Ver [§11](#11-seguridad) y [SECURITY.md](../../SECURITY.md#artefactos-sin-firmar) |
 | **Cobertura de arquitecturas** | Todos | Solo los cuatro targets de [§3](#3-targets-soportados); no hay Windows ARM64 ni macOS Intel. Es una limitación de toolchain aceptada |
-| **Provisión de modelos en los canales que no invocan `self install`** | macOS (Homebrew) y descarga manual | Estos canales no encadenan la provisión: el `setup` queda como paso explícito que el canal ofrece (el `caveat` del Cask remite a `ai-voice-interconnector setup`; el README, en la descarga manual). La diferencia es de mecanismo y la paridad ideal la tolera («`setup` encadenado u ofrecido»). El Cask no la encadena porque un hook de post-instalación congelaría `brew install` durante los 3,37 GB de la descarga, sin barra de progreso propia, sin timeout y sin estado reanudable. Además, el canal Cask exige tener Homebrew, un prerrequisito que el one-liner no tiene: eso es un prerrequisito de canal, no una diferencia de experiencia. Diferida al [goal a largo plazo](../GOAL.md#goal-a-largo-plazo) |
+| **Provisión de modelos en los canales que no invocan `self install`** | macOS (Homebrew) y descarga manual | Estos canales no encadenan la provisión: el `setup` queda como paso explícito que el canal ofrece (el `caveat` del Cask remite a `evolutivex-voice-interconnector setup`; el README, en la descarga manual). La diferencia es de mecanismo y la paridad ideal la tolera («`setup` encadenado u ofrecido»). El Cask no la encadena porque un hook de post-instalación congelaría `brew install` durante los 3,37 GB de la descarga, sin barra de progreso propia, sin timeout y sin estado reanudable. Además, el canal Cask exige tener Homebrew, un prerrequisito que el one-liner no tiene: eso es un prerrequisito de canal, no una diferencia de experiencia. Diferida al [goal a largo plazo](../GOAL.md#goal-a-largo-plazo) |
 
 Al abrir o cerrar una brecha se actualiza esta tabla. El historial de las ya cerradas queda en `CHANGELOG.md`.
 
@@ -774,7 +774,7 @@ Al abrir o cerrar una brecha se actualiza esta tabla. El historial de las ya cer
 | Nivel | Qué cubre | Dónde corre |
 |---|---|---|
 | Unitarias (Rust) | Detección de target, comparación de versiones, lectura y escritura del recibo, edición de PATH (bloques de perfil; lista de PATH de Windows con conservación del tipo), planificador de transacciones y rollback, plan de limpieza (reglas de propiedad) | Las 3 puertas de test |
-| Integración (Rust, aislada) | Ciclos completos install → update → update sin cambios → uninstall; checksum inválido; interrupción y recuperación; daemon activo durante la actualización; canal `homebrew`; confirmación sin terminal | Las 3 puertas, con las raíces reubicadas a temporales y un servidor HTTP local que sirve releases falsos (`AVI_DOWNLOAD_BASE_URL`). En Windows, la integración de PATH se prueba sobre una clave de registro de prueba |
+| Integración (Rust, aislada) | Ciclos completos install → update → update sin cambios → uninstall; checksum inválido; interrupción y recuperación; daemon activo durante la actualización; canal `homebrew`; confirmación sin terminal | Las 3 puertas, con las raíces reubicadas a temporales y un servidor HTTP local que sirve releases falsos (`EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL`). En Windows, la integración de PATH se prueba sobre una clave de registro de prueba |
 | Bootstrap | Detección de target, resolución de versión, checksum inválido, binario incompatible, paso de opciones y ausencia de efectos en la sesión de PowerShell; propagación del cierre y del código de salida de `self install`, con la guarda sobre el AST de que el bootstrap no intercepta su salida; validación `X.Y.Z` de la versión; ejecución real de `irm \| iex` contra el servidor local con PowerShell 5.1 y 7; guarda de codificación ASCII de los `.ps1` | bats (Linux, macOS), contra `openssl s_server` por HTTPS, y Pester (Windows), contra `Serve.ps1` por HTTP |
 | Humo del empaquetado | `cargo xtask package`, luego `self install --no-setup --no-modify-path` en un sandbox, luego `--version` | Los 4 jobs de build (cubre Linux arm64, que no tiene puerta de test propia) |
 | E2E real | One-liner contra el release publicado, en máquinas reales | Manual, fuera del pipeline, según la política actual de validación E2E |
@@ -791,9 +791,9 @@ Las interrupciones se simulan con un punto de inyección de fallos que solo exis
 | `docs/CLI/README.md` | **Índice** de `docs/CLI/`: el árbol de documentos, la tabla de comandos de nivel superior (con `self` y **sin** `uninstall`) y la tabla de códigos de salida, incluidos los del ciclo de vida |
 | `docs/CLI/CONTRACT.md` | Contrato normativo de toda la CLI: superficie, despacho al daemon, validación, códigos de salida, canal de error, envelope `--json` y las dos versiones de esquema; incluye el contrato con el plugin de narración |
 | `docs/CLI/commands/SELF.md` | Documento del grupo `self`: los tres modos de `self install`, sus once pasos, `setup_failed` como éxito parcial y el alcance real de `self uninstall` sobre el estado |
-| `docs/CLI/commands/CLEANUP.md` | Documento de `cleanup` **contra el módulo `cleanup` de `avi-lifecycle`**: el planificador único, las reglas R1 y R3 que aplica `cleanup`, el gate de categoría y la confirmación destructiva |
-| `docs/CLI/commands/SETUP.md` | Documento de `setup` **contra el módulo `setup` de `avi-lifecycle`**: selección, idempotencia, caché exclusiva de modelos y la poda que usa `self update` |
-| `docs/CLI/commands/DOCTOR.md` | Documento de `doctor` **contra el módulo `doctor` de `avi-lifecycle`**: las nueve claves del envelope, los chequeos y el veredicto de un solo objeto |
+| `docs/CLI/commands/CLEANUP.md` | Documento de `cleanup` **contra el módulo `cleanup` de `evolutivex-voice-interconnector-lifecycle`**: el planificador único, las reglas R1 y R3 que aplica `cleanup`, el gate de categoría y la confirmación destructiva |
+| `docs/CLI/commands/SETUP.md` | Documento de `setup` **contra el módulo `setup` de `evolutivex-voice-interconnector-lifecycle`**: selección, idempotencia, caché exclusiva de modelos y la poda que usa `self update` |
+| `docs/CLI/commands/DOCTOR.md` | Documento de `doctor` **contra el módulo `doctor` de `evolutivex-voice-interconnector-lifecycle`**: las nueve claves del envelope, los chequeos y el veredicto de un solo objeto |
 | `docs/BUILD.md` | Guía de compilación: comandos de `cargo xtask` para el entorno de desarrollo; los requisitos, vía `cargo xtask doctor`. No contiene análisis de CI |
 | `CONTRIBUTING.md` | Guía de contribución: flujo de trabajo, con el flujo de ramas trunk-based sobre `main`, y condiciones para proponer cambios |
 | `docs/CI.md` | Análisis de por qué el pipeline de CI tiene la forma que tiene y cómo se comportan sus cachés; la definición ejecutable es la configuración del pipeline |
@@ -808,7 +808,7 @@ Las interrupciones se simulan con un punto de inyección de fallos que solo exis
 | `docs/CLI/commands/VOICE.md` | Documento de `voice`: registro de voces (fábrica y clonadas), con `clone` delegable al daemon y `list`/`remove` siempre locales |
 | `docs/CLI/commands/TRANSLATE.md` | Documento de `translate`: traducción de texto es↔en, delegable al daemon o ejecutada con el motor local |
 | `docs/CLI/commands/DEVICES.md` | Documento de `devices`: enumeración de los dispositivos de salida de audio y de la entrada y la salida predeterminadas, sin subcomandos, sin estado y sin daemon |
-| `docs/CLI/commands/VERSION.md` | Documento de `version`, el único comando de nivel superior sin motor en `avi-lifecycle`: lo resuelve `handle_version` en `src/main.rs`, y por eso el envelope `--json` es toda su superficie |
+| `docs/CLI/commands/VERSION.md` | Documento de `version`, el único comando de nivel superior sin motor en `evolutivex-voice-interconnector-lifecycle`: lo resuelve `handle_version` en `src/main.rs`, y por eso el envelope `--json` es toda su superficie |
 | `THIRD-PARTY-LICENSES.md` | Inventario y avisos de licencias de terceros: dos regiones generadas por `cargo xtask licenses` desde las dependencias distribuidas (el inventario y los textos de licencia con sus titulares, más la tabla de componentes que no vienen de Cargo) y las secciones curadas; gobierna el aviso de atribución de los pesos de modelo |
 | `SECURITY.md` | Política y runbook: Mark-of-the-Web, los dos bootstrap como única ejecución previa al binario, y el aviso de binarios sin firmar diferido al goal a largo plazo |
 | `AGENTS.md` | Directrices de trabajo en este repositorio: idioma, surgicalidad, disciplina de versionado y prohibiciones; gobierna a quien modifica el proyecto, no al usuario final |
@@ -859,4 +859,4 @@ Las interrupciones se simulan con un punto de inyección de fallos que solo exis
 
 **Organización**
 
-28. La raíz del repositorio no contiene scripts de ciclo de vida, y ninguna ruta de instalación o de estado se define fuera de `avi-shared` —la fuente única, que los crates consumen directamente—. Las rutas se definen únicamente en `avi-shared`, donde son datos que también consume `xtask` sin red ni TLS; la exigencia es **una sola definición de rutas**, y su unicidad se comprueba en el sitio donde vive la definición.
+28. La raíz del repositorio no contiene scripts de ciclo de vida, y ninguna ruta de instalación o de estado se define fuera de `evolutivex-voice-interconnector-shared` —la fuente única, que los crates consumen directamente—. Las rutas se definen únicamente en `evolutivex-voice-interconnector-shared`, donde son datos que también consume `xtask` sin red ni TLS; la exigencia es **una sola definición de rutas**, y su unicidad se comprueba en el sitio donde vive la definición.

@@ -7,16 +7,16 @@
 //! Medición de la transferencia de cada modelo en la provisión.
 //!
 //! La provisión pinta una etapa `downloading` por modelo con
-//! `avi_term::progress::PhaseProgress`; este módulo solo aporta lo que esa
+//! `evolutivex_voice_interconnector_term::progress::PhaseProgress`; este módulo solo aporta lo que esa
 //! etapa necesita: el observador [`ModelTransfer`], que guarda los bytes
-//! descargados y el total que informa `avi-store`, el detalle de la fila
+//! descargados y el total que informa `evolutivex-voice-interconnector-store`, el detalle de la fila
 //! [`download_detail`], una función pura para poder fijarlo en pruebas, y la
 //! velocidad en curso [`SpeedWindow`], medida sobre una ventana reciente.
 //!
-//! Cuando `AVI_SETUP_WATCHDOG` está definido, [`ModelTransfer`] envía además al
+//! Cuando `EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG` está definido, [`ModelTransfer`] envía además al
 //! padre un latido interno de bytes por stderr cada cinco segundos, aunque se
 //! haya silenciado el progreso visible: es lo que distingue una descarga larga
-//! de un proceso colgado. Con `AVI_HANDOVER_HEARTBEAT_FILE` (el proceso es el
+//! de un proceso colgado. Con `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_HEARTBEAT_FILE` (el proceso es el
 //! hijo del traspaso de `self update`), sobrescribe además cada cinco segundos
 //! ese fichero con `<hecho> <total>`, y [`beat_stage`] deja una línea al abrir
 //! cada etapa: el padre vigila el fichero y solo mata al hijo si deja de cambiar.
@@ -26,14 +26,14 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use avi_store::TransferObserver;
-use avi_term::fmt::bytes as human_bytes;
+use evolutivex_voice_interconnector_store::TransferObserver;
+use evolutivex_voice_interconnector_term::fmt::bytes as human_bytes;
 
 /// Cadencia del latido interno para que el padre vigile descargas largas.
 const WATCHDOG_HEARTBEAT: Duration = Duration::from_secs(5);
 
 /// Observador de la transferencia de un modelo: recibe el progreso de
-/// `avi-store` y lo deja disponible para la línea viva de la etapa.
+/// `evolutivex-voice-interconnector-store` y lo deja disponible para la línea viva de la etapa.
 pub struct ModelTransfer {
     started: Instant,
     completed: AtomicU64,
@@ -41,10 +41,10 @@ pub struct ModelTransfer {
     /// Último latido entregado, en milisegundos desde `started`, para no emitir
     /// uno por chunk.
     last_beat: AtomicU64,
-    /// Hay un watchdog (`AVI_SETUP_WATCHDOG`) que lee los latidos por stderr.
+    /// Hay un watchdog (`EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG`) que lee los latidos por stderr.
     watchdog: bool,
     /// Fichero de latidos del padre del traspaso de `self update`
-    /// (`AVI_HANDOVER_HEARTBEAT_FILE`), si este proceso es el hijo.
+    /// (`EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_HEARTBEAT_FILE`), si este proceso es el hijo.
     handover_file: Option<PathBuf>,
 }
 
@@ -84,7 +84,7 @@ impl ModelTransfer {
             completed: AtomicU64::new(0),
             total: AtomicU64::new(0),
             last_beat: AtomicU64::new(0),
-            watchdog: std::env::var_os("AVI_SETUP_WATCHDOG").is_some(),
+            watchdog: std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG").is_some(),
             handover_file: handover_heartbeat_file(),
         }
     }
@@ -118,7 +118,9 @@ impl TransferObserver for ModelTransfer {
                 .is_ok()
         {
             if self.watchdog {
-                avi_term::line::machine_line(&format!("AVI_SETUP_HEARTBEAT {completed} {total}"));
+                evolutivex_voice_interconnector_term::line::machine_line(&format!(
+                    "EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT {completed} {total}"
+                ));
             }
             if let Some(file) = &self.handover_file {
                 write_handover_beat(file, &format!("{completed} {total}"));
@@ -209,7 +211,7 @@ mod tests {
 
     #[test]
     fn watchdog_heartbeat_survives_disabled_visible_progress() {
-        const CHILD: &str = "AVI_TEST_WATCHDOG_PROGRESS_CHILD";
+        const CHILD: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_WATCHDOG_PROGRESS_CHILD";
         if std::env::var_os(CHILD).is_some() {
             let mut transfer = ModelTransfer::new();
             transfer.started = Instant::now() - Duration::from_secs(6);
@@ -224,15 +226,20 @@ mod tests {
                 "--nocapture",
             ])
             .env(CHILD, "1")
-            .env("AVI_SETUP_WATCHDOG", "1")
-            .env("AVI_NO_PROGRESS", "1")
+            .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG", "1")
+            .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS", "1")
             .output()
             .expect("se ejecuta el hijo de la prueba");
         assert!(output.status.success(), "{:?}", output.status);
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.contains("AVI_SETUP_HEARTBEAT 1 10"), "{stderr}");
+        assert!(
+            stderr.contains("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT 1 10"),
+            "{stderr}"
+        );
         assert_eq!(
-            stderr.matches("AVI_SETUP_HEARTBEAT ").count(),
+            stderr
+                .matches("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT ")
+                .count(),
             1,
             "{stderr}"
         );

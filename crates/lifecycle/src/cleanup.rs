@@ -36,7 +36,7 @@ use crate::ownership;
 use crate::receipt::InstallReceipt;
 use crate::recovery::{self, Roots as RecoveryRoots, SweepPreview};
 use crate::LifecycleError;
-use avi_shared::paths::{NodeKind, OwnershipNode};
+use evolutivex_voice_interconnector_shared::paths::{NodeKind, OwnershipNode};
 use same_file::Handle;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -84,7 +84,7 @@ impl Category {
 }
 
 /// Raíces sobre las que opera `cleanup`, como dato y no como llamada a
-/// `avi-store`.
+/// `evolutivex-voice-interconnector-store`.
 ///
 /// El motivo es el mismo que en [`crate::install::Env`]: las pruebas aisladas operan
 /// sobre raíces reubicadas a temporales, y en Windows las Known Folders ignoran
@@ -99,7 +99,7 @@ pub struct Roots {
     pub data_dir: PathBuf,
     /// Contenedor de la caché regenerable: de él cuelgan los modelos y los scratch.
     pub cache_container: PathBuf,
-    /// Contenedor raíz de la aplicación (Windows: `%LOCALAPPDATA%\ai-voice-interconnector`)
+    /// Contenedor raíz de la aplicación (Windows: `%LOCALAPPDATA%\evolutivex-voice-interconnector`)
     /// cuando la raíz de datos o el contenedor de caché cuelgan de él.
     pub app_container: Option<PathBuf>,
     /// Hoja de modelos exclusiva de la aplicación, `<contenedor de caché>/models`:
@@ -151,7 +151,7 @@ impl Roots {
             models_dir,
             scratch_root: crate::scratch_root()?,
             bin_dir: crate::bin_dir()?,
-            home: avi_shared::paths::home_dir()?,
+            home: evolutivex_voice_interconnector_shared::paths::home_dir()?,
         })
     }
 
@@ -169,7 +169,7 @@ impl Roots {
             roots.scratch_root = receipt
                 .roots
                 .cache_dir
-                .join(avi_shared::paths::SCRATCH_SUBDIR);
+                .join(evolutivex_voice_interconnector_shared::paths::SCRATCH_SUBDIR);
             // El recibo registra el contenedor de caché: los modelos exclusivos son su
             // hoja `models`, y lo siguen siendo aunque el usuario fije después una
             // caché HF compartida, que es una raíz externa adicional.
@@ -223,7 +223,7 @@ impl Roots {
 }
 
 /// Contenedor raíz de la aplicación en Windows, deducido de la forma por defecto
-/// `%LOCALAPPDATA%\ai-voice-interconnector\{data,cache}`: el padre de la raíz de datos
+/// `%LOCALAPPDATA%\evolutivex-voice-interconnector\{data,cache}`: el padre de la raíz de datos
 /// o del contenedor de caché cuando se llama como la aplicación y ellos tienen su
 /// nombre por defecto. En Unix no hay contenedor raíz.
 fn windows_app_container(data_dir: &Path, cache_container: &Path) -> Option<PathBuf> {
@@ -426,7 +426,7 @@ pub(crate) fn select(roots: &Roots, options: &Options) -> (Vec<Target>, Vec<Pres
     if options.wants_sessions() && !whole_state {
         push(
             &mut collected,
-            avi_shared::paths::sessions_dir_in(&roots.data_dir),
+            evolutivex_voice_interconnector_shared::paths::sessions_dir_in(&roots.data_dir),
             Category::Sessions,
         );
     }
@@ -453,12 +453,16 @@ pub(crate) fn select(roots: &Roots, options: &Options) -> (Vec<Target>, Vec<Pres
         );
         push(
             &mut collected,
-            roots.data_dir.join(avi_process::registry::PID_FILE),
+            roots
+                .data_dir
+                .join(evolutivex_voice_interconnector_process::registry::PID_FILE),
             Category::DaemonState,
         );
         push(
             &mut collected,
-            roots.data_dir.join(avi_process::registry::READY_FILE),
+            roots
+                .data_dir
+                .join(evolutivex_voice_interconnector_process::registry::READY_FILE),
             Category::DaemonState,
         );
         // La hoja de temporales cae entera con `--all`: la recuperación ya barrió a los
@@ -509,7 +513,7 @@ fn collect_model(roots: &Roots, collected: &mut Vec<Target>, preserved: &mut Vec
     if !models.is_dir() {
         return;
     }
-    for pin in avi_shared::paths::MODEL_REVISIONS {
+    for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
         let repo = pin.repo_dir_name();
         push(collected, models.join(&repo), Category::Model);
         // Los locks de cada repo propio son atribuibles a la aplicación, así que
@@ -563,19 +567,23 @@ fn collect_voices(roots: &Roots, options: &Options, collected: &mut Vec<Target>)
     // El namespace de habla de cada voz lo ubica el mismo almacén que usa
     // `voice remove`, de modo que los dos comandos comparten el criterio de qué
     // locuciones se van con la voz.
-    let speech = avi_store::SpeechStore::at(roots.data_dir.join("speech"));
+    let speech =
+        evolutivex_voice_interconnector_store::SpeechStore::at(roots.data_dir.join("speech"));
     for entry in entries.flatten() {
         if !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
             continue;
         }
         let raw = entry.file_name().to_string_lossy().to_lowercase();
-        if avi_store::is_factory_name(&raw) {
+        if evolutivex_voice_interconnector_store::is_factory_name(&raw) {
             continue;
         }
         push(collected, entry.path(), Category::Voices);
         // Un directorio cuyo nombre no es un nombre de voz válido no tiene
         // namespace de habla: el almacén nunca lo habría creado.
-        if let (false, Ok(name)) = (options.wants_speech(), avi_store::VoiceName::parse(&raw)) {
+        if let (false, Ok(name)) = (
+            options.wants_speech(),
+            evolutivex_voice_interconnector_store::VoiceName::parse(&raw),
+        ) {
             push(collected, speech.voice_dir(&name), Category::Voices);
         }
     }
@@ -710,7 +718,11 @@ impl Outcome {
         (!self.failed.is_empty()).then(|| {
             LifecycleError::cleanup_incomplete(format!(
                 "No se pudo borrar {}.",
-                avi_term::fmt::count(self.failed.len() as u64, "ruta", "rutas")
+                evolutivex_voice_interconnector_term::fmt::count(
+                    self.failed.len() as u64,
+                    "ruta",
+                    "rutas"
+                )
             ))
         })
     }
@@ -746,7 +758,7 @@ pub async fn run(
     // Ninguna operación pide elevación.
     let report = crate::privileges::ensure_per_user()?;
     if let Some(warning) = report.warning {
-        avi_term::line::warn(warning);
+        evolutivex_voice_interconnector_term::line::warn(warning);
     }
 
     if options.dry_run {
@@ -772,7 +784,7 @@ pub async fn run(
         } else {
             drop(lock);
         }
-        avi_term::line::ok("No había nada que limpiar.");
+        evolutivex_voice_interconnector_term::line::ok("No había nada que limpiar.");
         return Ok(Outcome {
             status: "cleanup_complete",
             swept: recovery
@@ -802,17 +814,19 @@ pub async fn run(
         daemon_stop::is_active(&roots.data_dir, &daemon_stop::default_addr(), control).await;
     let mut stages = Vec::new();
     if daemon_active {
-        stages.push(&avi_term::stage::STOPPING);
+        stages.push(&evolutivex_voice_interconnector_term::stage::STOPPING);
     }
-    stages.push(&avi_term::stage::CLEANING);
+    stages.push(&evolutivex_voice_interconnector_term::stage::CLEANING);
     let stage_count = stages.len();
-    avi_term::report::declare(avi_term::report::Pipeline::new(vec![
-        avi_term::report::PhaseSpec {
-            id: "cleanup",
-            title: "Limpieza",
-            stages,
-        },
-    ]));
+    evolutivex_voice_interconnector_term::report::declare(
+        evolutivex_voice_interconnector_term::report::Pipeline::new(vec![
+            evolutivex_voice_interconnector_term::report::PhaseSpec {
+                id: "cleanup",
+                title: "Limpieza",
+                stages,
+            },
+        ]),
+    );
 
     // `cleanup` es destructiva: el plan con categorías y tamaños, el mismo que
     // muestra la simulación, y confirmación `[s/N]` fuera del reloj del comando. El
@@ -825,7 +839,9 @@ pub async fn run(
         options.assume_yes,
     )?;
     if decision == Decision::Cancelled {
-        avi_term::line::special_closing(Kind::Destructive.cancelled_closing());
+        evolutivex_voice_interconnector_term::line::special_closing(
+            Kind::Destructive.cancelled_closing(),
+        );
         // Recibo del plan aunque se cancele: lo que se habría borrado.
         let planned: Vec<String> = plan
             .paths()
@@ -842,22 +858,22 @@ pub async fn run(
 
     // Con una sola etapa el indicador no deja su línea y queda solo el cierre.
     let progress = if stage_count == 1 {
-        avi_term::progress::PhaseProgress::new().single_stage()
+        evolutivex_voice_interconnector_term::progress::PhaseProgress::new().single_stage()
     } else {
-        avi_term::progress::PhaseProgress::new()
+        evolutivex_voice_interconnector_term::progress::PhaseProgress::new()
     };
 
     // Antes de borrar recursos que el daemon usa, se detiene el daemon. Si no
     // se detiene, `daemon_stop_failed` y nada del plan se borra. La etapa solo
     // existe si había un daemon activo.
     if daemon_active {
-        progress.phase(&avi_term::stage::STOPPING);
+        progress.phase(&evolutivex_voice_interconnector_term::stage::STOPPING);
     }
     let daemon = daemon_stop::stop_announcing(
         &roots.data_dir,
         &daemon_stop::default_addr(),
         control,
-        &|| progress.phase(&avi_term::stage::DRAINING),
+        &|| progress.phase(&evolutivex_voice_interconnector_term::stage::DRAINING),
     )
     .await;
     if let Err(failure) = daemon_stop::require_stopped(&daemon) {
@@ -868,12 +884,12 @@ pub async fn run(
         progress.end_stage();
     }
     if daemon.was_running {
-        avi_term::line::warn(
+        evolutivex_voice_interconnector_term::line::warn(
             "El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con \
-             `ai-voice-interconnector daemon start`",
+             `evolutivex-voice-interconnector daemon start`",
         );
     }
-    progress.phase(&avi_term::stage::CLEANING);
+    progress.phase(&evolutivex_voice_interconnector_term::stage::CLEANING);
 
     // El borrado puede tardar: el contador avanza mientras dura.
     let report =
@@ -929,7 +945,7 @@ pub async fn run(
     if failures.is_empty() {
         progress.finish(
             "Limpieza completada",
-            &[avi_term::fmt::count(
+            &[evolutivex_voice_interconnector_term::fmt::count(
                 deleted_targets,
                 "ruta borrada",
                 "rutas borradas",
@@ -938,7 +954,10 @@ pub async fn run(
     } else {
         progress.fail_current();
         for (path, cause) in &failures {
-            avi_term::line::warn(format!("No se pudo borrar {}: {cause}", path.display()));
+            evolutivex_voice_interconnector_term::line::warn(format!(
+                "No se pudo borrar {}: {cause}",
+                path.display()
+            ));
         }
         progress.close();
     }
@@ -1036,15 +1055,19 @@ pub(crate) fn plan_lines(plan: &DeletionPlan, preview: Option<&SweepPreview>) ->
         };
         out.push(format!(
             "Se {verb} {}, {} en total:",
-            avi_term::fmt::count(plan.targets.len() as u64, "ruta", "rutas"),
-            avi_term::fmt::bytes(plan.total_bytes())
+            evolutivex_voice_interconnector_term::fmt::count(
+                plan.targets.len() as u64,
+                "ruta",
+                "rutas"
+            ),
+            evolutivex_voice_interconnector_term::fmt::bytes(plan.total_bytes())
         ));
         for target in &plan.targets {
             out.push(format!(
                 "  {}: {} ({})",
                 target.category.describe(),
                 target.path.display(),
-                avi_term::fmt::bytes(target.size)
+                evolutivex_voice_interconnector_term::fmt::bytes(target.size)
             ));
         }
     }

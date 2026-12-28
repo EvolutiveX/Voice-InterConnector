@@ -17,7 +17,7 @@ la interfaz que vive fuera del proceso.
 ## Superficie CLI
 
 ```
-ai-voice-interconnector app [--json]
+evolutivex-voice-interconnector app [--json]
 ```
 
 | Flag | Tipo | Default | Descripción |
@@ -40,9 +40,9 @@ una compilación que la incluya.
    reclama con la parada unificada antes de rearrancar.
 2. Compone la dirección `http://<addr>/app/` con la dirección real del
    daemon —la resuelta del pidfile tras el arranque, así un puerto efímero
-   (`AVI_DAEMON_PORT=0`) abre la dirección correcta—.
+   (`EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT=0`) abre la dirección correcta—.
 3. Abre esa dirección con el lanzador del sistema
-   (`avi_process::open_url`). Si no puede abrir el navegador, sale con
+   (`evolutivex_voice_interconnector_process::open_url`). Si no puede abrir el navegador, sale con
    `browser_unavailable` (salida 1) y el detalle nombra la dirección para
    abrirla a mano; el daemon queda en marcha.
 4. Con `--json` emite el payload de abajo; sin él, la única salida visible
@@ -83,6 +83,6 @@ Salida real, con `schema_version` inyectado por el emisor:
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector app            # arranca (o reutiliza) el daemon y abre el navegador
-ai-voice-interconnector --json app     # payload legible por máquina
+evolutivex-voice-interconnector app            # arranca (o reutiliza) el daemon y abre el navegador
+evolutivex-voice-interconnector --json app     # payload legible por máquina
 ```

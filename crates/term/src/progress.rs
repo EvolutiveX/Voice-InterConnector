@@ -25,7 +25,7 @@
 //! terminal (primero se acorta el detalle y después el texto); sin terminal, una
 //! etapa permanente se anuncia una vez sin tiempo ni relleno, deja un latido
 //! cada 10 s y se cierra con su fila terminada, sin `\r` ni secuencias ANSI.
-//! `AVI_NO_PROGRESS` (cualquier valor no vacío) silencia las líneas de etapa,
+//! `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` (cualquier valor no vacío) silencia las líneas de etapa,
 //! pero no los resultados `│` ni la línea de cierre de [`PhaseProgress::finish`].
 //!
 //! El modo máquina (`--json`) no cambia nada de lo que sale por stderr: solo
@@ -224,7 +224,7 @@ impl PhaseProgress {
         }
     }
 
-    /// Indicador de pruebas con el valor de `AVI_NO_PROGRESS` y la terminal de
+    /// Indicador de pruebas con el valor de `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` y la terminal de
     /// stderr fijados a mano (la de stdout, sin terminal), para no depender del
     /// entorno del proceso. Sin límite de repintado, sin color y con 80
     /// columnas.
@@ -929,7 +929,7 @@ impl PhaseProgress {
     ///   con terminal, `<sangría>│ <texto>`; sin ella,
     ///   `<sangría>│ <Etiqueta>: <texto>`.
     ///
-    /// `AVI_NO_PROGRESS` no silencia estas líneas.
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` no silencia estas líneas.
     pub fn result(&self, label: Option<&str>, text: &str) {
         let (mut inner, mut rep) = self.lock_both();
         self.close_all(&mut inner, &mut rep);
@@ -1093,16 +1093,20 @@ impl Drop for PhaseProgress {
     }
 }
 
-/// ¿Silencia el indicador el valor de `AVI_NO_PROGRESS`? Cualquier valor no
+/// ¿Silencia el indicador el valor de `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS`? Cualquier valor no
 /// vacío lo silencia; el vacío y la ausencia lo dejan hablar.
 fn silenced_by(value: Option<&str>) -> bool {
     value.is_some_and(|v| !v.is_empty())
 }
 
-/// ¿Pide el entorno silenciar las etapas (`AVI_NO_PROGRESS` con un valor no
+/// ¿Pide el entorno silenciar las etapas (`EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` con un valor no
 /// vacío)? Lo consultan quienes escriben por stderr fuera del indicador.
 pub fn progress_silenced() -> bool {
-    silenced_by(std::env::var("AVI_NO_PROGRESS").ok().as_deref())
+    silenced_by(
+        std::env::var("EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS")
+            .ok()
+            .as_deref(),
+    )
 }
 
 /// Prefijo de la línea de una etapa: `  [n/N] ` si el recorrido numera al menos 2
@@ -2301,7 +2305,7 @@ mod tests {
         assert!(!plain.captured().contains("\x1b[1A"));
     }
 
-    /// `AVI_NO_PROGRESS` silencia las líneas de etapa y los latidos, también con
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` silencia las líneas de etapa y los latidos, también con
     /// terminal, pero no los `│` ni el cierre.
     #[test]
     fn no_progress_silences_the_stage_lines_only() {
@@ -2759,7 +2763,7 @@ mod tests {
         assert!(!text.contains('╭'), "{text:?}");
     }
 
-    /// El modo anidado y `AVI_NO_PROGRESS` nunca escriben la tabla.
+    /// El modo anidado y `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` nunca escriben la tabla.
     #[test]
     fn nested_or_silenced_never_emits_the_block() {
         let _g = report::test_guard();

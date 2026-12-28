@@ -8,7 +8,7 @@
 //!
 //! Registra la emisión de la respuesta, las fronteras de acceso a recursos y
 //! las fases del lanzador (`daemon start`) y de su hijo (`daemon serve`). Sin
-//! `AVI_DIAG_TRACE_FILE` no escribe archivos. No escribe en stdout ni cambia
+//! `EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_FILE` no escribe archivos. No escribe en stdout ni cambia
 //! el protocolo, los plazos, el código de salida ni el `reason`.
 //!
 //! Cada marca lleva dos relojes: uno monotónico (`mono_ms`), cuyo origen fija
@@ -23,11 +23,11 @@ use std::sync::OnceLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Variable de entorno con la ruta del fichero donde se acumulan las marcas.
-pub const TRACE_FILE_ENV: &str = "AVI_DIAG_TRACE_FILE";
+pub const TRACE_FILE_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_FILE";
 
 /// Variable de entorno con la etiqueta que correlaciona las marcas de una
 /// misma prueba.
-pub const TRACE_TAG_ENV: &str = "AVI_DIAG_TRACE_TAG";
+pub const TRACE_TAG_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_TAG";
 
 /// Origen monotónico del proceso: todas sus marcas comparten referencia.
 static ORIGIN: OnceLock<Instant> = OnceLock::new();

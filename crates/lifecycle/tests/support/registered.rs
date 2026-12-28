@@ -10,18 +10,18 @@
 //! `repo`.
 
 use crate::support::{write, Sandbox};
-use avi_lifecycle::channel::Channel;
-use avi_lifecycle::cleanup;
-use avi_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
-use avi_lifecycle::uninstall;
-use avi_process::registry::{write_pid_file, PidFile};
+use evolutivex_voice_interconnector_lifecycle::channel::Channel;
+use evolutivex_voice_interconnector_lifecycle::cleanup;
+use evolutivex_voice_interconnector_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
+use evolutivex_voice_interconnector_lifecycle::uninstall;
+use evolutivex_voice_interconnector_process::registry::{write_pid_file, PidFile};
 use std::path::Path;
 
 /// Removedor que borra ya. El caso diferido de Windows es el del borrado del
 /// directorio de programa en uso, y no es lo que se ejercita aquí.
 pub struct Now;
 
-impl avi_lifecycle::removal::PathRemover for Now {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for Now {
     fn remove_now(&self, program_dir: &Path) -> anyhow::Result<()> {
         std::fs::remove_dir_all(program_dir)?;
         Ok(())
@@ -29,9 +29,9 @@ impl avi_lifecycle::removal::PathRemover for Now {
     fn schedule(
         &self,
         _program_dir: &Path,
-        _wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
-        Ok(avi_process::Scheduling::Detached)
+        _wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
+        Ok(evolutivex_voice_interconnector_process::Scheduling::Detached)
     }
 }
 
@@ -86,8 +86,8 @@ impl Sandbox {
     /// los dos directorios no se puede ver.
     pub fn seed_state(&self) {
         let hub = &self.models_dir;
-        for pin in avi_shared::paths::MODEL_REVISIONS {
-            avi_store::test_support::seed_model(hub, pin.name);
+        for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
+            evolutivex_voice_interconnector_store::test_support::seed_model(hub, pin.name);
             // Y su lock, atribuible a la aplicación.
             let lock = hub.join(".locks").join(pin.repo_dir_name()).join("lock");
             write(&lock, "");
@@ -156,7 +156,7 @@ impl Sandbox {
     pub fn receipt(&self, integration: PathIntegration) -> InstallReceipt {
         InstallReceipt::new(
             "0.24.0",
-            avi_lifecycle::target::host_triple(),
+            evolutivex_voice_interconnector_lifecycle::target::host_triple(),
             Channel::Script,
             &self.program_dir,
             vec![uninstall::executable_name_default()],

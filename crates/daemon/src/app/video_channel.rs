@@ -24,10 +24,6 @@
 
 use std::sync::Arc;
 
-use avi_session::events::{
-    JsonMessage, ServerMessage, VideoChunk, VideoClientMessage, VideoServerMessage,
-};
-use avi_store::{SessionId, VideoAppender};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
@@ -35,6 +31,10 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
+use evolutivex_voice_interconnector_session::events::{
+    JsonMessage, ServerMessage, VideoChunk, VideoClientMessage, VideoServerMessage,
+};
+use evolutivex_voice_interconnector_store::{SessionId, VideoAppender};
 use serde_json::Value;
 
 use crate::DaemonState;
@@ -155,7 +155,10 @@ async fn open_channel(
         })?;
         // El archivo de video se creó con el contenedor de la sesión y no se
         // cambia: un tipo con otro contenedor se rechaza.
-        if !avi_store::same_video_container(&meta.video_mime, &mime_type) {
+        if !evolutivex_voice_interconnector_store::same_video_container(
+            &meta.video_mime,
+            &mime_type,
+        ) {
             return Err(invalid_frame(format!(
                 "El tipo de video '{mime_type}' no coincide con el de la sesión '{}'.",
                 meta.video_mime

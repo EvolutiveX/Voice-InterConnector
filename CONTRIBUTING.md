@@ -1,6 +1,6 @@
 # Guía de contribución
 
-Gracias por tu interés en contribuir a AI Voice-InterConnector. Este documento describe el
+Gracias por tu interés en contribuir a EvolutiveX Voice-InterConnector. Este documento describe el
 flujo de desarrollo, los estándares del proyecto y cómo proponer cambios.
 
 ## Tabla de contenidos
@@ -35,8 +35,8 @@ La tabla única de requisitos vive en el código: comprueba tu host con
 ## Configuración del entorno de desarrollo
 
 ```bash
-git clone https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector.git
-cd AI-Voice-InterConnector
+git clone https://github.com/EvolutiveX/Voice-InterConnector.git
+cd Voice-InterConnector
 
 # Verificar toolchain Rust (fijado por rust-toolchain.toml)
 rustc --version  # 1.96.0
@@ -94,7 +94,7 @@ y Playwright para el recorrido completo en Chrome y Edge (solo en Windows, como
 paso final de la puerta de recursos). Antes de abrir un PR, verifica:
 
 ```bash
-cargo test --all --verbose          # tests (avi-core/audio/tts/stt/translation/store/daemon/shared/process/lifecycle/xtask/cli_golden)
+cargo test --all --verbose          # tests (evolutivex-voice-interconnector-core/audio/tts/stt/translation/store/daemon/shared/process/lifecycle/xtask/cli_golden)
 cargo fmt --all --check
 cargo clippy --all-targets
 cargo xtask ui --test               # Vitest (módulos puros de web/)
@@ -177,9 +177,9 @@ Ver [docs/BUILD.md](docs/BUILD.md) para el detalle por plataforma. Resumen:
 cargo build --release --features full   # binario completo (STT + traducción)
 cargo build --release                   # featureless (rápido, sin C++)
 
-./target/release/ai-voice-interconnector version
-./target/release/ai-voice-interconnector voice list
-./target/release/ai-voice-interconnector setup
+./target/release/evolutivex-voice-interconnector version
+./target/release/evolutivex-voice-interconnector voice list
+./target/release/evolutivex-voice-interconnector setup
 ```
 
 El empaquetado de distribución lo hace `cargo xtask package` en los jobs de build de los tags `v*`; ver [docs/BUILD.md](docs/BUILD.md).
@@ -229,5 +229,5 @@ Las releases se cortan con tags `v*` sobre `main`; el procedimiento completo, in
 
 ## Reporte de problemas
 
-- **Bugs y solicitudes**: [Issues](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/issues).
+- **Bugs y solicitudes**: [Issues](https://github.com/EvolutiveX/Voice-InterConnector/issues).
 - **Vulnerabilidades**: sigue [SECURITY.md](SECURITY.md) (no en Issue público).

@@ -6,7 +6,7 @@ motor CT2 local si el daemon no está activo o `--no-daemon` lo fuerza.
 
 Implementación: `handle_translate` (`src/main.rs`), despacho al daemon vía
 `translate_via_daemon` (`src/main.rs`) y `route_to_daemon`
-(`src/main.rs`), motor CT2 local en `avi-translation`
+(`src/main.rs`), motor CT2 local en `evolutivex-voice-interconnector-translation`
 (`crates/translation/src/lib.rs`), endpoint del daemon
 `translate_handler` (`crates/daemon/src/lib.rs`).
 
@@ -15,7 +15,7 @@ Implementación: `handle_translate` (`src/main.rs`), despacho al daemon vía
 ## Superficie CLI
 
 ```
-ai-voice-interconnector [--json] translate --text <TEXTO> [--source-language <es|en>] [--target-language <es|en>] [--daemon|--no-daemon]
+evolutivex-voice-interconnector [--json] translate --text <TEXTO> [--source-language <es|en>] [--target-language <es|en>] [--daemon|--no-daemon]
 ```
 
 Definición del subcomando: `Commands::Translate` (`src/main.rs`).
@@ -40,7 +40,7 @@ inmediato en todas las plataformas y la ejecución local no espera.
 
 **La etapa `translating` se repinta mientras espera.** El endpoint `/translate`
 devuelve JSON plano y no emite eventos, así que sin repintado la etapa
-quedaría sin avance visible mientras el motor traduce. Con `AVI_NO_PROGRESS=1` las
+quedaría sin avance visible mientras el motor traduce. Con `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS=1` las
 etapas por stderr se silencian —la etapa incluida—, y nada más: la línea de
 contexto, el resultado `Traducción:` por stdout, el cierre, el envelope `--json` y los
 códigos de salida no cambian. El indicador se repinta con su
@@ -83,7 +83,7 @@ route_to_daemon(daemon_mode, client)   ← Auto: probe /health; ForceDaemon: sie
                 is_provisioned(modelo del par)? ──no──► Err ModelMissing "model_missing" (exit 4)
                     │ sí
                     ▼
-                avi_translation::translate(text, model_dir)
+                evolutivex_voice_interconnector_translation::translate(text, model_dir)
                     │
                     ├─ Ok  → emitir {translated, source_language, target_language}
                     └─ Err → Err TranslationFailed "translation_failed" (exit 9)
@@ -106,7 +106,7 @@ entrada, y el envelope lleva `status: "translated"`, sin `context`, `total_ms`,
 
 ---
 
-## Motor CT2 local (`avi-translation`)
+## Motor CT2 local (`evolutivex-voice-interconnector-translation`)
 
 Sin daemon activo (o con `--no-daemon`), la traducción corre en el propio
 proceso CLI:
@@ -116,9 +116,9 @@ proceso CLI:
   más de 0 bytes (`config.json`, `model.bin`, `shared_vocabulary.json`,
   `source.spm`, `target.spm`). El motor lee el modelo directo del snapshot
   (`ModelStore::new().model_dir("opus-mt-tc-big-<par>")`).
-- `avi_translation::translate` (`crates/translation/src/lib.rs`)
+- `evolutivex_voice_interconnector_translation::translate` (`crates/translation/src/lib.rs`)
   segmenta el texto jerárquicamente con `HierarchicalSegmenter`
-  (`avi-core::engine`), agrupa las oraciones de cada párrafo en lotes de a lo
+  (`evolutivex-voice-interconnector-core::engine`), agrupa las oraciones de cada párrafo en lotes de a lo
   sumo `MAX_SENTENCES_PER_BATCH = 10` (`crates/translation/src/lib.rs`)
   y traduce cada lote con una única llamada a `translate_batch`.
 - `Ct2TranslationEngine` (`crates/translation/src/lib.rs`) envuelve
@@ -205,10 +205,10 @@ Vía CLI solo pueden ser `es` o `en` (el parser rechaza el resto).
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-language es --target-language en
-ai-voice-interconnector --json translate --text "Hola" --source-language es --target-language es   # passthrough, sin motor
-ai-voice-interconnector translate --no-daemon --text "Hello" --source-language en --target-language es
-ai-voice-interconnector --json translate --daemon --text "Buenos días" --source-language es --target-language en
+evolutivex-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-language es --target-language en
+evolutivex-voice-interconnector --json translate --text "Hola" --source-language es --target-language es   # passthrough, sin motor
+evolutivex-voice-interconnector translate --no-daemon --text "Hello" --source-language en --target-language es
+evolutivex-voice-interconnector --json translate --daemon --text "Buenos días" --source-language es --target-language en
 ```
 
 ---
@@ -264,4 +264,4 @@ y, con el mismo idioma, el envelope del passthrough, sin etapas:
 }
 ```
 
-La etapa se repinta con su propio reloj durante la espera del daemon, de modo que el tiempo visible avanza en vez de quedarse en `0,0 s`; lo mismo ocurre en la ruta directa, donde un hilo repinta la línea mientras el motor traduce. `translating` es la única etapa del comando, así que no deja su línea y queda solo el cierre. Con `AVI_NO_PROGRESS=1` las etapas por stderr se silencian, y nada más: el resultado por stdout, el cierre, el envelope `--json` y los códigos de salida no cambian.
+La etapa se repinta con su propio reloj durante la espera del daemon, de modo que el tiempo visible avanza en vez de quedarse en `0,0 s`; lo mismo ocurre en la ruta directa, donde un hilo repinta la línea mientras el motor traduce. `translating` es la única etapa del comando, así que no deja su línea y queda solo el cierre. Con `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS=1` las etapas por stderr se silencian, y nada más: el resultado por stdout, el cierre, el envelope `--json` y los códigos de salida no cambian.

@@ -44,10 +44,10 @@
 
 use crate::transaction;
 use anyhow::Result;
-use avi_shared::staging_names::{
+use evolutivex_voice_interconnector_shared::staging_names::{
     install_staging, parked, temp_file, voice_staging, REMOVAL_FAILED_SUFFIX,
 };
-use avi_shared::{OwnerState, OwnerToken};
+use evolutivex_voice_interconnector_shared::{OwnerState, OwnerToken};
 use std::path::{Path, PathBuf};
 
 /// Raíces sobre las que actúa la recuperación. Todas son parámetros —como la
@@ -172,7 +172,10 @@ impl RecoveryOutcome {
 /// Completa la transacción pendiente y barre lo huérfano, clasificando a los
 /// propietarios observando el sistema.
 pub fn recover(roots: Roots<'_>) -> Result<RecoveryOutcome> {
-    recover_with(roots, avi_process::classify_owner)
+    recover_with(
+        roots,
+        evolutivex_voice_interconnector_process::classify_owner,
+    )
 }
 
 /// Igual que [`recover`] con la clasificación de propietarios inyectada.
@@ -239,7 +242,7 @@ pub fn recover_with(
     // Lo que no se pudo listar queda pendiente y a la vista: ni se da por limpio ni se
     // calla.
     for (dir, cause) in &preview.unreadable {
-        avi_term::line::warn(format!(
+        evolutivex_voice_interconnector_term::line::warn(format!(
             "No se pudo listar {} para el barrido: {cause}",
             dir.display()
         ));
@@ -259,7 +262,10 @@ pub fn recover_with(
 /// la misma decisión. Derivar el plan y la ejecución de funciones distintas permitiría
 /// que la simulación anunciara un borrado que la ejecución no hace.
 pub fn preview(roots: Roots<'_>) -> SweepPreview {
-    preview_with(roots, avi_process::classify_owner)
+    preview_with(
+        roots,
+        evolutivex_voice_interconnector_process::classify_owner,
+    )
 }
 
 /// Igual que [`preview`] con la clasificación de propietarios inyectada. Es la
@@ -628,7 +634,7 @@ mod tests {
             sandbox.sibling(&install_staging::name("update-1.0.0", &token(11, "gone")));
         let live_staging =
             sandbox.sibling(&install_staging::name("update-1.0.0", &token(12, "ours")));
-        let bootstrap_staging = sandbox.sibling(".ai-voice-interconnector-staging-aB3dE9");
+        let bootstrap_staging = sandbox.sibling(".evolutivex-voice-interconnector-staging-aB3dE9");
         let dead_parked = sandbox.program.join(parked::name(&token(13, "gone"), 5));
         let live_parked = sandbox.program.join(parked::name(&token(14, "ours"), 5));
         for path in [
@@ -669,7 +675,7 @@ mod tests {
         let in_data = sandbox.data.join(temp_file::name("daemon.pid", &dead));
         let in_bin = sandbox
             .bin
-            .join(temp_file::name("ai-voice-interconnector", &dead));
+            .join(temp_file::name("evolutivex-voice-interconnector", &dead));
         let in_voice = sandbox
             .data
             .join("voices")

@@ -800,7 +800,7 @@ mod tests {
     /// una ruta sin cita se reinterpretaría al partir la línea de comandos.
     #[test]
     fn quote_arg_always_quotes() {
-        assert_eq!(quote_arg("avi.exe"), "\"avi.exe\"");
+        assert_eq!(quote_arg("programa.exe"), "\"programa.exe\"");
         assert_eq!(quote_arg("con espacio"), "\"con espacio\"");
         assert_eq!(quote_arg(""), "\"\"");
     }

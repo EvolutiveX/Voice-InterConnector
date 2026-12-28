@@ -5,11 +5,11 @@
 # Copyright (c) 2026 Cristián Rojas Arredondo.
 # SPDX-License-Identifier: MPL-2.0
 
-# Bootstrap de primera instalación de ai-voice-interconnector (Linux y macOS).
+# Bootstrap de primera instalación de evolutivex-voice-interconnector (Linux y macOS).
 # Comprueba 512 MiB antes de descargar y clasifica fallos locales como io_error.
 #
 # Uso con la última versión:
-#   curl -fsSL https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.sh | sh
 # Uso con opciones (como archivo o tras `sh -s --`):
 #   curl -fsSL <url> | sh -s -- --version 0.24.0 --no-setup --yes
 #
@@ -28,12 +28,12 @@
 set -eu
 umask 077
 
-repo="CristianRojas-SoftwareEngineer/AI-Voice-InterConnector"
-app="ai-voice-interconnector"
+repo="EvolutiveX/Voice-InterConnector"
+app="evolutivex-voice-interconnector"
 
 # Versión estampada al publicar el release (la sustituye la automatización de
 # publicación, una sola vez).
-stamped_version="__AVI_STAMPED_VERSION__"
+stamped_version="__EVOLUTIVEX_VOICE_INTERCONNECTOR_STAMPED_VERSION__"
 
 log() { printf '%s\n' "$*" >&2; }
 fail() { log "ERROR: $1"; exit "${2:-1}"; }
@@ -65,8 +65,8 @@ check_free_space() { # $1=directorio temporal
 print_help() {
     cat >&2 <<'EOF'
 Uso: install.sh [--version X.Y.Z] [--no-setup] [--no-modify-path] [--yes]
-Variables equivalentes: AVI_VERSION, AVI_NO_SETUP=1, AVI_NO_MODIFY_PATH=1,
-AVI_YES=1, AVI_DOWNLOAD_BASE_URL. Sin --check: usa `self update --check`.
+Variables equivalentes: EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION, EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP=1, EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH=1,
+EVOLUTIVEX_VOICE_INTERCONNECTOR_YES=1, EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL. Sin --check: usa `self update --check`.
 EOF
 }
 
@@ -134,11 +134,11 @@ remove_staging() {
 
 main() {
     # Entradas: la opción manda; si falta, vale la variable de entorno.
-    opt_version="${AVI_VERSION:-}"
+    opt_version="${EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION:-}"
     opt_no_setup=0; opt_no_modify_path=0; opt_yes=0
-    case "${AVI_NO_SETUP:-}" in 1|true|yes|True|Yes|TRUE|YES) opt_no_setup=1 ;; esac
-    case "${AVI_NO_MODIFY_PATH:-}" in 1|true|yes|True|Yes|TRUE|YES) opt_no_modify_path=1 ;; esac
-    case "${AVI_YES:-}" in 1|true|yes|True|Yes|TRUE|YES) opt_yes=1 ;; esac
+    case "${EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP:-}" in 1|true|yes|True|Yes|TRUE|YES) opt_no_setup=1 ;; esac
+    case "${EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH:-}" in 1|true|yes|True|Yes|TRUE|YES) opt_no_modify_path=1 ;; esac
+    case "${EVOLUTIVEX_VOICE_INTERCONNECTOR_YES:-}" in 1|true|yes|True|Yes|TRUE|YES) opt_yes=1 ;; esac
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --version) [ "$#" -ge 2 ] || fail "[usage_error] --version necesita un valor X.Y.Z." 2; opt_version="$2"; shift 2 ;;
@@ -185,10 +185,10 @@ main() {
 
     # Resolución de versión: opción o variable, estampada, latest.
     version="${opt_version#v}"
-    case "$version" in "") case "$stamped_version" in ""|__AVI_*) version="" ;; *) version="$stamped_version" ;; esac ;; esac
+    case "$version" in "") case "$stamped_version" in ""|__EVOLUTIVEX_VOICE_INTERCONNECTOR_*) version="" ;; *) version="$stamped_version" ;; esac ;; esac
     case "$version" in
         "") version="$(resolve_latest_redirect || resolve_latest_api || true)"
-            [ -n "$version" ] || fail "[network_error] no se pudo resolver la última versión (sin red o sin GitHub). Fija una con --version X.Y.Z o AVI_VERSION." ;;
+            [ -n "$version" ] || fail "[network_error] no se pudo resolver la última versión (sin red o sin GitHub). Fija una con --version X.Y.Z o EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION." ;;
     esac
     # Exactamente X.Y.Z: solo dígitos y puntos, sin componentes vacíos y con tres
     # componentes (se cuentan partiendo por `.`, sin expresiones regulares).
@@ -200,7 +200,7 @@ main() {
     # usuario (mktemp -d crea con 0700). Nada se crea junto al programa: `self
     # install` copia el bundle a su propio staging. Se borra en toda salida; si el
     # borrado falla se avisa con la ruta, sin cambiar el código de salida.
-    staging="$(mktemp -d "${TMPDIR:-/tmp}/ai-voice-interconnector-install.XXXXXX")" || fail "no se pudo crear el directorio temporal."
+    staging="$(mktemp -d "${TMPDIR:-/tmp}/evolutivex-voice-interconnector-install.XXXXXX")" || fail "no se pudo crear el directorio temporal."
     trap 'remove_staging; exit 130' INT
     trap 'remove_staging; exit 143' TERM
     trap 'remove_staging' EXIT
@@ -221,7 +221,7 @@ main() {
     fi
     rm -f "$probe"
 
-    base="${AVI_DOWNLOAD_BASE_URL:-https://github.com/$repo/releases/download}"
+    base="${EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL:-https://github.com/$repo/releases/download}"
     archive="$app-$version-$asset_arch-$asset_os.tar.gz"
     log "Descargando $archive..."
     started="$(date +%s)"

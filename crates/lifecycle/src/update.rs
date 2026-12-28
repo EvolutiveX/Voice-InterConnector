@@ -8,11 +8,11 @@
 //! de la actualización.
 //!
 //! El reemplazo lo ejecuta el binario nuevo: este módulo lanza
-//! `<staging>/ai-voice-interconnector --json self install --yes`, captura stdout
+//! `<staging>/evolutivex-voice-interconnector --json self install --yes`, captura stdout
 //! estructurado y deja que el hijo herede stderr: el hijo pinta sus etapas en
 //! vivo, anidadas dentro de la etapa `replacing` del padre y sin cabecera ni
 //! cierre propios. Como stderr no puede llevar señales de vida, el hijo las deja
-//! en un fichero (`AVI_HANDOVER_HEARTBEAT_FILE`): el padre solo lo mata si ese
+//! en un fichero (`EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_HEARTBEAT_FILE`): el padre solo lo mata si ese
 //! fichero no cambia durante diez minutos, de modo que una descarga larga pero
 //! viva no se corta. Valida la causa del resultado parcial
 //! y propaga el resultado. Las preferencias del recibo mandan: si la
@@ -34,8 +34,10 @@
 use crate::faults::{self, FaultPoint};
 use crate::removal::{retire, PathRemover, Retirement};
 use crate::{setup, LifecycleError};
-use avi_process::{spawn_with_allowlist_env, RestrictedSpawnRequest, Scheduling, StdinSpec};
-use avi_term::progress::PhaseProgress;
+use evolutivex_voice_interconnector_process::{
+    spawn_with_allowlist_env, RestrictedSpawnRequest, Scheduling, StdinSpec,
+};
+use evolutivex_voice_interconnector_term::progress::PhaseProgress;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -45,13 +47,14 @@ use std::time::{Duration, Instant};
 /// el aparcado: es quien lo retiene, porque su imagen sigue cargada desde el
 /// ejecutable aparcado.
 /// Interna: no figura en ninguna ayuda ni contrato.
-pub const HANDOVER_PARENT_PID_ENV: &str = "AVI_HANDOVER_PARENT_PID";
+pub const HANDOVER_PARENT_PID_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID";
 
 /// Variable interna con la ruta del fichero donde el `self install` del
 /// traspaso deja sus latidos: el padre los vigila para distinguir un hijo vivo
 /// (descargando o avanzando de etapa) de uno colgado.
 /// Interna: no figura en ninguna ayuda ni contrato.
-pub const HANDOVER_HEARTBEAT_FILE_ENV: &str = "AVI_HANDOVER_HEARTBEAT_FILE";
+pub const HANDOVER_HEARTBEAT_FILE_ENV: &str =
+    "EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_HEARTBEAT_FILE";
 
 /// Silencio máximo del hijo del traspaso antes de matarlo: mismo criterio que el
 /// vigilante de `xtask bootstrap`, que solo corta tras un silencio prolongado.
@@ -172,7 +175,7 @@ pub async fn handover(request: &HandoverRequest) -> anyhow::Result<HandoverOutco
     let (status, mut stdout_capture) = tokio::task::spawn_blocking(move || {
         // El hijo necesita saber a quién esperar al programar los restos del
         // aparcado: este proceso, cuya imagen retiene los ficheros aparcados.
-        let stdout_capture = avi_process::scratch::tempfile("avi_handover_", ".json")
+        let stdout_capture = evolutivex_voice_interconnector_process::scratch::tempfile("evolutivex_voice_interconnector_handover_", ".json")
             .map_err(|e| anyhow::anyhow!("no se pudo crear la captura del traspaso: {e:#}"))?;
         let stdout_file = stdout_capture
             .reopen()
@@ -182,7 +185,7 @@ pub async fn handover(request: &HandoverRequest) -> anyhow::Result<HandoverOutco
         let parent_pid = std::ffi::OsString::from(std::process::id().to_string());
         // Canal de latidos: un fichero, porque el hijo hereda la consola del
         // padre para pintar sus etapas en vivo y stderr no puede llevarlos.
-        let heartbeat_file = avi_process::scratch::tempfile("avi_handover_beat_", ".txt")
+        let heartbeat_file = evolutivex_voice_interconnector_process::scratch::tempfile("evolutivex_voice_interconnector_handover_beat_", ".txt")
             .map_err(|e| anyhow::anyhow!("no se pudo crear el fichero de latidos: {e:#}"))?;
         let mut child = spawn_with_allowlist_env(
             RestrictedSpawnRequest {
@@ -383,17 +386,19 @@ pub fn cleanup_staging(
     remover: &dyn PathRemover,
     progress: &PhaseProgress,
 ) -> Retirement {
-    let retirement = avi_process::current_owner_token()
+    let retirement = evolutivex_voice_interconnector_process::current_owner_token()
         .map_or(Retirement::Kept, |own| retire(staging, remover, &own));
     match retirement {
         Retirement::Removed => {}
         Retirement::Scheduled(scheduling) => {
             progress.yield_line();
-            avi_term::line::warn(scheduled_staging_message(staging, scheduling));
+            evolutivex_voice_interconnector_term::line::warn(scheduled_staging_message(
+                staging, scheduling,
+            ));
         }
         Retirement::Kept => {
             progress.yield_line();
-            avi_term::line::warn(format!(
+            evolutivex_voice_interconnector_term::line::warn(format!(
                 "No se pudo borrar {}: lo recogerá la recuperación de la \
                  siguiente operación",
                 staging.display()
@@ -422,8 +427,8 @@ pub fn scheduled_staging_message(staging: &Path, scheduling: Scheduling) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_core::exit_codes::ExitCode;
-    use avi_process::OwnerToken;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_process::OwnerToken;
 
     /// Un modelo rechazado por el Hub no se arregla reintentando: el mensaje no lo
     /// promete.
@@ -449,7 +454,7 @@ mod tests {
             message: "modelo: sin red".to_string(),
         });
         assert!(
-            message.ends_with("y puedes reintentarlo con `ai-voice-interconnector setup`"),
+            message.ends_with("y puedes reintentarlo con `evolutivex-voice-interconnector setup`"),
             "{message}"
         );
     }
@@ -459,7 +464,7 @@ mod tests {
     #[test]
     fn update_handover_args_compose_flags() {
         let base = HandoverRequest {
-            staging_exe: PathBuf::from("/staging/ai-voice-interconnector"),
+            staging_exe: PathBuf::from("/staging/evolutivex-voice-interconnector"),
             no_setup: false,
             no_modify_path: false,
             force: false,
@@ -538,7 +543,7 @@ mod tests {
     #[tokio::test]
     async fn update_handover_missing_exe_fails() {
         let request = HandoverRequest {
-            staging_exe: PathBuf::from("/nonexistent/path/ai-voice-interconnector"),
+            staging_exe: PathBuf::from("/nonexistent/path/evolutivex-voice-interconnector"),
             no_setup: false,
             no_modify_path: false,
             force: false,

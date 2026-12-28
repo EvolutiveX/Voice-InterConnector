@@ -1011,7 +1011,7 @@ mod tests {
             "fn esperar_latidos() {}\n",
             "let plazo = 1;\n",
             "fn tomar_lock() {}\n",
-            "const AVI_RAIZ: u32 = 0;\nfn resolucion_mtime() {}\n",
+            "const EVOLUTIVEX_VOICE_INTERCONNECTOR_RAIZ: u32 = 0;\nfn resolucion_mtime() {}\n",
             "let limite = 3;\n",
         ] {
             assert!(!detected(source).is_empty(), "no se detectó: {source}");

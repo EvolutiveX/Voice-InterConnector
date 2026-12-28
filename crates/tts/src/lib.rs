@@ -7,9 +7,11 @@
 #![cfg_attr(not(test), deny(clippy::let_underscore_must_use))]
 
 use anyhow::{anyhow, Result};
-use avi_core::engine::{SpeechSynthesizer, SynthesisRequest, SynthesisStep, ENGINE_SAMPLE_RATE};
-use avi_process::loopback::{read_within, Connection};
-use avi_shared::paths::CLONING_MODEL;
+use evolutivex_voice_interconnector_core::engine::{
+    SpeechSynthesizer, SynthesisRequest, SynthesisStep, ENGINE_SAMPLE_RATE,
+};
+use evolutivex_voice_interconnector_process::loopback::{read_within, Connection};
+use evolutivex_voice_interconnector_shared::paths::CLONING_MODEL;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -66,20 +68,36 @@ pub fn reserve_loopback_port() -> Result<u16> {
 pub trait ResidentRegistry: Send + Sync {
     /// Anota al residente con su PID, su identidad observada y su puerto. Un
     /// error aborta el arranque del residente.
-    fn register(&self, pid: u32, identity: &avi_process::ProcessIdentity, port: u16) -> Result<()>;
+    fn register(
+        &self,
+        pid: u32,
+        identity: &evolutivex_voice_interconnector_process::ProcessIdentity,
+        port: u16,
+    ) -> Result<()>;
 
     /// Anula el registro del residente `pid`. No debe tocar el de otro PID.
     fn unregister(&self, pid: u32);
 }
 
 /// Residente vivo conocido por el motor: PID e identidad observados al nacer.
-type LiveResident = Mutex<Option<(u32, avi_process::ProcessIdentity)>>;
+type LiveResident = Mutex<
+    Option<(
+        u32,
+        evolutivex_voice_interconnector_process::ProcessIdentity,
+    )>,
+>;
 
 /// Toma el estado vivo tolerando un mutex poisoned: el estado es un valor
 /// simple que ningún hilo deja a medias.
 fn lock_live(
     live: &LiveResident,
-) -> std::sync::MutexGuard<'_, Option<(u32, avi_process::ProcessIdentity)>> {
+) -> std::sync::MutexGuard<
+    '_,
+    Option<(
+        u32,
+        evolutivex_voice_interconnector_process::ProcessIdentity,
+    )>,
+> {
     live.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
@@ -186,7 +204,7 @@ impl GenerationOptions {
 #[derive(Debug, Clone)]
 pub struct VoiceProfile {
     pub name: String,
-    pub reference: Option<avi_store::VoiceReference>,
+    pub reference: Option<evolutivex_voice_interconnector_store::VoiceReference>,
 }
 
 /// La voz no tiene `reference.qvoice`. Los llamadores lo distinguen de otros
@@ -209,8 +227,8 @@ impl std::error::Error for VoiceNotFound {}
 /// `reference.qvoice`; una voz sin referencia es `VoiceNotFound`.
 pub fn resolve_voice_engine(
     voice: &str,
-    reference: Option<&avi_store::VoiceReference>,
-) -> std::result::Result<avi_store::VoiceReference, VoiceNotFound> {
+    reference: Option<&evolutivex_voice_interconnector_store::VoiceReference>,
+) -> std::result::Result<evolutivex_voice_interconnector_store::VoiceReference, VoiceNotFound> {
     reference.cloned().ok_or_else(|| VoiceNotFound {
         voice: voice.to_string(),
     })
@@ -251,18 +269,21 @@ fn validated_env_path(
 }
 
 /// Resolución del binario del motor por capas:
-/// 1. `QWEN3_TTS_BIN` (si está definida debe ser un archivo existente);
+/// 1. `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` (si está definida debe ser un archivo existente);
 /// 2. `<directorio real del programa>/evolutivex-voice-engine(.exe)`, la raíz del bundle;
 /// 3. `engine-bundle/evolutivex-voice-engine(.exe)` bajo el directorio de trabajo, donde lo
 ///    deja `cargo xtask bootstrap` en desarrollo. `Ok(None)` indica que
 ///    ninguna capa lo halló.
 fn resolve_binary() -> Result<Option<PathBuf>> {
-    if let Some(bin) = validated_env_path("QWEN3_TTS_BIN", std::env::var_os("QWEN3_TTS_BIN"), true)?
-    {
+    if let Some(bin) = validated_env_path(
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN",
+        std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN"),
+        true,
+    )? {
         return Ok(Some(bin));
     }
     let name = RESIDENT_IMAGE_NAME;
-    if let Ok(dir) = avi_shared::paths::program_dir() {
+    if let Ok(dir) = evolutivex_voice_interconnector_shared::paths::program_dir() {
         let cand = dir.join(name);
         if cand.is_file() {
             return Ok(Some(cand));
@@ -276,7 +297,7 @@ fn resolve_binary() -> Result<Option<PathBuf>> {
 }
 
 /// Variable que sustituye la carpeta del modelo Base.
-const BASE_MODEL_DIR_VAR: &str = "QWEN3_TTS_BASE_MODEL_DIR";
+const BASE_MODEL_DIR_VAR: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_VOICE_MODEL_DIR";
 
 /// Directorio del modelo Base, el único modelo de síntesis: lo usan el clonado
 /// (`--ref-audio`) y la síntesis de todas las voces. Se resuelve por capas:
@@ -291,7 +312,7 @@ pub fn resolve_base_model_dir() -> Result<Option<PathBuf>> {
     if let Some(dir) = validated_env_path(BASE_MODEL_DIR_VAR, overridden, false)? {
         return Ok(Some(dir));
     }
-    let store = avi_store::ModelStore::new()?;
+    let store = evolutivex_voice_interconnector_store::ModelStore::new()?;
     let provisioned = store.provisioning_status(CLONING_MODEL)?;
     Ok(provisioned.then(|| store.model_dir(CLONING_MODEL)))
 }
@@ -360,14 +381,14 @@ const CLONE_WAIT: Duration = Duration::from_secs(600);
 /// arranca otro con `--load-voice`.
 struct ResidentState {
     resident: resident::Qwen3TtsResident,
-    voice: avi_store::VoiceReference,
+    voice: evolutivex_voice_interconnector_store::VoiceReference,
 }
 
 impl Qwen3TtsEngine {
     /// Motor con `registry` opcional: el daemon pasa el suyo para que el
     /// residente quede registrado desde que nace; la ruta directa pasa `None` y
-    /// nunca toca el registro. Falla si `QWEN3_TTS_BIN` o
-    /// `QWEN3_TTS_BASE_MODEL_DIR` están definidas y no apuntan a una ruta
+    /// nunca toca el registro. Falla si `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` o
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_VOICE_MODEL_DIR` están definidas y no apuntan a una ruta
     /// existente, o si no se puede inspeccionar un directorio de modelo.
     pub fn new(registry: Option<Arc<dyn ResidentRegistry>>) -> Result<Self> {
         let binary_path = resolve_binary()?;
@@ -401,7 +422,7 @@ impl Qwen3TtsEngine {
     }
 
     /// Detén el residente HTTP gestionado y espera su muerte, con plazo. Se
-    /// llama desde `shutdown_handler` (avi-daemon) antes de notificar el
+    /// llama desde `shutdown_handler` (evolutivex-voice-interconnector-daemon) antes de notificar el
     /// graceful shutdown y al terminar el servidor.
     ///
     /// Matar al residente hace fallar la síntesis en curso (el residente es el
@@ -420,23 +441,23 @@ impl Qwen3TtsEngine {
     pub fn shutdown(&self) {
         let registered = lock_live(&self.live).take();
         if let Some((pid, identity)) = registered {
-            let state = avi_process::registry::classify_registered(
+            let state = evolutivex_voice_interconnector_process::registry::classify_registered(
                 pid,
-                avi_process::pid_alive_exact(pid),
+                evolutivex_voice_interconnector_process::pid_alive_exact(pid),
                 Some(&identity),
-                || avi_process::observe_identity(pid),
+                || evolutivex_voice_interconnector_process::observe_identity(pid),
             );
-            if state == avi_process::registry::Registered::Unknown {
-                avi_shared::console::warn(format_args!(
+            if state == evolutivex_voice_interconnector_process::registry::Registered::Unknown {
+                evolutivex_voice_interconnector_shared::console::warn(format_args!(
                     "no se puede observar al residente (pid {pid}); se conserva anotado"
                 ));
                 *lock_live(&self.live) = Some((pid, identity));
                 return;
             }
-            if state == avi_process::registry::Registered::Ours {
+            if state == evolutivex_voice_interconnector_process::registry::Registered::Ours {
                 crate::resident::kill_tree_resident_by_pid(pid);
                 if !self.wait_resident_gone(pid) {
-                    avi_shared::console::warn(format_args!(
+                    evolutivex_voice_interconnector_shared::console::warn(format_args!(
                         "el residente (pid {pid}) sigue vivo tras el plazo de cierre; se conserva anotado"
                     ));
                     *lock_live(&self.live) = Some((pid, identity));
@@ -460,7 +481,7 @@ impl Qwen3TtsEngine {
             if let Ok(mut guard) = self.resident.try_lock() {
                 *guard = None;
             }
-            if !avi_process::pid_alive_exact(pid) {
+            if !evolutivex_voice_interconnector_process::pid_alive_exact(pid) {
                 return true;
             }
             if Instant::now() >= deadline {
@@ -479,7 +500,7 @@ impl Qwen3TtsEngine {
     fn start_resident(
         &self,
         model_dir: &Path,
-        voice: &avi_store::VoiceReference,
+        voice: &evolutivex_voice_interconnector_store::VoiceReference,
     ) -> Result<ResidentState> {
         let port = reserve_loopback_port()?;
         let spawned = resident::Qwen3TtsResident::spawn(
@@ -519,7 +540,7 @@ impl Qwen3TtsEngine {
     /// que la siguiente petición reclama el residente de inmediato en vez de
     /// esperar tras un hilo huérfano reteniendo el lock. El plazo total de la
     /// entrega es el presupuesto proporcional a la longitud del texto
-    /// (`avi_core::synthesis_budget`); si vence, el error envuelve
+    /// (`evolutivex_voice_interconnector_core::synthesis_budget`); si vence, el error envuelve
     /// `SynthesisTimeout`. Al vencer, al activarse `cancel` (que produce
     /// `SynthesisCancelled`) o al fallar `sink` se cierra la conexión y el motor
     /// aborta la generación, así que el residente sigue caliente y el
@@ -553,7 +574,7 @@ impl Qwen3TtsEngine {
             // del residente, así que se registra la traza y la decisión
             // reutilizar/arrancar se sigue tomando sobre el guard recuperado.
             let mut guard = self.resident.lock().unwrap_or_else(|poisoned| {
-                avi_shared::console::warn(
+                evolutivex_voice_interconnector_shared::console::warn(
                     "mutex del residente poisoned; se sigue sobre el estado recuperado",
                 );
                 poisoned.into_inner()
@@ -572,7 +593,7 @@ impl Qwen3TtsEngine {
                 .health_check(HEALTH_OBS_RETRIES, HEALTH_OBS_INTERVAL_MS)
             {
                 // Residente degradado (crash o hang): rearranque determinista.
-                avi_shared::console::warn(format_args!(
+                evolutivex_voice_interconnector_shared::console::warn(format_args!(
                     "el residente de síntesis está degradado ({health_error}); se rearranca"
                 ));
                 let pid = guard
@@ -599,7 +620,7 @@ impl Qwen3TtsEngine {
         if cancel.load(Ordering::SeqCst) {
             return Err(anyhow::Error::new(SynthesisCancelled));
         }
-        let budget = avi_core::synthesis_budget(text.chars().count());
+        let budget = evolutivex_voice_interconnector_core::synthesis_budget(text.chars().count());
         let body = build_tts_body(text, options)?.to_string();
         http_stream_exchange(
             &format!("{}/v1/tts/stream", url),
@@ -635,7 +656,8 @@ impl Qwen3TtsEngine {
             },
             on_step,
         )?;
-        let wav = avi_audio::encode_pcm_mono_wav(&pcm, ENGINE_SAMPLE_RATE)?;
+        let wav =
+            evolutivex_voice_interconnector_audio::encode_pcm_mono_wav(&pcm, ENGINE_SAMPLE_RATE)?;
         std::fs::write(output_path, wav)?;
         Ok(())
     }
@@ -707,7 +729,7 @@ fn request_to_engine_inputs(request: &SynthesisRequest) -> (VoiceProfile, Genera
     let profile = VoiceProfile {
         name: request.voice.name.clone(),
         reference: request.voice.reference.as_ref().map(|(path, fingerprint)| {
-            avi_store::VoiceReference {
+            evolutivex_voice_interconnector_store::VoiceReference {
                 path: path.clone(),
                 fingerprint: fingerprint.clone(),
             }
@@ -756,7 +778,10 @@ pub(crate) fn build_tts_body(text: &str, options: &GenerationOptions) -> Result<
     let mut obj = serde_json::Map::new();
     obj.insert(
         "text".to_string(),
-        serde_json::Value::String(avi_core::spoken::spoken_text(text, &options.language)),
+        serde_json::Value::String(evolutivex_voice_interconnector_core::spoken::spoken_text(
+            text,
+            &options.language,
+        )),
     );
     obj.insert(
         "language".to_string(),
@@ -863,13 +888,14 @@ fn open_request(
         return Err(timed_out());
     }
     let mut stream =
-        avi_process::loopback::connect_timeout(&addr, left, connection).map_err(|e| {
-            if is_timeout(&e) {
-                timed_out()
-            } else {
-                anyhow!("No se pudo conectar con el residente Qwen3-TTS en {host}:{port}: {e}")
-            }
-        })?;
+        evolutivex_voice_interconnector_process::loopback::connect_timeout(&addr, left, connection)
+            .map_err(|e| {
+                if is_timeout(&e) {
+                    timed_out()
+                } else {
+                    anyhow!("No se pudo conectar con el residente Qwen3-TTS en {host}:{port}: {e}")
+                }
+            })?;
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
         return Err(timed_out());
@@ -1147,15 +1173,15 @@ fn parse_http_url(url: &str) -> Result<(String, u16, String)> {
 /// proceso padre: así los temporales del motor mueren con el scratch y no
 /// quedan en el temporal del sistema.
 fn spawn_engine(
-    request: avi_process::RestrictedSpawnRequest,
-) -> Result<avi_process::RestrictedChild> {
-    let scratch = avi_process::scratch::dir()?;
+    request: evolutivex_voice_interconnector_process::RestrictedSpawnRequest,
+) -> Result<evolutivex_voice_interconnector_process::RestrictedChild> {
+    let scratch = evolutivex_voice_interconnector_process::scratch::dir()?;
     let env: [(&str, &std::ffi::OsStr); 3] = [
         ("TMP", scratch.as_os_str()),
         ("TEMP", scratch.as_os_str()),
         ("TMPDIR", scratch.as_os_str()),
     ];
-    Ok(avi_process::spawn_with_allowlist_env(request, &env, &[])?)
+    Ok(evolutivex_voice_interconnector_process::spawn_with_allowlist_env(request, &env, &[])?)
 }
 
 /// Construye el argv del clonado, sin I/O real: programa más argumentos
@@ -1192,8 +1218,8 @@ fn build_clone_command(
 /// se sintetiza con el modelo Base) vía subprocess: `<bin> -d <model_dir> --ref-audio <ref>
 /// --save-voice <out> --watch-stdin`.
 /// El motor recibe el archivo de referencia original en cualquier formato que
-/// admita (WAV, FLAC, MP3, Ogg Vorbis o M4A): AVI no lo convierte, así la
-/// huella coincide con la que produciría el propio motor. AVI valida la
+/// admita (WAV, FLAC, MP3, Ogg Vorbis o M4A): Voice-InterConnector no lo convierte, así la
+/// huella coincide con la que produciría el propio motor. Voice-InterConnector valida la
 /// referencia antes de llamarle, así que un fallo del motor al clonar se
 /// informa con su código de salida y la ruta de su log.
 ///
@@ -1210,12 +1236,12 @@ pub fn clone_voice(model_dir: impl AsRef<Path>, ref_audio: &Path, out_qvoice: &P
             "El binario de clonado Qwen3-TTS no está provisionado."
         ));
     };
-    let (log_path, log_file) = avi_shared::logs::create_log(
-        &avi_shared::paths::logs_dir()
+    let (log_path, log_file) = evolutivex_voice_interconnector_shared::logs::create_log(
+        &evolutivex_voice_interconnector_shared::paths::logs_dir()
             .map_err(|e| anyhow!("No se pudo resolver el directorio de logs: {}", e))?,
         ENGINE_LOG_FAMILY,
-        &avi_process::current_owner_token()?,
-        &avi_process::classify_owner,
+        &evolutivex_voice_interconnector_process::current_owner_token()?,
+        &evolutivex_voice_interconnector_process::classify_owner,
     )
     .map_err(|e| anyhow!("No se pudo crear el log del motor: {}", e))?;
     // La entrada del motor es una tubería con `--watch-stdin`: el motor termina
@@ -1227,13 +1253,13 @@ pub fn clone_voice(model_dir: impl AsRef<Path>, ref_audio: &Path, out_qvoice: &P
     let status = (|| -> Result<std::process::ExitStatus> {
         let (program, args) = build_clone_command(&bin, model_dir.as_ref(), ref_audio, out_qvoice);
         #[cfg(windows)]
-        let creation_flags = avi_process::DETACHED_PROCESS;
+        let creation_flags = evolutivex_voice_interconnector_process::DETACHED_PROCESS;
         #[cfg(not(windows))]
         let creation_flags = 0u32;
-        let request = avi_process::RestrictedSpawnRequest {
+        let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
             program,
             args,
-            stdin: avi_process::StdinSpec::Piped,
+            stdin: evolutivex_voice_interconnector_process::StdinSpec::Piped,
             stderr_file: log_file.try_clone()?,
             stdout_file: log_file,
             creation_flags,
@@ -1294,7 +1320,7 @@ pub mod resident {
         fn record(
             &self,
             pid: u32,
-            identity: &avi_process::ProcessIdentity,
+            identity: &evolutivex_voice_interconnector_process::ProcessIdentity,
             port: u16,
         ) -> Result<()> {
             *crate::lock_live(self.live) = Some((pid, identity.clone()));
@@ -1322,7 +1348,7 @@ pub mod resident {
 
     /// Gestor del proceso servidor del motor.
     pub struct Qwen3TtsResident {
-        child: Option<avi_process::RestrictedChild>,
+        child: Option<evolutivex_voice_interconnector_process::RestrictedChild>,
         pub port: u16,
         /// Ruta del fichero de log de stderr del motor (incluida en errores de healthcheck).
         pub(crate) log_path: PathBuf,
@@ -1330,7 +1356,7 @@ pub mod resident {
 
     /// Construye el argv de arranque del residente, sin I/O real: programa más
     /// argumentos `-d <model_dir> --serve <port> --host 127.0.0.1 -j 4
-    /// --watch-stdin --load-voice <qvoice>`. Toda voz de AVI, `default` incluida,
+    /// --watch-stdin --load-voice <qvoice>`. Toda voz de Voice-InterConnector, `default` incluida,
     /// es un archivo `.qvoice`, así que `--load-voice` va siempre y `model_dir`
     /// es el modelo Base. `--watch-stdin` hace que el motor termine al cerrarse
     /// su entrada estándar.
@@ -1374,12 +1400,12 @@ pub mod resident {
             // `fprintf(stderr, *)` del motor C (cuyos mensajes se perdían a null,
             // dejando ciego el diagnóstico del warmup, la síntesis por petición y
             // la terminación del residente).
-            let (log_path, log_file) = avi_shared::logs::create_log(
-                &avi_shared::paths::logs_dir()
+            let (log_path, log_file) = evolutivex_voice_interconnector_shared::logs::create_log(
+                &evolutivex_voice_interconnector_shared::paths::logs_dir()
                     .map_err(|e| anyhow!("No se pudo resolver el directorio de logs: {}", e))?,
                 crate::ENGINE_LOG_FAMILY,
-                &avi_process::current_owner_token()?,
-                &avi_process::classify_owner,
+                &evolutivex_voice_interconnector_process::current_owner_token()?,
+                &evolutivex_voice_interconnector_process::classify_owner,
             )
             .map_err(|e| anyhow!("No se pudo crear el log del motor: {}", e))?;
             let child =
@@ -1398,7 +1424,7 @@ pub mod resident {
         port: u16,
         load_voice: &Path,
         log_file: std::fs::File,
-    ) -> Result<avi_process::RestrictedChild> {
+    ) -> Result<evolutivex_voice_interconnector_process::RestrictedChild> {
         let (program, args) = build_resident_command(bin, model_dir, port, load_voice);
         {
             // La entrada estándar es una tubería cuyo extremo de escritura queda
@@ -1424,13 +1450,13 @@ pub mod resident {
             // el residente termina por sí mismo; los dobles de test nunca
             // reproducen la muerte abrupta del padre.
             #[cfg(windows)]
-            let creation_flags = avi_process::DETACHED_PROCESS;
+            let creation_flags = evolutivex_voice_interconnector_process::DETACHED_PROCESS;
             #[cfg(not(windows))]
             let creation_flags = 0u32;
-            let request = avi_process::RestrictedSpawnRequest {
+            let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
                 program,
                 args,
-                stdin: avi_process::StdinSpec::Piped,
+                stdin: evolutivex_voice_interconnector_process::StdinSpec::Piped,
                 stderr_file: log_file.try_clone()?,
                 stdout_file: log_file,
                 creation_flags,
@@ -1455,7 +1481,7 @@ pub mod resident {
         /// lo recogen y anulan el registro. `log_path` se guarda en el struct para
         /// incluirse en errores de `wait_health`.
         pub(crate) fn spawn_with_child(
-            child: avi_process::RestrictedChild,
+            child: evolutivex_voice_interconnector_process::RestrictedChild,
             port: u16,
             log_path: PathBuf,
             retries: usize,
@@ -1541,7 +1567,7 @@ pub mod resident {
     /// hay registro posible y el arranque falla: la parada no podría distinguir
     /// al residente de un PID reasignado.
     fn register_launched(pid: u32, port: u16, registration: &Registration<'_>) -> Result<()> {
-        let identity = avi_process::process_identity(pid).ok_or_else(|| {
+        let identity = evolutivex_voice_interconnector_process::process_identity(pid).ok_or_else(|| {
             anyhow!(
                 "No se pudo observar la identidad del residente Qwen3-TTS (pid {}): sin ella no se registra",
                 pid
@@ -1561,17 +1587,17 @@ pub mod resident {
     /// registrado + verificación de que ese PID quedó muerto; sin PID no hay
     /// residente que reclamar.
     ///
-    /// Delega en `avi_process::pid_alive_exact`: `OpenProcess` +
+    /// Delega en `evolutivex_voice_interconnector_process::pid_alive_exact`: `OpenProcess` +
     /// `GetExitCodeProcess` en Windows y `kill(pid, 0)` en Unix. Así el
     /// residente se verifica con la misma primitiva exacta que el daemon
     /// (con la guarda de `pid_t`) y sin lanzar `tasklist`, cuya comparación por
     /// texto hacía que el PID 12 matcheara dentro del 112.
     pub fn resident_pid_alive(pid: u32) -> bool {
-        avi_process::pid_alive_exact(pid)
+        evolutivex_voice_interconnector_process::pid_alive_exact(pid)
     }
 
     /// Termina el residente por su PID (sin Mutex). Delega en
-    /// `avi_process::kill_tree_by_pid_exact`: `taskkill /F /T /PID` en Windows
+    /// `evolutivex_voice_interconnector_process::kill_tree_by_pid_exact`: `taskkill /F /T /PID` en Windows
     /// (árbol por parentesco real) y `SIGKILL` al grupo y al PID en Unix, sin
     /// lanzar el ejecutable `kill` ni quedar fuera de la guarda de `pid_t`.
     ///
@@ -1580,14 +1606,14 @@ pub mod resident {
     /// que su grupo solo contiene su propio árbol. No verifica: el llamante
     /// combina con `resident_pid_alive` o recolecta el estado vía `Child`.
     pub fn kill_tree_resident_by_pid(pid: u32) -> bool {
-        avi_process::kill_tree_by_pid_exact(pid)
+        evolutivex_voice_interconnector_process::kill_tree_by_pid_exact(pid)
     }
 
     /// Healthcheck `GET /v1/health` con reintentos. Distingue *crash* del motor
     /// (el `child` terminó inesperadamente) de *hang* (timeout agotado). En caso
     /// de crash incluye el código de salida y la ruta del log de stderr.
     pub(crate) fn wait_health(
-        child: &mut avi_process::RestrictedChild,
+        child: &mut evolutivex_voice_interconnector_process::RestrictedChild,
         port: u16,
         retries: usize,
         interval_ms: u64,
@@ -1694,7 +1720,7 @@ mod tests {
     fn request_converts_to_voice_profile_and_generation_options() {
         let request = SynthesisRequest {
             text: "hola".to_string(),
-            voice: avi_core::engine::VoiceSelection {
+            voice: evolutivex_voice_interconnector_core::engine::VoiceSelection {
                 name: "mia".to_string(),
                 reference: Some((
                     PathBuf::from("voces/mia/reference.qvoice"),
@@ -1721,7 +1747,7 @@ mod tests {
         );
 
         let defaults = SynthesisRequest {
-            voice: avi_core::engine::VoiceSelection {
+            voice: evolutivex_voice_interconnector_core::engine::VoiceSelection {
                 name: "mia".to_string(),
                 reference: None,
             },
@@ -1758,7 +1784,13 @@ mod tests {
     #[derive(Default)]
     struct RecordingRegistry {
         fail_register: bool,
-        registered: Mutex<Vec<(u32, avi_process::ProcessIdentity, u16)>>,
+        registered: Mutex<
+            Vec<(
+                u32,
+                evolutivex_voice_interconnector_process::ProcessIdentity,
+                u16,
+            )>,
+        >,
         unregistered: Mutex<Vec<u32>>,
     }
 
@@ -1777,7 +1809,7 @@ mod tests {
         fn register(
             &self,
             pid: u32,
-            identity: &avi_process::ProcessIdentity,
+            identity: &evolutivex_voice_interconnector_process::ProcessIdentity,
             port: u16,
         ) -> Result<()> {
             if self.fail_register {
@@ -1837,7 +1869,9 @@ mod tests {
         );
 
         assert!(result.is_err(), "un motor cerrado no acepta residentes");
-        assert!(!avi_process::pid_alive_exact(pid));
+        assert!(!evolutivex_voice_interconnector_process::pid_alive_exact(
+            pid
+        ));
         assert!(registry.registered_pids().is_empty());
         assert!(lock_live(&engine.live).is_none());
     }
@@ -1872,7 +1906,10 @@ mod tests {
                 "el registro debe preceder al vencimiento de la salud"
             );
             let (_, identity, registered_port) = registry.registered.lock().unwrap()[0].clone();
-            assert_eq!(Some(identity), avi_process::process_identity(pid));
+            assert_eq!(
+                Some(identity),
+                evolutivex_voice_interconnector_process::process_identity(pid)
+            );
             assert_eq!(registered_port, port);
             engine.shutdown();
             spawn
@@ -1882,7 +1919,7 @@ mod tests {
 
         assert!(result.is_err(), "un motor muerto no llega a estar sano");
         assert!(
-            !avi_process::pid_alive_exact(pid),
+            !evolutivex_voice_interconnector_process::pid_alive_exact(pid),
             "shutdown debe matar al residente"
         );
         assert!(registry.unregistered.lock().unwrap().contains(&pid));
@@ -1915,7 +1952,7 @@ mod tests {
             .expect("un registro fallido debe abortar el arranque");
         assert!(err.to_string().contains("registrar"), "{err}");
         assert!(
-            !avi_process::pid_alive_exact(pid),
+            !evolutivex_voice_interconnector_process::pid_alive_exact(pid),
             "el residente debe haber muerto"
         );
         assert!(lock_live(&engine.live).is_none());
@@ -1932,8 +1969,8 @@ mod tests {
         let pidfile = data.path().join("daemon.pid");
         let previous = br#"{"pid": 4242, "contenido": "previo"}"#;
         std::fs::write(&pidfile, previous).unwrap();
-        let original = std::env::var_os("AVI_DATA_DIR");
-        std::env::set_var("AVI_DATA_DIR", data.path());
+        let original = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR");
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR", data.path());
 
         let engine = Qwen3TtsEngine::new(None).expect("motor de prueba");
         let live = Mutex::new(None);
@@ -1957,8 +1994,8 @@ mod tests {
         drop(server);
 
         match original {
-            Some(value) => std::env::set_var("AVI_DATA_DIR", value),
-            None => std::env::remove_var("AVI_DATA_DIR"),
+            Some(value) => std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR", value),
+            None => std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR"),
         }
         assert!(failed.is_err());
         assert!(healthy.is_ok());
@@ -1973,7 +2010,8 @@ mod tests {
         let engine = Qwen3TtsEngine::new(None).expect("motor de prueba");
         let mut child = sleeping_process();
         let pid = child.id();
-        let mut other = avi_process::process_identity(pid).expect("identidad del señuelo");
+        let mut other = evolutivex_voice_interconnector_process::process_identity(pid)
+            .expect("identidad del señuelo");
         other.start.push_str("-otra");
         *lock_live(&engine.live) = Some((pid, other));
 
@@ -2267,7 +2305,7 @@ mod tests {
     /// Lanza el motor real en modo `--serve` sobre un puerto efímero de
     /// loopback, con stdout y stderr descartados. Exige el binario y los pesos:
     /// si faltan, falla de forma explícita.
-    /// Binario real del motor para las pruebas con recursos: `QWEN3_TTS_BIN` si
+    /// Binario real del motor para las pruebas con recursos: `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` si
     /// está definida o, si no, el de `engine-bundle/`. El directorio de trabajo
     /// de `cargo test` es el del crate, así que la ruta relativa se ancla a la
     /// raíz del repositorio. Si falta, falla de forma explícita.
@@ -2277,11 +2315,11 @@ mod tests {
         } else {
             "../../engine-bundle/evolutivex-voice-engine"
         });
-        let bin = std::env::var_os("QWEN3_TTS_BIN")
+        let bin = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN")
             .map(PathBuf::from)
             .or_else(|| bundled.is_file().then_some(bundled))
             .expect(
-                "falta el binario del motor (QWEN3_TTS_BIN o engine-bundle/evolutivex-voice-engine[.exe]): \
+                "falta el binario del motor (EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN o engine-bundle/evolutivex-voice-engine[.exe]): \
              aprovisiónalo con `cargo xtask bootstrap`",
             );
         assert!(bin.is_file(), "falta {}", bin.display());
@@ -2293,7 +2331,7 @@ mod tests {
         let model_dir = resolve_base_model_dir()
             .expect("no se pudo resolver el directorio de pesos qwen3-tts-0.6b-base")
             .expect(
-                "faltan los pesos qwen3-tts-0.6b-base: aprovisiónalos con `ai-voice-interconnector setup`",
+                "faltan los pesos qwen3-tts-0.6b-base: aprovisiónalos con `evolutivex-voice-interconnector setup`",
             );
         let port = reserve_loopback_port().expect("debe poder reservar un puerto efímero");
         let mut cmd = Command::new(&bin);
@@ -2312,7 +2350,7 @@ mod tests {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(avi_process::CREATE_NO_WINDOW);
+            cmd.creation_flags(evolutivex_voice_interconnector_process::CREATE_NO_WINDOW);
         }
         let child = cmd
             .stdin(stdin)
@@ -2378,12 +2416,15 @@ mod tests {
     #[test]
     #[ignore = "requiere el binario del motor y los pesos qwen3-tts-0.6b-base"]
     fn synthesis_reports_resident_start_only_when_it_starts() {
-        // El residente localiza el binario por `QWEN3_TTS_BIN`; el candado evita
+        // El residente localiza el binario por `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`; el candado evita
         // que otra prueba de resolución lo cambie mientras tanto.
         let _guard = RESOLUTION_ENV_GUARD
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        std::env::set_var("QWEN3_TTS_BIN", real_engine_binary());
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN",
+            real_engine_binary(),
+        );
         let engine = Qwen3TtsEngine::new(None).expect("motor de prueba");
         // `default` es la voz de fábrica, un `.qvoice` real: es la única forma
         // de tener una voz que el motor cargue.
@@ -2468,7 +2509,9 @@ mod tests {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let temp = tempfile::Builder::new()
-            .prefix(&format!("avi-tts-double-{name}-"))
+            .prefix(&format!(
+                "evolutivex-voice-interconnector-tts-double-{name}-"
+            ))
             .tempdir()
             .expect("debe poder crear el directorio del doble");
         let dir = temp.path().to_path_buf();
@@ -2527,7 +2570,7 @@ fn main() {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            rustc.creation_flags(avi_process::CREATE_NO_WINDOW);
+            rustc.creation_flags(evolutivex_voice_interconnector_process::CREATE_NO_WINDOW);
         }
         let compiled = rustc
             .output()
@@ -2560,7 +2603,10 @@ fn main() {
     fn launch_double(
         bin: &Path,
         dir: tempfile::TempDir,
-    ) -> (avi_process::RestrictedChild, DoubleCleanup) {
+    ) -> (
+        evolutivex_voice_interconnector_process::RestrictedChild,
+        DoubleCleanup,
+    ) {
         let log_file = std::fs::File::create(dir.path().join("engine.log")).expect("log del doble");
         let child = resident::launch_resident_process(
             bin,
@@ -2585,7 +2631,7 @@ fn main() {
         // El marcador de entrada se escribe después de completar el entorno.
         let _ = wait_for_marker(&cleanup.dir.path().join("stdin.txt"));
         let output = wait_for_marker(&cleanup.dir.path().join("env.txt"));
-        let scratch = avi_process::scratch::dir().unwrap();
+        let scratch = evolutivex_voice_interconnector_process::scratch::dir().unwrap();
         for key in ["TMP", "TEMP", "TMPDIR"] {
             let line = format!("{key}={}", scratch.display());
             assert!(output.lines().any(|l| l == line), "falta {line}: {output}");
@@ -2596,7 +2642,7 @@ fn main() {
     /// motor solo las opciones vigentes.
     #[test]
     fn clone_voice_uses_the_scratch_and_the_current_options() {
-        const MARKER: &str = "AVI_TEST_CLONE_ENV_CHILD";
+        const MARKER: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_CLONE_ENV_CHILD";
         if std::env::var_os(MARKER).is_none() {
             let (bin, dir) = write_engine_double("clone-env", false);
             let mut command = Command::new(std::env::current_exe().unwrap());
@@ -2606,8 +2652,8 @@ fn main() {
                 "--nocapture",
             ]);
             command.env(MARKER, dir.path());
-            command.env("AVI_DATA_DIR", dir.path());
-            command.env("QWEN3_TTS_BIN", bin);
+            command.env("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR", dir.path());
+            command.env("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", bin);
             assert!(command.status().unwrap().success());
             return;
         }
@@ -2633,7 +2679,7 @@ fn main() {
             .lines()
             .map(|line| line.split_once('=').unwrap())
             .collect();
-        let scratch = avi_process::scratch::dir().unwrap();
+        let scratch = evolutivex_voice_interconnector_process::scratch::dir().unwrap();
         for key in ["TMP", "TEMP", "TMPDIR"] {
             assert_eq!(env[key], scratch.to_str().unwrap());
         }
@@ -2754,8 +2800,11 @@ fn main() {
     }
 
     /// Referencia de prueba con la ruta y la huella dadas, sin tocar disco.
-    fn test_reference(path: &str, fingerprint: &str) -> avi_store::VoiceReference {
-        avi_store::VoiceReference {
+    fn test_reference(
+        path: &str,
+        fingerprint: &str,
+    ) -> evolutivex_voice_interconnector_store::VoiceReference {
+        evolutivex_voice_interconnector_store::VoiceReference {
             path: PathBuf::from(path),
             fingerprint: fingerprint.to_string(),
         }
@@ -2843,11 +2892,15 @@ fn main() {
             (tmp.path().to_path_buf(), true),
             (file, false),
         ] {
-            let err = validated_env_path("QWEN3_TTS_X", Some(value.into_os_string()), expect_file)
-                .unwrap_err()
-                .to_string();
+            let err = validated_env_path(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_X",
+                Some(value.into_os_string()),
+                expect_file,
+            )
+            .unwrap_err()
+            .to_string();
             assert!(
-                err.contains("QWEN3_TTS_X"),
+                err.contains("EVOLUTIVEX_VOICE_INTERCONNECTOR_X"),
                 "debe nombrar la variable: {err}"
             );
         }
@@ -3196,7 +3249,7 @@ fn main() {
     }
 
     /// Motor falso que rechaza la petición con `status_line`, `content_type` y
-    /// `body`, y cierra; devuelve el texto del error de AVI.
+    /// `body`, y cierra; devuelve el texto del error de Voice-InterConnector.
     fn rejection_message(status_line: &str, content_type: &str, body: &'static [u8]) -> String {
         let head = format!(
             "HTTP/1.1 {status_line}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -3414,7 +3467,7 @@ fn main() {
     /// logs reales de `data_dir()`. No se crea el fichero, solo se pasa la ruta.
     #[allow(clippy::disallowed_methods)] // prueba: sin scratch, cuelga del temporal del sistema
     fn test_log_path() -> PathBuf {
-        std::env::temp_dir().join("avi-tts-test-engine.log")
+        std::env::temp_dir().join("evolutivex-voice-interconnector-tts-test-engine.log")
     }
 
     /// Proceso que duerme para simular el hijo del residente en tests, lanzado
@@ -3426,7 +3479,7 @@ fn main() {
     /// (solo harness/producto lo cubren); no corre bajo la imagen real
     /// `evolutivex-voice-engine`; el cierre preciso por árbol se cubre en
     /// `resident_kill_tree_by_pid_terminates_child`.
-    fn sleeping_process() -> avi_process::RestrictedChild {
+    fn sleeping_process() -> evolutivex_voice_interconnector_process::RestrictedChild {
         let log_file = tempfile::tempfile().expect("log del proceso durmiente");
         // Rutas completas: el lanzamiento restringido no busca nombres sueltos.
         let (program, args) = if cfg!(windows) {
@@ -3442,21 +3495,22 @@ fn main() {
         } else {
             (PathBuf::from("/bin/sleep"), vec![String::from("30")])
         };
-        let request = avi_process::RestrictedSpawnRequest {
+        let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
             program,
             args,
-            stdin: avi_process::StdinSpec::Null,
+            stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
             stderr_file: log_file.try_clone().expect("clon del log durmiente"),
             stdout_file: log_file,
             creation_flags: 0,
             extra_allowed: Vec::new(),
         };
-        avi_process::spawn_with_allowlist(request).expect("debe lanzar el proceso durmiente")
+        evolutivex_voice_interconnector_process::spawn_with_allowlist(request)
+            .expect("debe lanzar el proceso durmiente")
     }
 
     /// Hijo que termina de inmediato con exit 1, lanzado con herencia
     /// restringida como el producto.
-    fn exiting_process() -> avi_process::RestrictedChild {
+    fn exiting_process() -> evolutivex_voice_interconnector_process::RestrictedChild {
         let log_file = tempfile::tempfile().expect("log del proceso saliente");
         let (program, args) = if cfg!(windows) {
             (
@@ -3470,16 +3524,17 @@ fn main() {
                 vec![String::from("-c"), String::from("exit 1")],
             )
         };
-        let request = avi_process::RestrictedSpawnRequest {
+        let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
             program,
             args,
-            stdin: avi_process::StdinSpec::Null,
+            stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
             stderr_file: log_file.try_clone().expect("clon del log saliente"),
             stdout_file: log_file,
             creation_flags: 0,
             extra_allowed: Vec::new(),
         };
-        avi_process::spawn_with_allowlist(request).expect("debe lanzar el proceso saliente")
+        evolutivex_voice_interconnector_process::spawn_with_allowlist(request)
+            .expect("debe lanzar el proceso saliente")
     }
 
     /// ¿Sigue vivo el proceso con `pid`? Doble de test: delega en
@@ -3530,8 +3585,8 @@ fn main() {
         let _guard = RESOLUTION_ENV_GUARD
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let orig = std::env::var_os("QWEN3_TTS_BIN");
-        std::env::remove_var("QWEN3_TTS_BIN");
+        let orig = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN");
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN");
         let exe_dir = std::env::current_exe()
             .expect("current_exe")
             .parent()
@@ -3542,13 +3597,14 @@ fn main() {
         if !existed {
             std::fs::write(&cand, b"fake").expect("debe escribir el señuelo");
         }
-        let found = resolve_binary().expect("la resolución no debe fallar sin QWEN3_TTS_BIN");
+        let found = resolve_binary()
+            .expect("la resolución no debe fallar sin EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN");
         // Limpiar
         if !existed {
             let _ = std::fs::remove_file(&cand);
         }
         if let Some(o) = orig {
-            std::env::set_var("QWEN3_TTS_BIN", o);
+            std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", o);
         }
         assert!(
             found.is_some(),
@@ -3557,17 +3613,17 @@ fn main() {
         assert_eq!(found.unwrap(), cand);
     }
 
-    /// `QWEN3_TTS_BIN`, si está definida, gana al resto de capas.
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`, si está definida, gana al resto de capas.
     #[test]
     fn resolve_binary_prefers_env_var() {
         let _guard = RESOLUTION_ENV_GUARD
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let _restore = ResolutionRestore::take(&["QWEN3_TTS_BIN"]);
+        let _restore = ResolutionRestore::take(&["EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN"]);
         let work = tempfile::tempdir().expect("debe crear el directorio de prueba");
         let bin = work.path().join(RESIDENT_IMAGE_NAME);
         std::fs::write(&bin, b"falso").expect("debe escribir el señuelo");
-        std::env::set_var("QWEN3_TTS_BIN", &bin);
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", &bin);
         let found = resolve_binary().expect("la resolución no debe fallar");
         assert_eq!(found, Some(bin), "la variable del binario debe ganar");
     }
@@ -3616,14 +3672,14 @@ fn main() {
         let _guard = RESOLUTION_ENV_GUARD
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let _restore = ResolutionRestore::take(&["QWEN3_TTS_BIN"]);
+        let _restore = ResolutionRestore::take(&["EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN"]);
         let work = tempfile::tempdir().expect("debe crear el CWD de prueba");
         let rel = std::path::PathBuf::from("engine-bundle").join(RESIDENT_IMAGE_NAME);
         let abs = work.path().join(&rel);
         std::fs::create_dir_all(abs.parent().unwrap()).expect("debe crear engine-bundle");
         std::fs::write(&abs, b"falso").expect("debe escribir el señuelo");
         std::env::set_current_dir(work.path()).expect("debe cambiar el CWD");
-        std::env::remove_var("QWEN3_TTS_BIN");
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN");
         let found = resolve_binary().expect("la resolución no debe fallar");
         assert_eq!(
             found,
@@ -3639,16 +3695,21 @@ fn main() {
         let _guard = RESOLUTION_ENV_GUARD
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let _restore =
-            ResolutionRestore::take(&["AVI_CACHE_DIR", "HF_XET_CACHE", BASE_MODEL_DIR_VAR]);
+        let _restore = ResolutionRestore::take(&[
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            "HF_XET_CACHE",
+            BASE_MODEL_DIR_VAR,
+        ]);
         let cache = tempfile::tempdir().expect("debe crear la caché de prueba");
-        std::env::set_var("AVI_CACHE_DIR", cache.path());
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR", cache.path());
         std::env::remove_var(BASE_MODEL_DIR_VAR);
         let resolve = || resolve_base_model_dir().expect("la resolución no debe fallar");
         assert_eq!(resolve(), None, "sin variable ni modelo no hay carpeta");
 
-        let model =
-            avi_store::test_support::seed_model(&cache.path().join("models"), CLONING_MODEL);
+        let model = evolutivex_voice_interconnector_store::test_support::seed_model(
+            &cache.path().join("models"),
+            CLONING_MODEL,
+        );
         assert_eq!(resolve(), Some(model.clone()));
         std::fs::remove_file(model.join("config.json")).expect("debe quitar un fichero del modelo");
         assert_eq!(resolve(), None, "un modelo incompleto no cuenta");

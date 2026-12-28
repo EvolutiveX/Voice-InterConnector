@@ -10,7 +10,7 @@
 
 use crate::net::dead_port;
 use crate::support::Sandbox;
-use avi_lifecycle::install;
+use evolutivex_voice_interconnector_lifecycle::install;
 use std::path::Path;
 
 impl Sandbox {
@@ -31,7 +31,7 @@ impl Sandbox {
         install::Env {
             exe: exe.to_path_buf(),
             version: "0.24.0".to_string(),
-            target: avi_lifecycle::target::host_triple().to_string(),
+            target: evolutivex_voice_interconnector_lifecycle::target::host_triple().to_string(),
             program_dir: self.program_dir.clone(),
             bin_dir: self.bin_dir.clone(),
             data_dir: self.data_dir.clone(),
@@ -42,7 +42,7 @@ impl Sandbox {
             // Sin el directorio del enlace en el `PATH`: así el bloque de perfil sí se
             // escribe, que es la mitad de la integración del `PATH` en Unix.
             path_env: "/usr/bin:/bin".to_string(),
-            shell: avi_lifecycle::path_unix::Shell::Bash,
+            shell: evolutivex_voice_interconnector_lifecycle::path_unix::Shell::Bash,
             zdotdir: None,
             // Donde no hay registro, la subclave es la cadena vacía.
             #[cfg(windows)]
@@ -51,21 +51,26 @@ impl Sandbox {
             registry_subkey: String::new(),
             // Estado de integración leído del sandbox al construir el entorno.
             #[cfg(windows)]
-            registry_path: avi_lifecycle::path_windows::read_path(&self.registry_subkey)
-                .expect("se lee la clave de registro de prueba"),
+            registry_path: evolutivex_voice_interconnector_lifecycle::path_windows::read_path(
+                &self.registry_subkey,
+            )
+            .expect("se lee la clave de registro de prueba"),
             #[cfg(unix)]
-            link_state: avi_lifecycle::path_unix::classify_existing(
-                &self.bin_dir.join("ai-voice-interconnector"),
+            link_state: evolutivex_voice_interconnector_lifecycle::path_unix::classify_existing(
+                &self.bin_dir.join("evolutivex-voice-interconnector"),
                 &self.program_dir.join(
-                    avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-                        .expect("el target del host tiene sección en el manifiesto")
-                        .executable_path(),
+                    evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+                        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+                    )
+                    .expect("el target del host tiene sección en el manifiesto")
+                    .executable_path(),
                 ),
             ),
             // Puerto donde no hay nada: la parada del daemon es un no-op.
             daemon_addr: dead_port(),
             // Sin traspaso: el aparcado lo retiene el propio proceso.
-            parked_holder: avi_process::current_owner_token().expect("token del proceso"),
+            parked_holder: evolutivex_voice_interconnector_process::current_owner_token()
+                .expect("token del proceso"),
         }
     }
 }
@@ -74,7 +79,7 @@ impl Sandbox {
 /// así que el aparcado siempre se borra en el acto.
 pub struct RemovesNow;
 
-impl avi_lifecycle::removal::PathRemover for RemovesNow {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for RemovesNow {
     fn remove_now(&self, path: &Path) -> anyhow::Result<()> {
         if path.exists() {
             std::fs::remove_dir_all(path)?;
@@ -84,8 +89,8 @@ impl avi_lifecycle::removal::PathRemover for RemovesNow {
     fn schedule(
         &self,
         _path: &Path,
-        _wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
+        _wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
         anyhow::bail!("las pruebas no programan borrados diferidos")
     }
 }

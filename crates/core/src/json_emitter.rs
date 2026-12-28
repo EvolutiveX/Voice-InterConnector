@@ -4,7 +4,7 @@
 // Copyright (c) 2026 Cristián Rojas Arredondo.
 // SPDX-License-Identifier: MPL-2.0
 
-use avi_term::report::{self, ContextValue, Snapshot, StageOutcome};
+use evolutivex_voice_interconnector_term::report::{self, ContextValue, Snapshot, StageOutcome};
 use serde_json::{json, Map, Value};
 use std::sync::atomic::Ordering;
 
@@ -172,7 +172,7 @@ fn claim_envelope() -> bool {
 /// [`emit_raw_json_with`] con una copia del registro tomada ahora.
 ///
 /// Un fallo al escribir o vaciar stdout pasa por la política de fallo
-/// registrada en [`avi_term::line::set_stdout_failure_handler`].
+/// registrada en [`evolutivex_voice_interconnector_term::line::set_stdout_failure_handler`].
 pub fn emit_raw_json(val: Value) {
     emit_raw_json_with(val, &report::snapshot());
 }
@@ -186,15 +186,15 @@ pub fn emit_raw_json_with(val: Value, snapshot: &Snapshot) {
         return;
     }
     let rendered = render_envelope(merge_report(val, snapshot), CLI_SCHEMA_VERSION);
-    avi_term::line::write_out_line(&rendered);
+    evolutivex_voice_interconnector_term::line::write_out_line(&rendered);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_term::line;
-    use avi_term::progress::PhaseProgress;
-    use avi_term::stage;
+    use evolutivex_voice_interconnector_term::line;
+    use evolutivex_voice_interconnector_term::progress::PhaseProgress;
+    use evolutivex_voice_interconnector_term::stage;
 
     /// Sin etapas solo puede salir el `context`, y solo si hay cabecera.
     #[test]

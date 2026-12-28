@@ -4,7 +4,7 @@ Diagnóstico integral del sistema y del estado del ciclo de vida, **sin efectos 
 
 Emite un **veredicto** —texto o JSON— y termina con exit code **1** si algún chequeo falla.
 
-**Implementación:** el motor es el módulo `doctor` de `avi-lifecycle` (`crates/lifecycle/src/doctor.rs`), que devuelve el reporte **como dato serializable** y sin imprimir nada. `src/main.rs` (`handle_doctor`) solo lo estampa, decide el código de salida y compone el veredicto.
+**Implementación:** el motor es el módulo `doctor` de `evolutivex-voice-interconnector-lifecycle` (`crates/lifecycle/src/doctor.rs`), que devuelve el reporte **como dato serializable** y sin imprimir nada. `src/main.rs` (`handle_doctor`) solo lo estampa, decide el código de salida y compone el veredicto.
 
 **Por qué el motor no imprime.** El contrato de la CLI exige que cada invocación emita **exactamente un objeto JSON**, y que la salida por veredicto de `doctor` —código ≠ 0 con el reporte ya emitido y **sin** objeto `error` detrás— no lleve un segundo objeto. Eso solo es posible si el veredicto es un **dato** que el binario compone, y no una impresión con un `exit` detrás. En el motor no hay `println!` ni `exit`: hay una función que devuelve el reporte con su veredicto dentro.
 
@@ -13,7 +13,7 @@ Emite un **veredicto** —texto o JSON— y termina con exit code **1** si algú
 ## Definición CLI (parser)
 
 ```
-ai-voice-interconnector doctor [--repair] [--json]
+evolutivex-voice-interconnector doctor [--repair] [--json]
 ```
 
 `Doctor` admite un solo flag propio, `--repair`: ejecuta la recuperación tomando el bloqueo (completa o revierte la transacción pendiente y barre los residuos de dueño muerto: aparcados, stagings, scratch, temporales y registros de borrado resueltos) y vuelve a evaluar el informe sobre lo que quedó. Lo que la recuperación conserva a propósito —residuos de dueño no observable y borrados diferidos sin completar— sigue en `pending` tras `--repair` y mantiene fallando `pending_artifacts` hasta que se resuelva por otra vía. Sin flags no admite subcomandos. Hereda el flag global `--json`. `doctor` no declara `--daemon` ni `--no-daemon` (el parser los rechaza como argumento desconocido) porque ninguna comprobación pasa por el daemon; sin `--json` solo le pregunta si hay una sesión en vivo.
@@ -50,9 +50,9 @@ ai-voice-interconnector doctor [--repair] [--json]
 | `path_resolves` | La **primera** entrada del `PATH` que apunta a una instalación no es la registrada | Orden de precedencia |
 | `path_duplicates` | Más de una entrada del `PATH` apunta a una instalación | Coexistencia (Cask + `script`) |
 | `pending_artifacts` | Hay diario de transacción, o alguna lista de `pending` no está vacía (residuos de dueño muerto, de dueño no observable, borrados diferidos sin completar o directorios sin poder listar) | Transacción interrumpida y residuos por identidad |
-| `cpu` | Al procesador le falta alguna instrucción exigida: AVX2, FMA o F16C en x64, o `dotprod` en ARM64 (el detalle nombra las que faltan) | La misma comprobación que rechaza la instalación y los comandos que usan los motores, `avi_shared::cpu` |
-| `models_provisioned` | Falta algún repo de la selección, el modelo Base de clonado incluido | Integridad mínima definida por `avi_store::ModelStore`, incluidos los ficheros críticos del pin |
-| `models_intact` | Algún modelo presente tiene un fichero cuyo contenido no coincide con el nombre de su blob en la caché de HuggingFace (el detalle lista los `corruptos`) | `avi_store::ModelStore::verify_integrity`: hashea cada fichero del pin y exige un blob con ese sha256 (ficheros LFS) o sha1 de git (el resto). Lee los modelos enteros, así que es la comprobación más lenta |
+| `cpu` | Al procesador le falta alguna instrucción exigida: AVX2, FMA o F16C en x64, o `dotprod` en ARM64 (el detalle nombra las que faltan) | La misma comprobación que rechaza la instalación y los comandos que usan los motores, `evolutivex_voice_interconnector_shared::cpu` |
+| `models_provisioned` | Falta algún repo de la selección, el modelo Base de clonado incluido | Integridad mínima definida por `evolutivex_voice_interconnector_store::ModelStore`, incluidos los ficheros críticos del pin |
+| `models_intact` | Algún modelo presente tiene un fichero cuyo contenido no coincide con el nombre de su blob en la caché de HuggingFace (el detalle lista los `corruptos`) | `evolutivex_voice_interconnector_store::ModelStore::verify_integrity`: hashea cada fichero del pin y exige un blob con ese sha256 (ficheros LFS) o sha1 de git (el resto). Lee los modelos enteros, así que es la comprobación más lenta |
 | `onnx_runtime` | La librería de ONNX Runtime del directorio real del programa (o la de `ORT_DYLIB_PATH`) no existe o no carga; el detalle nombra la ruta buscada | Solo en binarios con STT (`native-stt`): carga la librería, sin modelos |
 | `ffmpeg` | El FFmpeg que trae el paquete no está junto al ejecutable, no se puede ejecutar, o la primera línea de `ffmpeg -version` declara una versión anterior a la 6 o ninguna reconocible; el detalle nombra la ruta buscada o lo que encontró | Solo en binarios con `native-denoise`: localiza el FFmpeg empaquetado (nunca el del `PATH`) y exige la versión mínima. Si pasa, el detalle es la línea de versión y la ruta |
 
@@ -90,9 +90,9 @@ Este es el punto donde el contrato es más estricto y donde el comportamiento se
 - Si algún chequeo falla, el código de salida es **1** y **no se adjunta el objeto `error` detrás**. Es una **salida por veredicto** (`Outcome::Verdict`), no un error: el comando corrió sin error y su resultado es negativo.
 - Devolver `Err(CliError)` desde aquí haría que `main` escribiera un segundo objeto `error` detrás del reporte y el envelope sería ilegible, que es exactamente el defecto que «cada invocación emite exactamente un objeto JSON» prohíbe.
 
-Sin `--json`, todas las comprobaciones salen por stdout, bajo la cabecera `Diagnóstico:`, una por línea: `  ✓ <etiqueta>: <detalle>` si pasa y `  ✗ <etiqueta>: <detalle> → <indicación>` si falla. Las etiquetas están en español (`Recibo de instalación`, `Comando en el PATH`, `PATH sin duplicados`, `Restos pendientes`, `Procesador`, `Modelos`, `Modelos íntegros`, `ONNX Runtime`, `FFmpeg`) y los identificadores internos (`install_receipt`, `path_resolves`…) solo salen en `--json`. La indicación de una comprobación fallida lleva la orden concreta: ``ejecuta `ai-voice-interconnector setup` `` para los modelos ausentes, ``ejecuta `ai-voice-interconnector setup --force-update` `` para los corruptos, ``ejecuta `ai-voice-interconnector doctor --repair` `` para los restos pendientes y `reinstala el paquete con el instalador de una línea` para un FFmpeg ausente o no admitido. No hay una línea «Pista» aparte.
+Sin `--json`, todas las comprobaciones salen por stdout, bajo la cabecera `Diagnóstico:`, una por línea: `  ✓ <etiqueta>: <detalle>` si pasa y `  ✗ <etiqueta>: <detalle> → <indicación>` si falla. Las etiquetas están en español (`Recibo de instalación`, `Comando en el PATH`, `PATH sin duplicados`, `Restos pendientes`, `Procesador`, `Modelos`, `Modelos íntegros`, `ONNX Runtime`, `FFmpeg`) y los identificadores internos (`install_receipt`, `path_resolves`…) solo salen en `--json`. La indicación de una comprobación fallida lleva la orden concreta: ``ejecuta `evolutivex-voice-interconnector setup` `` para los modelos ausentes, ``ejecuta `evolutivex-voice-interconnector setup --force-update` `` para los corruptos, ``ejecuta `evolutivex-voice-interconnector doctor --repair` `` para los restos pendientes y `reinstala el paquete con el instalador de una línea` para un FFmpeg ausente o no admitido. No hay una línea «Pista» aparte.
 
-El veredicto sale por **stderr** en los dos modos, y `--json` solo cambia stdout. Sin fallos escribe `✓ Diagnóstico sin problemas.` (solo sin `--repair`). Con fallos escribe `Error: N comprobaciones fallan.` seguido de `Solución:`, que reúne las órdenes de las comprobaciones fallidas que tienen indicación (sin repetirlas y en el orden del informe), por ejemplo ``Solución: Ejecuta `ai-voice-interconnector doctor --repair`; ejecuta `ai-voice-interconnector setup`.``; si ninguna trae orden, la solución es `Revisa las comprobaciones marcadas con ✗ en el diagnóstico.`. En `--json` stdout lleva solo el reporte, y en los dos modos el comando sale con 1.
+El veredicto sale por **stderr** en los dos modos, y `--json` solo cambia stdout. Sin fallos escribe `✓ Diagnóstico sin problemas.` (solo sin `--repair`). Con fallos escribe `Error: N comprobaciones fallan.` seguido de `Solución:`, que reúne las órdenes de las comprobaciones fallidas que tienen indicación (sin repetirlas y en el orden del informe), por ejemplo ``Solución: Ejecuta `evolutivex-voice-interconnector doctor --repair`; ejecuta `evolutivex-voice-interconnector setup`.``; si ninguna trae orden, la solución es `Revisa las comprobaciones marcadas con ✗ en el diagnóstico.`. En `--json` stdout lleva solo el reporte, y en los dos modos el comando sale con 1.
 
 `doctor --repair` escribe la cabecera `Reparación de los restos pendientes`, ejecuta su etapa única `repairing` («Borrando los restos…» y, al terminar, `Restos borrados`), cierra con `✓ Reparación completada en <total>` y, en este orden, después imprime las comprobaciones por stdout y por último el separador y el `Error:` con su `Solución:` si algo sigue fallando. Con una sola etapa, la línea `✓` de la etapa no se escribe: queda solo el cierre.
 
@@ -165,10 +165,10 @@ El veredicto sale por **stderr** en los dos modos, y `--json` solo cambia stdout
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector doctor                       # reporte en texto, exit 0 o 1
-ai-voice-interconnector doctor --repair              # barre los restos pendientes y reevalúa
-ai-voice-interconnector --json doctor                # envelope con las nueve claves
-ai-voice-interconnector --json doctor | jq .failed   # solo los chequeos que fallan
+evolutivex-voice-interconnector doctor                       # reporte en texto, exit 0 o 1
+evolutivex-voice-interconnector doctor --repair              # barre los restos pendientes y reevalúa
+evolutivex-voice-interconnector --json doctor                # envelope con las nueve claves
+evolutivex-voice-interconnector --json doctor | jq .failed   # solo los chequeos que fallan
 ```
 
 ---
@@ -186,12 +186,12 @@ Diagnóstico:
   ✓ PATH sin duplicados: sin entradas duplicadas en el PATH
   ✓ Restos pendientes: sin residuos de operaciones anteriores
   ✓ Procesador: tiene AVX2, FMA y F16C
-  ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base → ejecuta `ai-voice-interconnector setup`
+  ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base → ejecuta `evolutivex-voice-interconnector setup`
   ✓ Modelos íntegros: los modelos provisionados coinciden con sus blobs
-  ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\ai-voice-interconnector\onnxruntime.dll
-  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\ai-voice-interconnector\ffmpeg.exe
+  ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\onnxruntime.dll
+  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\ffmpeg.exe
 Error: 3 comprobaciones fallan.
-Solución: Ejecuta `ai-voice-interconnector setup`.
+Solución: Ejecuta `evolutivex-voice-interconnector setup`.
 ```
 
 **`--json doctor`** (sale con 1). stdout lleva el reporte:
@@ -236,12 +236,12 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
       "ok": true
     },
     {
-      "detail": "ONNX Runtime cargada desde %LOCALAPPDATA%\\Programs\\ai-voice-interconnector\\onnxruntime.dll",
+      "detail": "ONNX Runtime cargada desde %LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector\\onnxruntime.dll",
       "name": "onnx_runtime",
       "ok": true
     },
     {
-      "detail": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\\Programs\\ai-voice-interconnector\\ffmpeg.exe",
+      "detail": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector\\ffmpeg.exe",
       "name": "ffmpeg",
       "ok": true
     }
@@ -252,8 +252,8 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
     "models_provisioned"
   ],
   "install": {
-    "data_dir": "%LOCALAPPDATA%\\ai-voice-interconnector\\data",
-    "dir": "%LOCALAPPDATA%\\Programs\\ai-voice-interconnector",
+    "data_dir": "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\data",
+    "dir": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
     "receipt": "absent",
     "version": null
   },
@@ -267,7 +267,7 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
       "qwen3-tts-0.6b-base"
     ],
     "provisioned": [],
-    "root": "%LOCALAPPDATA%\\ai-voice-interconnector\\cache\\models",
+    "root": "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache\\models",
     "shared_root": false,
     "size_bytes": 0
   },
@@ -275,12 +275,12 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
     "coexisting": [
       {
         "channel": "unmanaged",
-        "path": "C:\\Tools\\ai-voice-interconnector",
+        "path": "C:\\Tools\\evolutivex-voice-interconnector",
         "takes_precedence": true
       },
       {
         "channel": "unmanaged",
-        "path": "%LOCALAPPDATA%\\Programs\\ai-voice-interconnector",
+        "path": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
         "takes_precedence": false
       }
     ],
@@ -309,7 +309,7 @@ y stderr lleva el veredicto:
 
 ```
 Error: 3 comprobaciones fallan.
-Solución: Ejecuta `ai-voice-interconnector setup`.
+Solución: Ejecuta `evolutivex-voice-interconnector setup`.
 ```
 
 **`doctor --repair`** (en la terminal; sale con 1). El orden es cierre, comprobaciones y `Error:`:
@@ -324,13 +324,13 @@ Diagnóstico:
   ✓ PATH sin duplicados: sin entradas duplicadas en el PATH
   ✓ Restos pendientes: sin residuos de operaciones anteriores
   ✓ Procesador: tiene AVX2, FMA y F16C
-  ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base → ejecuta `ai-voice-interconnector setup`
+  ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base → ejecuta `evolutivex-voice-interconnector setup`
   ✓ Modelos íntegros: los modelos provisionados coinciden con sus blobs
-  ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\ai-voice-interconnector\onnxruntime.dll
-  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\ai-voice-interconnector\ffmpeg.exe
+  ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\onnxruntime.dll
+  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\ffmpeg.exe
 ──────────────────────────────────────────────────
 Error: 3 comprobaciones fallan.
-Solución: Ejecuta `ai-voice-interconnector setup`.
+Solución: Ejecuta `evolutivex-voice-interconnector setup`.
 ```
 
 **`--json doctor --repair`** (sale con 1). El envelope añade `context`, `stages`, `status`, `total_ms` y `warnings` a las nueve claves:
@@ -375,12 +375,12 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
       "ok": true
     },
     {
-      "detail": "ONNX Runtime cargada desde %LOCALAPPDATA%\\Programs\\ai-voice-interconnector\\onnxruntime.dll",
+      "detail": "ONNX Runtime cargada desde %LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector\\onnxruntime.dll",
       "name": "onnx_runtime",
       "ok": true
     },
     {
-      "detail": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\\Programs\\ai-voice-interconnector\\ffmpeg.exe",
+      "detail": "ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector\\ffmpeg.exe",
       "name": "ffmpeg",
       "ok": true
     }
@@ -392,8 +392,8 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
     "models_provisioned"
   ],
   "install": {
-    "data_dir": "%LOCALAPPDATA%\\ai-voice-interconnector\\data",
-    "dir": "%LOCALAPPDATA%\\Programs\\ai-voice-interconnector",
+    "data_dir": "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\data",
+    "dir": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
     "receipt": "absent",
     "version": null
   },
@@ -407,7 +407,7 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
       "qwen3-tts-0.6b-base"
     ],
     "provisioned": [],
-    "root": "%LOCALAPPDATA%\\ai-voice-interconnector\\cache\\models",
+    "root": "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache\\models",
     "shared_root": false,
     "size_bytes": 0
   },
@@ -415,12 +415,12 @@ Solución: Ejecuta `ai-voice-interconnector setup`.
     "coexisting": [
       {
         "channel": "unmanaged",
-        "path": "C:\\Tools\\ai-voice-interconnector",
+        "path": "C:\\Tools\\evolutivex-voice-interconnector",
         "takes_precedence": true
       },
       {
         "channel": "unmanaged",
-        "path": "%LOCALAPPDATA%\\Programs\\ai-voice-interconnector",
+        "path": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
         "takes_precedence": false
       }
     ],
@@ -465,5 +465,5 @@ Reparación de los restos pendientes
 ✓ Reparación completada en 0,0 s
 ──────────────────────────────────────────────────
 Error: 3 comprobaciones fallan.
-Solución: Ejecuta `ai-voice-interconnector setup`.
+Solución: Ejecuta `evolutivex-voice-interconnector setup`.
 ```

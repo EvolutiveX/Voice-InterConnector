@@ -9,11 +9,11 @@
 use crate::errors::E;
 use crate::ffmpeg_io::{audio_encoding_for, find_bundled_ffmpeg, verify_ffmpeg};
 use crate::models::{resolve_model, DpdfModel};
-use avi_core::exit_codes::{CliError, ExitCode};
-use avi_core::json_emitter::emit_raw_json;
-use avi_term::progress::PhaseProgress;
-use avi_term::report::{ContextValue, PhaseSpec, Pipeline};
-use avi_term::{fmt, line, stage};
+use evolutivex_voice_interconnector_core::exit_codes::{CliError, ExitCode};
+use evolutivex_voice_interconnector_core::json_emitter::emit_raw_json;
+use evolutivex_voice_interconnector_term::progress::PhaseProgress;
+use evolutivex_voice_interconnector_term::report::{ContextValue, PhaseSpec, Pipeline};
+use evolutivex_voice_interconnector_term::{fmt, line, stage};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashSet;
@@ -681,14 +681,14 @@ pub fn process_batch(items: &[ResolvedItem], params: &BatchParams) -> BatchOutco
     let total_items = items.len();
 
     // Una etapa por archivo, en una sola fase sin título.
-    avi_term::report::declare(Pipeline::new(vec![PhaseSpec {
+    evolutivex_voice_interconnector_term::report::declare(Pipeline::new(vec![PhaseSpec {
         id: "files",
         title: "Limpieza",
         stages: vec![&stage::DENOISING; total_items],
     }]));
     // Los archivos anclan su fila con su nombre y el núcleo reserva su ancho.
     let labels: Vec<String> = items.iter().map(|item| file_label(&item.input)).collect();
-    avi_term::report::declare_items(&stage::DENOISING, &labels);
+    evolutivex_voice_interconnector_term::report::declare_items(&stage::DENOISING, &labels);
     line::context_with(
         &format!(
             "Eliminación de ruido · {}",

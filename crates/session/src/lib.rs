@@ -9,7 +9,7 @@
 //! Lógica de la sesión en vivo, independiente del transporte.
 //!
 //! El crate no depende de ningún motor concreto ni del servidor: solo usa los
-//! contratos de `avi-core`. Reúne tres piezas puras y deterministas:
+//! contratos de `evolutivex-voice-interconnector-core`. Reúne tres piezas puras y deterministas:
 //!
 //! - [`segmenter`]: convierte las probabilidades de voz de ventanas consecutivas
 //!   en unidades cerradas, transcribiendo cada pieza entre pausas una sola

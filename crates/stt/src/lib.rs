@@ -25,7 +25,9 @@ pub use silero::SileroVadModel;
 #[cfg(all(test, feature = "native-stt"))]
 mod tests {
     use crate::{EngineHolder, ParakeetEngine};
-    use avi_core::engine::{levenshtein_words, normalize_text, InputLanguage, SttEngine};
+    use evolutivex_voice_interconnector_core::engine::{
+        levenshtein_words, normalize_text, InputLanguage, SttEngine,
+    };
 
     /// Un lock envenenado por un pánico con el guard vivo se recupera: la
     /// siguiente toma devuelve el guard con el valor intacto en vez de fallar
@@ -46,10 +48,10 @@ mod tests {
 
     /// Carpeta del modelo Parakeet real.
     fn require_parakeet() -> std::path::PathBuf {
-        avi_store::test_support::require_model("parakeet-tdt-v3")
+        evolutivex_voice_interconnector_store::test_support::require_model("parakeet-tdt-v3")
     }
 
-    /// Carga el modelo Parakeet (raíz de modelos `avi_shared::paths::models_cache_dir()` vía
+    /// Carga el modelo Parakeet (raíz de modelos `evolutivex_voice_interconnector_shared::paths::models_cache_dir()` vía
     /// `ModelStore`) vía `ParakeetEngine` y transcribe una muestra corta de voz
     /// real, verificando que la salida no esté vacía.
     #[cfg(feature = "native-stt")]
@@ -65,8 +67,10 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/tests/assets/parakeet_sample_16k.wav"
         );
-        let pcm = avi_audio::load_wav_16k_mono_pcm(std::path::Path::new(wav_path))
-            .expect("el WAV fixture debe cargarse");
+        let pcm = evolutivex_voice_interconnector_audio::load_wav_16k_mono_pcm(
+            std::path::Path::new(wav_path),
+        )
+        .expect("el WAV fixture debe cargarse");
 
         let outcome = engine
             .transcribe(&pcm, InputLanguage::En)
@@ -165,7 +169,7 @@ mod tests {
         // español estable y validan paridad por la tasa de error de palabras.
         let sample = engine
             .transcribe(
-                &avi_audio::load_wav_16k_mono_pcm(
+                &evolutivex_voice_interconnector_audio::load_wav_16k_mono_pcm(
                     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                         .join("tests/assets")
                         .join("parakeet_sample_16k.wav"),
@@ -203,7 +207,7 @@ mod tests {
                 .join("tests/assets")
                 .join(fixture);
 
-            let pcm = avi_audio::load_wav_16k_mono_pcm(&wav_path)
+            let pcm = evolutivex_voice_interconnector_audio::load_wav_16k_mono_pcm(&wav_path)
                 .unwrap_or_else(|_| panic!("el WAV fixture {wav} debe cargarse"));
             let actual = engine
                 .transcribe(&pcm, InputLanguage::Es)

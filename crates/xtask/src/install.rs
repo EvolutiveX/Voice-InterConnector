@@ -8,7 +8,7 @@
 //!
 //! Ejecuta `package --no-compress`, que compila el binario desde el árbol
 //! actual, en un staging hermano del directorio de programa (mismo volumen) y
-//! después `<staging>/ai-voice-interconnector self install`: el build local
+//! después `<staging>/evolutivex-voice-interconnector self install`: el build local
 //! queda instalado por el mismo camino que un release, de modo que cada
 //! instalación de desarrollo ejercita el instalador real. Con `--no-setup` la
 //! delegación tampoco provisiona modelos, y con `--yes` no pide confirmación,
@@ -24,9 +24,9 @@ use std::path::{Path, PathBuf};
 /// Nombre del binario del producto según la plataforma.
 fn product_bin_name() -> &'static str {
     if cfg!(windows) {
-        "ai-voice-interconnector.exe"
+        "evolutivex-voice-interconnector.exe"
     } else {
-        "ai-voice-interconnector"
+        "evolutivex-voice-interconnector"
     }
 }
 
@@ -101,19 +101,19 @@ fn run_package_no_compress(xtask: &Path, out: &Path) -> Result<()> {
 /// compartir volumen) pero rompe donde no (p. ej. `/tmp` tmpfs frente a
 /// `/home` en WSL). Puro salvo la resolución de rutas, fijado por test.
 pub(crate) fn staging_dir() -> Result<PathBuf> {
-    let install = avi_shared::paths::install_dir()?;
+    let install = evolutivex_voice_interconnector_shared::paths::install_dir()?;
     let sibling_base = install.parent().ok_or_else(|| {
         anyhow::anyhow!(
             "el directorio de programa {} no tiene directorio padre donde crear el staging",
             install.display()
         )
     })?;
-    let owner = avi_process::current_owner_token()?;
-    Ok(
-        sibling_base.join(avi_shared::staging_names::install_staging::name(
+    let owner = evolutivex_voice_interconnector_process::current_owner_token()?;
+    Ok(sibling_base.join(
+        evolutivex_voice_interconnector_shared::staging_names::install_staging::name(
             "xtask", &owner,
-        )),
-    )
+        ),
+    ))
 }
 
 /// Punto de entrada de `xtask install`.
@@ -236,15 +236,15 @@ mod tests {
     #[test]
     fn staging_is_sibling_of_program_dir() {
         let staging = staging_dir().unwrap();
-        let install = avi_shared::paths::install_dir().unwrap();
+        let install = evolutivex_voice_interconnector_shared::paths::install_dir().unwrap();
         assert_eq!(staging.parent(), install.parent());
         let name = staging
             .file_name()
             .expect("el staging tiene nombre")
             .to_string_lossy();
         assert_eq!(
-            avi_shared::staging_names::install_staging::owner_of(&name),
-            Some(avi_process::current_owner_token().unwrap()),
+            evolutivex_voice_interconnector_shared::staging_names::install_staging::owner_of(&name),
+            Some(evolutivex_voice_interconnector_process::current_owner_token().unwrap()),
             "nombre con el token de este proceso: {name}"
         );
     }

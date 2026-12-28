@@ -24,13 +24,14 @@ use crate::support::Sandbox;
 use std::process::{Command, Stdio};
 
 /// Variable que marca este proceso como el hijo sin terminal.
-const MARK_WITHOUT_TERMINAL: &str = "AVI_LIFECYCLE_CHILD_WITHOUT_TERMINAL";
+const MARK_WITHOUT_TERMINAL: &str =
+    "EVOLUTIVEX_VOICE_INTERCONNECTOR_LIFECYCLE_CHILD_WITHOUT_TERMINAL";
 /// Variable con la raíz del sandbox que el hijo debe reconstruir.
-pub const VAR_ROOT: &str = "AVI_LIFECYCLE_ROOT";
+pub const VAR_ROOT: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_LIFECYCLE_ROOT";
 /// Variable con la etiqueta del sandbox que el hijo debe reconstruir.
-pub const VAR_TAG: &str = "AVI_LIFECYCLE_TAG";
+pub const VAR_TAG: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_LIFECYCLE_TAG";
 /// Prefijo de las líneas con las que el hijo informa al padre.
-const REPORT_PREFIX: &str = "AVI_LIFECYCLE_INFORME: ";
+const REPORT_PREFIX: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_LIFECYCLE_INFORME: ";
 
 /// `true` si este proceso es el hijo sin terminal.
 pub fn is_child_without_terminal() -> bool {

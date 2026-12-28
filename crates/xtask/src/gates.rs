@@ -140,7 +140,7 @@ fn cargo_target_dir() -> Result<PathBuf> {
 /// defecto de la configuración de cargo, de modo que valida el mismo runtime
 /// que se distribuye.
 ///
-/// Además apunta `QWEN3_TTS_BIN` al motor fijado en `engine-bundle/`, para que
+/// Además apunta `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` al motor fijado en `engine-bundle/`, para que
 /// las pruebas y los hijos CLI que lanzan lo resuelvan sin exigir un programa
 /// instalado. Sin esa variable, un entorno limpio falla las pruebas del motor
 /// aunque el bundle esté aprovisionado, porque el cwd de cada crate no es la
@@ -210,7 +210,7 @@ pub(crate) fn web_e2e_command(
         .args(["run", "test:e2e"])
         .current_dir(root.join("web"))
         .env("ORT_DYLIB_PATH", ort_dylib)
-        .env("QWEN3_TTS_BIN", engine_bin)
+        .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", engine_bin)
         .env(
             "PATH",
             package::path_with_prepended(ffmpeg_dir, std::env::var_os("PATH").as_deref())?,
@@ -265,7 +265,7 @@ pub(crate) fn ordinary_gate_command(ffmpeg_dir: &std::path::Path) -> Result<std:
     let mut command = std::process::Command::new("cargo");
     command
         .env_remove("ORT_DYLIB_PATH")
-        .env_remove("QWEN3_TTS_BIN")
+        .env_remove("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN")
         .env(
             "PATH",
             package::path_with_prepended(ffmpeg_dir, std::env::var_os("PATH").as_deref())?,
@@ -290,7 +290,7 @@ pub(crate) fn resource_gate_command(
     let mut command = std::process::Command::new("cargo");
     command
         .env("ORT_DYLIB_PATH", ort_dylib)
-        .env("QWEN3_TTS_BIN", engine_bin)
+        .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", engine_bin)
         .env(
             "PATH",
             package::path_with_prepended(ffmpeg_dir, std::env::var_os("PATH").as_deref())?,
@@ -454,7 +454,10 @@ mod tests {
             .collect();
         let removed = |name: &str| envs.iter().any(|(key, unset)| key == name && *unset);
         assert!(removed("ORT_DYLIB_PATH"), "{envs:?}");
-        assert!(removed("QWEN3_TTS_BIN"), "{envs:?}");
+        assert!(
+            removed("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN"),
+            "{envs:?}"
+        );
         let args: Vec<String> = command
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
@@ -492,7 +495,7 @@ mod tests {
             Some("/ort/libonnxruntime.so")
         );
         assert_eq!(
-            get("QWEN3_TTS_BIN").as_deref(),
+            get("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN").as_deref(),
             Some("/engine/evolutivex-voice-engine")
         );
         let path = get("PATH").expect("PATH debe estar presente");
@@ -550,7 +553,7 @@ mod tests {
             Some("/ort/libonnxruntime.so")
         );
         assert_eq!(
-            get("QWEN3_TTS_BIN").as_deref(),
+            get("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN").as_deref(),
             Some("/engine/evolutivex-voice-engine")
         );
         assert!(get("PATH").is_some_and(|path| path.starts_with("/bundles/ffmpeg")));

@@ -63,7 +63,7 @@ Dos o tres frases: el síntoma, a quién afecta y por qué importa.
 ## Entorno
 
 Versión del binario, SO, shell, canal de instalación, estado del daemon, modelos
-provisionados y variables `AVI_*` relevantes.
+provisionados y variables `EVOLUTIVEX_VOICE_INTERCONNECTOR_*` relevantes.
 
 ## Precondiciones
 

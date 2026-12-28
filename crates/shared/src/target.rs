@@ -7,13 +7,13 @@
 //! Tabla de targets soportados y nombre convencional del archivo de release.
 //!
 //! Es la única definición de la tabla y de la convención
-//! `ai-voice-interconnector-<ver>-<arch>-<os>.<ext>`: la consumen la
+//! `evolutivex-voice-interconnector-<ver>-<arch>-<os>.<ext>`: la consumen la
 //! validación del bundle y la descarga de `self update` (vía
-//! `avi-lifecycle`) y el empaquetado del release (vía `cargo xtask
+//! `evolutivex-voice-interconnector-lifecycle`) y el empaquetado del release (vía `cargo xtask
 //! package`). Que las tres coincidan es lo que impide que un bundle se
 //! valide con una lista y se publique con otra. Vive en este crate puro
-//! porque `xtask` no puede depender de `avi-lifecycle` (arrastra el árbol
-//! de `hf-hub` vía `avi-store`), así que cualquier definición en el
+//! porque `xtask` no puede depender de `evolutivex-voice-interconnector-lifecycle` (arrastra el árbol
+//! de `hf-hub` vía `evolutivex-voice-interconnector-store`), así que cualquier definición en el
 //! lifecycle obligaría a replicarla en el tooling.
 //!
 //! La detección del target en ejecución no vive aquí: el binario ya sabe
@@ -35,9 +35,9 @@ pub const SUPPORTED_TARGETS: [&str; 4] = [
 ];
 
 /// Repositorio del producto en GitHub (`<propietario>/<proyecto>`): la única
-/// definición. La consumen la resolución de `self update` (vía `avi-lifecycle`)
+/// definición. La consumen la resolución de `self update` (vía `evolutivex-voice-interconnector-lifecycle`)
 /// y el tooling de release de `xtask`.
-pub const GITHUB_REPO: &str = "CristianRojas-SoftwareEngineer/AI-Voice-InterConnector";
+pub const GITHUB_REPO: &str = "EvolutiveX/Voice-InterConnector";
 
 /// `true` si el triple está en la tabla de targets soportados.
 pub fn is_supported(triple: &str) -> bool {
@@ -57,7 +57,7 @@ pub fn release_arch(triple: &str) -> Option<&'static str> {
 
 /// Etiqueta de sistema operativo y extensión del archivo de release de un
 /// triple: la segunda mitad de la convención
-/// `ai-voice-interconnector-<ver>-<arch>-<os>.<ext>`. `None` si el triple
+/// `evolutivex-voice-interconnector-<ver>-<arch>-<os>.<ext>`. `None` si el triple
 /// queda fuera de la tabla.
 pub fn release_os(triple: &str) -> Option<(&'static str, &'static str)> {
     match triple {
@@ -69,7 +69,7 @@ pub fn release_os(triple: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// Nombre convencional del archivo de release de `triple` para `version`:
-/// `ai-voice-interconnector-<ver>-<arch>-<os>.<ext>`, sin la `v` del tag.
+/// `evolutivex-voice-interconnector-<ver>-<arch>-<os>.<ext>`, sin la `v` del tag.
 /// `None` si el triple queda fuera de la tabla.
 pub fn release_asset_name(triple: &str, version: &str) -> Option<String> {
     let arch = release_arch(triple)?;

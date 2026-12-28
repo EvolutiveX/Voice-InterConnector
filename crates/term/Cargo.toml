@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "avi-term"
+name = "evolutivex-voice-interconnector-term"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"

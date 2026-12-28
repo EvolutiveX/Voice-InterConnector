@@ -7,7 +7,7 @@
 //! Target del binario en ejecución y nombre convencional del archivo de release.
 //!
 //! La tabla de targets soportados y la convención del nombre del archivo de
-//! release viven en `avi_shared::target`, como una sola definición: las
+//! release viven en `evolutivex_voice_interconnector_shared::target`, como una sola definición: las
 //! consumen la validación del bundle (`manifest`), el nombre del archivo que
 //! descarga `self update` y el nombre que produce `cargo xtask package`.
 //! Este módulo solo aporta lo propio del lifecycle: el triple estampado en
@@ -30,14 +30,14 @@
 use crate::{LifecycleError, APP_NAME};
 
 /// Triples soportados y su consulta: la tabla única vive en
-/// `avi_shared::target` y este módulo la re-exporta para sus consumidores
+/// `evolutivex_voice_interconnector_shared::target` y este módulo la re-exporta para sus consumidores
 /// internos (`manifest` la usa para exigir una sección por triple).
-pub use avi_shared::target::{is_supported, SUPPORTED_TARGETS};
+pub use evolutivex_voice_interconnector_shared::target::{is_supported, SUPPORTED_TARGETS};
 
 /// Triple con el que se compiló este binario, estampado por `build.rs` desde la
 /// variable `TARGET` de Cargo.
 pub fn host_triple() -> &'static str {
-    env!("AVI_TARGET_TRIPLE")
+    env!("EVOLUTIVEX_VOICE_INTERCONNECTOR_TARGET_TRIPLE")
 }
 
 /// Exige que el triple esté soportado, y si no emite `unsupported_platform` con
@@ -54,7 +54,8 @@ pub fn ensure_supported(triple: &str) -> Result<(), LifecycleError> {
 /// (`aarch64-*` → `arm64`). La usan el nombre del archivo de release y quien
 /// tenga que comparar contra un bundle ya publicado.
 pub fn release_arch(triple: &str) -> Result<&'static str, LifecycleError> {
-    avi_shared::target::release_arch(triple).ok_or_else(|| unsupported(triple))
+    evolutivex_voice_interconnector_shared::target::release_arch(triple)
+        .ok_or_else(|| unsupported(triple))
 }
 
 /// Mensaje de `unsupported_platform`: nombra el triple y las plataformas
@@ -68,19 +69,20 @@ fn unsupported(triple: &str) -> LifecycleError {
 
 /// Nombre convencional del archivo de release de `triple` para `version`, con
 /// la convención de la tabla de targets:
-/// `ai-voice-interconnector-<ver>-<arch>-<os>.<ext>`.
+/// `evolutivex-voice-interconnector-<ver>-<arch>-<os>.<ext>`.
 ///
 /// Es la convención de los cuatro jobs de build de `.circleci/config.yml`. La consumen `self update` y
 /// `cargo xtask package`; el bootstrap la busca con
 /// el mismo criterio.
 pub fn release_asset_name(triple: &str, version: &str) -> Result<String, LifecycleError> {
-    avi_shared::target::release_asset_name(triple, version).ok_or_else(|| unsupported(triple))
+    evolutivex_voice_interconnector_shared::target::release_asset_name(triple, version)
+        .ok_or_else(|| unsupported(triple))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
     /// La tabla de targets y el nombre del archivo de release se derivan de la misma
     /// definición, sin depender de la plataforma donde corra la prueba.
@@ -90,22 +92,22 @@ mod tests {
             (
                 "x86_64-pc-windows-msvc",
                 "0.24.0",
-                "ai-voice-interconnector-0.24.0-x86_64-windows.zip",
+                "evolutivex-voice-interconnector-0.24.0-x86_64-windows.zip",
             ),
             (
                 "x86_64-unknown-linux-gnu",
                 "0.24.0",
-                "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz",
+                "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz",
             ),
             (
                 "aarch64-unknown-linux-gnu",
                 "0.24.0",
-                "ai-voice-interconnector-0.24.0-arm64-linux.tar.gz",
+                "evolutivex-voice-interconnector-0.24.0-arm64-linux.tar.gz",
             ),
             (
                 "aarch64-apple-darwin",
                 "0.24.0",
-                "ai-voice-interconnector-0.24.0-arm64-macos.tar.gz",
+                "evolutivex-voice-interconnector-0.24.0-arm64-macos.tar.gz",
             ),
         ];
         assert_eq!(
@@ -127,7 +129,7 @@ mod tests {
         // La versión se interpola tal cual: el nombre no lleva la `v` del tag.
         assert_eq!(
             release_asset_name("aarch64-apple-darwin", "1.2.3").unwrap(),
-            "ai-voice-interconnector-1.2.3-arm64-macos.tar.gz"
+            "evolutivex-voice-interconnector-1.2.3-arm64-macos.tar.gz"
         );
     }
 

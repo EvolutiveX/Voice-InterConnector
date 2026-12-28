@@ -13,7 +13,7 @@ no declara `libasound.so.2` como dependencia y compilar no exige sus cabeceras:
   `dlsym` sobre `libasound.so.2`, cargada con `dlopen` en el primer uso. Las
   funciones variádicas no se pueden reenviar desde Rust estable y se omiten.
   Cada envoltura guarda su dirección en un estático con
-  `#[export_name = "avi_alsa_fn_<función>"]`: rustc lo emite en su propia
+  `#[export_name = "alsa_fn_<función>"]`: rustc lo emite en su propia
   sección y el enlazador solo lo conserva si el binario alcanza esa envoltura.
 - `src/required_symbols.rs` lista las funciones que alcanza el binario.
   `availability()` comprueba que la librería carga y las define todas, y si no,

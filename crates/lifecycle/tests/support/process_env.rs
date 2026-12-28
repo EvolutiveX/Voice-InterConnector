@@ -16,7 +16,7 @@ use std::sync::{Mutex, MutexGuard};
 /// Serializa las pruebas que tocan el entorno del proceso.
 ///
 /// El entorno es global, así que dos pruebas que lo muten a la vez se contaminan. Es el
-/// mismo argumento que el candado de `avi-store` y el `test_support` del crate, y
+/// mismo argumento que el candado de `evolutivex-voice-interconnector-store` y el `test_support` del crate, y
 /// aplica también a las escrituras que hace el propio motor: `ModelStore::new()` fija
 /// `HF_XET_CACHE` cuando la raíz de modelos es exclusiva, que es una escritura al
 /// entorno aunque la prueba no la ordene.
@@ -34,27 +34,39 @@ impl Sandbox {
     /// representa. Sin esto, lo que el motor resuelve por entorno saldría de la máquina
     /// que ejecuta la puerta.
     ///
-    /// Requiere [`ENV_LOCK`]. En modo compartido **borra** `AVI_CACHE_DIR`, porque en
-    /// `avi-store` tiene precedencia sobre `HF_HUB_CACHE` y su presencia volvería
+    /// Requiere [`ENV_LOCK`]. En modo compartido **borra** `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR`, porque en
+    /// `evolutivex-voice-interconnector-store` tiene precedencia sobre `HF_HUB_CACHE` y su presencia volvería
     /// exclusiva una raíz que el test declara compartida. Al soltar el sandbox se
     /// restauran las variables.
     pub fn seed_env(&self) {
         let value = |p: &Path| p.display().to_string();
         match &self.shared_hub {
             Some(hub) => {
-                std::env::remove_var("AVI_CACHE_DIR");
+                std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR");
                 std::env::set_var("HF_HUB_CACHE", value(hub));
                 std::env::remove_var("HF_HOME");
             }
             None => {
-                std::env::set_var("AVI_CACHE_DIR", value(&self.cache_dir));
+                std::env::set_var(
+                    "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+                    value(&self.cache_dir),
+                );
                 std::env::remove_var("HF_HUB_CACHE");
                 std::env::remove_var("HF_HOME");
             }
         }
-        std::env::set_var("AVI_INSTALL_DIR", value(&self.program_dir));
-        std::env::set_var("AVI_BIN_DIR", value(&self.bin_dir));
-        std::env::set_var("AVI_DATA_DIR", value(&self.data_dir));
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+            value(&self.program_dir),
+        );
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR",
+            value(&self.bin_dir),
+        );
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+            value(&self.data_dir),
+        );
         self.env_seeded.store(true, Ordering::Relaxed);
     }
 }

@@ -7,7 +7,7 @@
 //! Tipos del bundle y parseo del manifiesto, sin red.
 //!
 //! La lista canónica vive en `packaging/bundle-manifest.json`: empaquetado
-//! (`xtask package`, que la lee del disco) e instalación (`avi-lifecycle`, que
+//! (`xtask package`, que la lee del disco) e instalación (`evolutivex-voice-interconnector-lifecycle`, que
 //! la embebe) la parsean con este mismo código, de modo que no pueden divergir.
 
 use std::collections::BTreeMap;

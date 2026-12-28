@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
-use avi_shared::manifest::{parse_manifest_text, BundleTarget};
+use evolutivex_voice_interconnector_shared::manifest::{parse_manifest_text, BundleTarget};
 use object::read::elf::{Dyn, ElfFile64};
 use object::read::macho::{LoadCommandVariant, MachOFile64};
 use object::read::pe::{ImageNtHeaders, ImageOptionalHeader, PeFile64, ResourceNameOrId};

@@ -22,14 +22,6 @@
 
 use std::sync::Arc;
 
-use avi_core::{DenoiseModel, VadModel, VoiceSelection};
-use avi_session::events::{
-    check_version, AudioIn, AudioOut, ClientMessage, InputLanguage, JsonMessage, OutputMode,
-    ServerMessage, TakeAction, PROTOCOL_VERSION,
-};
-use avi_session::live::{LiveSession, SessionConfig, SessionEnd, SessionSink};
-use avi_session::pipeline::SessionEngines;
-use avi_store::{SessionId, SessionMeta, SessionStatus, VoiceName};
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
@@ -37,6 +29,16 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::get;
 use axum::Router;
+use evolutivex_voice_interconnector_core::{DenoiseModel, VadModel, VoiceSelection};
+use evolutivex_voice_interconnector_session::events::{
+    check_version, AudioIn, AudioOut, ClientMessage, InputLanguage, JsonMessage, OutputMode,
+    ServerMessage, TakeAction, PROTOCOL_VERSION,
+};
+use evolutivex_voice_interconnector_session::live::{
+    LiveSession, SessionConfig, SessionEnd, SessionSink,
+};
+use evolutivex_voice_interconnector_session::pipeline::SessionEngines;
+use evolutivex_voice_interconnector_store::{SessionId, SessionMeta, SessionStatus, VoiceName};
 use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
@@ -389,7 +391,7 @@ fn start_session(
         }
         if !state
             .model_store
-            .is_provisioned(avi_shared::paths::SILERO_VAD_MODEL)
+            .is_provisioned(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL)
         {
             return Err(Failure {
                 reason: "model_missing",
@@ -497,7 +499,7 @@ fn start_session(
     });
     let worker_sink = sink;
     std::thread::Builder::new()
-        .name("avi-live-session".into())
+        .name("live-session".into())
         .spawn(move || run_worker(live, registration, receiver, worker_sink))
         .map_err(|e| Failure {
             reason: "daemon_error",
@@ -643,12 +645,14 @@ fn native_models(state: &Arc<DaemonState>) -> Result<SessionModels, Failure> {
     })?;
     let dir = state
         .model_store
-        .model_dir(avi_shared::paths::SILERO_VAD_MODEL);
-    let vad = avi_stt::SileroVadModel::new(dir.join(avi_shared::paths::SILERO_VAD_MODEL_FILE))
-        .map_err(|e| Failure {
-            reason: "daemon_error",
-            message: format!("No se pudo cargar el modelo de detección de voz: {e}"),
-        })?;
+        .model_dir(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL);
+    let vad = evolutivex_voice_interconnector_stt::SileroVadModel::new(
+        dir.join(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL_FILE),
+    )
+    .map_err(|e| Failure {
+        reason: "daemon_error",
+        message: format!("No se pudo cargar el modelo de detección de voz: {e}"),
+    })?;
     Ok(SessionModels {
         engines: state.session_engines(),
         denoise: Arc::new(denoise),

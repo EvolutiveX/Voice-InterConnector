@@ -18,7 +18,7 @@ use std::io;
 /// Variable con la que una prueba sustituye el abridor del sistema por el suyo,
 /// que recibe la URL como único argumento. No es una variable de usuario: una
 /// apertura real siempre usa el abridor del escritorio.
-const BROWSER_COMMAND_ENV: &str = "AVI_BROWSER_COMMAND";
+const BROWSER_COMMAND_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_BROWSER_COMMAND";
 
 /// Abre `url` en el navegador predeterminado. La URL llega completa, con su
 /// esquema (`http://127.0.0.1:8765/app/`), y el abridor la recibe tal cual.

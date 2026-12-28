@@ -39,7 +39,7 @@ mod deferred;
 #[cfg(windows)]
 pub use deferred::{schedule_removal, schedule_removal_with};
 
-pub use avi_shared::{OwnerState, OwnerToken};
+pub use evolutivex_voice_interconnector_shared::{OwnerState, OwnerToken};
 
 pub mod loopback;
 pub mod open_url;
@@ -337,7 +337,7 @@ pub fn owner_token_of(pid: u32) -> anyhow::Result<OwnerToken> {
 /// recuperación reconoce por el nombre los que deja un proceso muerto.
 pub fn owned_temp_path(dest: &std::path::Path) -> anyhow::Result<std::path::PathBuf> {
     let owner = current_owner_token()?;
-    avi_shared::staging_names::temp_file::sibling(dest, &owner)
+    evolutivex_voice_interconnector_shared::staging_names::temp_file::sibling(dest, &owner)
         .ok_or_else(|| anyhow::anyhow!("{} no tiene un nombre de fichero UTF-8", dest.display()))
 }
 
@@ -353,7 +353,7 @@ pub fn write_atomically(dest: &std::path::Path, bytes: &[u8]) -> anyhow::Result<
         })
         .and_then(|()| std::fs::rename(&temp, dest));
     if published.is_err() {
-        avi_shared::best_effort(
+        evolutivex_voice_interconnector_shared::best_effort(
             std::fs::remove_file(&temp),
             format_args!("no se pudo borrar el temporal {}", temp.display()),
         );
@@ -732,11 +732,11 @@ mod tests {
     #[test]
     fn bounded_run_returns_output_of_fast_command() {
         let mut cmd = std::process::Command::new("cmd");
-        cmd.args(["/C", "echo avi"]);
+        cmd.args(["/C", "echo listo"]);
         let out = run_bounded(&mut cmd, std::time::Duration::from_secs(10))
             .expect("el comando termina dentro del plazo");
         assert!(out.status.success());
-        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "avi");
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "listo");
     }
 
     /// Un hijo vivo tiene identidad distinta de la propia y deja de tenerla al morir.

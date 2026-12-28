@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use avi_process::OwnerToken;
+use evolutivex_voice_interconnector_process::OwnerToken;
 
 /// Lanza un proceso que duerme `seconds` segundos.
 fn spawn_sleeper(seconds: u32) -> Child {
@@ -21,14 +21,15 @@ fn spawn_sleeper(seconds: u32) -> Child {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .creation_flags(avi_process::CREATE_NO_WINDOW)
+        .creation_flags(evolutivex_voice_interconnector_process::CREATE_NO_WINDOW)
         .spawn()
         .unwrap()
 }
 
 /// Token exacto del proceso hijo, observado mientras vive.
 fn token_of(child: &Child) -> OwnerToken {
-    let identity = avi_process::process_identity(child.id()).expect("el hijo vive y es observable");
+    let identity = evolutivex_voice_interconnector_process::process_identity(child.id())
+        .expect("el hijo vive y es observable");
     OwnerToken::new(child.id(), identity.start).expect("token válido")
 }
 
@@ -73,7 +74,8 @@ fn removal_succeeds_without_leaving_copy_or_log() {
     // La variante (`Detached` o `Attached`) depende del Job del anfitrión; el borrado
     // es correcto con cualquiera de las dos.
     let _scheduling =
-        avi_process::schedule_removal(&target, &token_of(&child)).expect("programar el borrado");
+        evolutivex_voice_interconnector_process::schedule_removal(&target, &token_of(&child))
+            .expect("programar el borrado");
     // Con la identidad exacta el borrado espera: el proceso sigue vivo y el
     // destino también.
     assert!(
@@ -115,7 +117,8 @@ fn removal_failure_leaves_only_removal_failed_log() {
     child.kill().unwrap();
     let _ = child.wait();
     // La variante depende del Job del anfitrión; el resultado no cambia.
-    let _scheduling = avi_process::schedule_removal(&target, &token).expect("programar el borrado");
+    let _scheduling = evolutivex_voice_interconnector_process::schedule_removal(&target, &token)
+        .expect("programar el borrado");
 
     let log = root.path().join("victim.removal-failed.log");
     // `Set-Content` crea el registro antes de escribirlo y lo mantiene abierto
@@ -148,8 +151,8 @@ fn reused_pid_with_other_start_does_not_block() {
     let other_start: u64 = real.start().parse::<u64>().unwrap() + 1;
     let reused = OwnerToken::new(real.pid(), other_start.to_string()).unwrap();
     // La variante depende del Job del anfitrión; el resultado no cambia.
-    let _scheduling =
-        avi_process::schedule_removal(&target, &reused).expect("programar el borrado");
+    let _scheduling = evolutivex_voice_interconnector_process::schedule_removal(&target, &reused)
+        .expect("programar el borrado");
 
     let removed = wait_until(|| !target.exists());
     let still_alive = child.try_wait().unwrap().is_none();
@@ -166,16 +169,17 @@ fn reused_pid_with_other_start_does_not_block() {
 fn schedule_fails_when_powershell_is_missing() {
     let root = tempfile::tempdir().unwrap();
     let target = make_target(root.path());
-    let own = avi_process::current_owner_token().unwrap();
+    let own = evolutivex_voice_interconnector_process::current_owner_token().unwrap();
 
     let missing = root.path().join("no-existe").join("powershell.exe");
-    let err = avi_process::schedule_removal_with(&missing, &target, &own)
-        .expect_err("sin powershell no se puede programar");
+    let err =
+        evolutivex_voice_interconnector_process::schedule_removal_with(&missing, &target, &own)
+            .expect_err("sin powershell no se puede programar");
     assert!(err.to_string().contains("no se pudo lanzar"), "{err}");
     assert!(target.join("a.txt").exists(), "el destino queda intacto");
     assert_eq!(entries(root.path()), vec!["victim".to_string()]);
 
-    let err = avi_process::schedule_removal(Path::new("C:\\"), &own)
+    let err = evolutivex_voice_interconnector_process::schedule_removal(Path::new("C:\\"), &own)
         .expect_err("un destino sin padre se rechaza");
     assert!(err.to_string().contains("directorio padre"), "{err}");
 }

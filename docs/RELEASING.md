@@ -1,6 +1,6 @@
 # Publicación de una versión (RELEASING.md)
 
-`ai-voice-interconnector` publica sus releases de forma **automática**. Al pushear un
+`evolutivex-voice-interconnector` publica sus releases de forma **automática**. Al pushear un
 tag `v*`, CircleCI ejecuta el pipeline `build-all`:
 
 1. Corre las puertas: tests, cobertura, instaladores y la política del commit
@@ -39,9 +39,9 @@ la integridad se verifica cotejando los checksums SHA-256.
   `publish-metadata`.
 - **Context `homebrew-tap`** en CircleCI. Contiene la variable
   `HOMEBREW_TAP_PAT`, un PAT fine-grained con permiso `Contents:RW` solo sobre el
-  repositorio tap público `homebrew-ai-voice-interconnector`. Lo usa solo
+  repositorio tap público `homebrew-evolutivex-voice-interconnector`. Lo usa solo
   `publish-metadata`, que en cada release crea o reescribe
-  `Casks/ai-voice-interconnector.rb` en el tap. El diseño del canal está en
+  `Casks/evolutivex-voice-interconnector.rb` en el tap. El diseño del canal está en
   [docs/DISTRIBUTION.md](DISTRIBUTION.md).
 
 ### Antes de cada corte
@@ -64,7 +64,7 @@ la integridad se verifica cotejando los checksums SHA-256.
   difiere de la del paquete NuGet.
 - **Revisiones de los modelos auditadas.** Los seis modelos fijados (el Base de
   Qwen3-TTS, los dos OPUS-MT tc-big, Parakeet, DPDFNet y Silero VAD) se descargan con
-  `ai-voice-interconnector setup` y no se empaquetan. Para incorporar una
+  `evolutivex-voice-interconnector setup` y no se empaquetan. Para incorporar una
   revisión nueva de alguno:
   1. consultar el `sha` vigente en `https://huggingface.co/api/models/<repo>`;
   2. auditar el diff de esa revisión en HuggingFace;
@@ -89,9 +89,9 @@ la integridad se verifica cotejando los checksums SHA-256.
   subirlo:
   1. editar `voice_engine` con la versión nueva, sin la `v` del tag, y
      `voice_engine_sha256` con el hash de cada archivo del `SHA256SUMS` de la
-     release, por triple de AVI: el artefacto público de Windows es el de
+     release, por triple de Voice-InterConnector: el artefacto público de Windows es el de
      `x86_64-pc-windows-gnu`, que corresponde a la clave `x86_64-pc-windows-msvc`
-     de AVI;
+     de Voice-InterConnector;
   2. `cargo xtask pins --check` y `cargo xtask bootstrap`, que vuelve a
      aprovisionar `engine-bundle/` con el paquete verificado.
 - **La publicación es irreversible.** El Release se publica directamente sobre
@@ -112,7 +112,7 @@ probar la desinstalación y, después, arrancar el bootstrap realmente en frío:
 ```bash
 cargo xtask clean --repo --dry-run             # revisar artefactos del repositorio
 cargo xtask clean --repo --yes                 # primera limpieza; no necesita binario de producto
-cargo build --package ai-voice-interconnector  # semilla para self uninstall
+cargo build --package evolutivex-voice-interconnector  # semilla para self uninstall
 cargo xtask clean --app --dry-run              # revisar el plan de desinstalación
 cargo xtask clean --app --yes                  # exigir resultado `uninstalled`, no aceptar `not_installed` como prueba
 cargo xtask clean --repo --dry-run             # retirar también la semilla compilada
@@ -188,7 +188,7 @@ Exige exit code 0 y un único objeto JSON con `ok: true`, los seis modelos
 En Windows, desde Git Bash, comprueba además que no queden cuerpos `.incomplete`:
 
 ```bash
-find "$(cygpath -u "$LOCALAPPDATA")/ai-voice-interconnector/cache/models" -name '*.incomplete' | wc -l  # debe dar 0
+find "$(cygpath -u "$LOCALAPPDATA")/evolutivex-voice-interconnector/cache/models" -name '*.incomplete' | wc -l  # debe dar 0
 ```
 
 Usa la raíz de modelos que informa la propia gate. Para validar la integración
@@ -281,7 +281,7 @@ orden:
    `ort-bundle/` en la versión fijada y lo impone con `ORT_DYLIB_PATH`; asegura
    el FFmpeg fijado en `ffmpeg-bundle/`, lo copia junto al binario de prueba y
    antepone su carpeta al `PATH`; y asegura el motor en `engine-bundle/` con
-   `QWEN3_TTS_BIN`. El corte comprueba antes que el `cargo-nextest` instalado
+   `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`. El corte comprueba antes que el `cargo-nextest` instalado
    coincide con el pin de `packaging/pins.json`. Solo exige los modelos aprovisionados
    con `cargo xtask bootstrap --models --yes`. Antes de ejecutarla, `cut`
    comprueba que el `cargo-nextest` instalado coincide con el pin de
@@ -299,7 +299,7 @@ sobrescribir y conserva el registro.
 `cut` no exige la rama `main`: esa precondición pertenece a la publicación.
 
 Los seis archivos escritos son `src/main.rs` (`VERSION`), `Cargo.toml`
-(`package.version`), `Cargo.lock` (registro de `ai-voice-interconnector`),
+(`package.version`), `Cargo.lock` (registro de `evolutivex-voice-interconnector`),
 `tests/golden/cli_version.json`, `SOURCE-OFFER.md` (cláusula de versión del aviso
 MPL-2.0 §3.2) y `CHANGELOG.md` (sección promovida desde `## [No publicado]`, más
 su entrada en el índice y su enlace de comparación). `git diff --name-only` debe
@@ -345,7 +345,7 @@ Después del push, localiza el pipeline del tag exacto —nunca `.items[0]`— y
 sigue el workflow `build-all` de ese pipeline:
 
 ```bash
-curl -s -H "Circle-Token: $CIRCLE_TOKEN"   https://circleci.com/api/v2/project/gh/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/pipeline   | jq '[.items[] | select(.vcs.tag == "vX.Y.Z") | {id, vcs}]'
+curl -s -H "Circle-Token: $CIRCLE_TOKEN"   https://circleci.com/api/v2/project/gh/EvolutiveX/Voice-InterConnector/pipeline   | jq '[.items[] | select(.vcs.tag == "vX.Y.Z") | {id, vcs}]'
 
 curl -s -H "Circle-Token: $CIRCLE_TOKEN"   https://circleci.com/api/v2/pipeline/{pipeline-id}/workflow | jq '.items[] | {name, status}'
 ```

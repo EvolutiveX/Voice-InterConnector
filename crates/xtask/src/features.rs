@@ -49,8 +49,12 @@ pub(crate) fn run(check: bool, root: Option<&Path>) -> Result<()> {
     verify_used_features_reachable(&base, &reachable)?;
     println!(
         "cadena de features coherente: {} del paquete raíz, {}",
-        avi_term::fmt::count(declared.len() as u64, "feature", "features"),
-        avi_term::fmt::count(
+        evolutivex_voice_interconnector_term::fmt::count(
+            declared.len() as u64,
+            "feature",
+            "features"
+        ),
+        evolutivex_voice_interconnector_term::fmt::count(
             reachable.len() as u64,
             "pareja alcanzable",
             "parejas alcanzables"
@@ -303,7 +307,11 @@ fn fail(errors: Vec<String>) -> Result<()> {
     }
     bail!(
         "{} en la cadena de features",
-        avi_term::fmt::count(errors.len() as u64, "divergencia", "divergencias")
+        evolutivex_voice_interconnector_term::fmt::count(
+            errors.len() as u64,
+            "divergencia",
+            "divergencias"
+        )
     )
 }
 
@@ -319,13 +327,13 @@ mod tests {
         table.insert(
             "native-stt".to_string(),
             vec![
-                "avi-stt/native-stt".to_string(),
-                "avi-daemon/native-stt".to_string(),
+                "evolutivex-voice-interconnector-stt/native-stt".to_string(),
+                "evolutivex-voice-interconnector-daemon/native-stt".to_string(),
             ],
         );
         let reachable = closure(&table, BTreeSet::new());
-        assert!(reachable.contains("avi-stt/native-stt"));
-        assert!(reachable.contains("avi-daemon/native-stt"));
+        assert!(reachable.contains("evolutivex-voice-interconnector-stt/native-stt"));
+        assert!(reachable.contains("evolutivex-voice-interconnector-daemon/native-stt"));
     }
 
     /// Un feature agregador no puede cortar la cadena: sus componentes se
@@ -335,11 +343,11 @@ mod tests {
         let mut table = BTreeMap::new();
         table.insert(
             "native-translation".to_string(),
-            vec!["avi-daemon/native-translation".to_string()],
+            vec!["evolutivex-voice-interconnector-daemon/native-translation".to_string()],
         );
         table.insert("full".to_string(), vec!["native-translation".to_string()]);
         let reachable = closure(&table, BTreeSet::new());
-        assert!(reachable.contains("avi-daemon/native-translation"));
+        assert!(reachable.contains("evolutivex-voice-interconnector-daemon/native-translation"));
     }
 
     /// Una pareja sembrada por una dependencia con `features` explícita cuenta
@@ -348,8 +356,9 @@ mod tests {
     #[test]
     fn closure_includes_dependency_seeds() {
         let table = BTreeMap::new();
-        let seeds = BTreeSet::from(["avi-lifecycle/faults".to_string()]);
-        assert!(closure(&table, seeds).contains("avi-lifecycle/faults"));
+        let seeds =
+            BTreeSet::from(["evolutivex-voice-interconnector-lifecycle/faults".to_string()]);
+        assert!(closure(&table, seeds).contains("evolutivex-voice-interconnector-lifecycle/faults"));
     }
 
     /// Una entrada `dep:` activa una dependencia opcional, no un feature, así que
@@ -359,7 +368,7 @@ mod tests {
         let mut table = BTreeMap::new();
         table.insert(
             "native-translation".to_string(),
-            vec!["dep:avi-translation".to_string()],
+            vec!["dep:evolutivex-voice-interconnector-translation".to_string()],
         );
         assert!(closure(&table, BTreeSet::new()).is_empty());
     }

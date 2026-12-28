@@ -1,35 +1,35 @@
 # Licencias de terceros (Third-Party Licenses)
 
-AI Voice-InterConnector se distribuye bajo **MPL-2.0** (ver `LICENSE` y `NOTICE`). El binario
+EvolutiveX Voice-InterConnector se distribuye bajo **MPL-2.0** (ver `LICENSE` y `NOTICE`). El binario
 Rust y su archivo de release empaquetan software de terceros bajo sus propias
 licencias. Este documento reúne los avisos de copyright y las licencias correspondientes,
 cuya preservación exigen dichas licencias al redistribuir el software.
 
 Dos regiones de este documento se **regeneran con `cargo xtask licenses`** a partir del grafo
-de dependencias que se distribuye (las dependencias normales de `ai-voice-interconnector` con
+de dependencias que se distribuye (las dependencias normales de `evolutivex-voice-interconnector` con
 `--features full`, para los cuatro targets del paquete): el **inventario**, con la licencia
 declarada por cada crate, y los **avisos**, con el texto de cada licencia, sus titulares de
 copyright y los componentes que no vienen de Cargo. La columna «Familia» del inventario es una
 normalización para agrupar; la columna «Licencia (metadato)» es el dato declarado por cada
 crate y prevalece en caso de duda. El resto del documento está escrito a mano.
 
-> Nota: los pesos de modelos no se empaquetan en el binario; van, vía `setup`, a la raíz de modelos **exclusiva de la aplicación** —`models_cache_dir()` en `crates/shared/src/paths.rs`—: `%LOCALAPPDATA%\ai-voice-interconnector\cache\models` en Windows, `~/Library/Caches/ai-voice-interconnector/models` en macOS y `$XDG_CACHE_HOME/ai-voice-interconnector/models` en Linux. La caché compartida de HuggingFace solo se usa si quien instala define `HF_HUB_CACHE` o `HF_HOME`.
+> Nota: los pesos de modelos no se empaquetan en el binario; van, vía `setup`, a la raíz de modelos **exclusiva de la aplicación** —`models_cache_dir()` en `crates/shared/src/paths.rs`—: `%LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models` en Windows, `~/Library/Caches/evolutivex-voice-interconnector/models` en macOS y `$XDG_CACHE_HOME/evolutivex-voice-interconnector/models` en Linux. La caché compartida de HuggingFace solo se usa si quien instala define `HF_HUB_CACHE` o `HF_HOME`.
 
 ---
 
 ## Modelos de voz (no empaquetados)
 
 Los **pesos del modelo** no se empaquetan en el binario: se descargan a la raíz de modelos
-exclusiva de la aplicación mediante `ai-voice-interconnector setup`. Se listan por
+exclusiva de la aplicación mediante `evolutivex-voice-interconnector setup`. Se listan por
 completitud.
 
 | Modelo | Licencia (verificada en el origen) | Fuente |
 |--------|--------------------------------------|--------|
-| `CristianRojaas/qwen3-tts-12hz-0.6b-base` (síntesis de voz; copia sin cambios de Qwen3-TTS 0.6B Base, de Qwen, Alibaba Cloud) | **Apache-2.0** | <https://huggingface.co/CristianRojaas/qwen3-tts-12hz-0.6b-base>; origen: <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base> |
-| `CristianRojaas/parakeet-tdt-0.6b-v3-onnx-int8` (reconocimiento de voz: Parakeet TDT 0.6B v3 int8, ONNX; derivado de la exportación ONNX de istupakov) | **CC-BY-4.0** | <https://huggingface.co/CristianRojaas/parakeet-tdt-0.6b-v3-onnx-int8>; origen: <https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3>, <https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx> |
-| `CristianRojaas/dpdfnet2-48khz-hr-f16` (limpieza de ruido; pesos de DPDFNet, de Ceva-IP, convertidos de ONNX a `safetensors` con las matrices en 16 bits) | **Apache-2.0** | <https://huggingface.co/CristianRojaas/dpdfnet2-48khz-hr-f16>; origen: <https://huggingface.co/Ceva-IP/DPDFNet> |
-| `CristianRojaas/silero-vad-v6.3-onnx` (detección de voz; copia sin cambios de Silero VAD v6.3, de Silero Team) | **MIT** | <https://huggingface.co/CristianRojaas/silero-vad-v6.3-onnx>; origen: <https://github.com/snakers4/silero-vad> |
-| `CristianRojaas/opus-mt-tc-big-es-en-ct2-int8` / `CristianRojaas/opus-mt-tc-big-en-es-ct2-int8` (traducción; derivados int8 de OPUS-MT tc-big de Tatoeba-MT) | **CC-BY-4.0** | <https://huggingface.co/CristianRojaas/opus-mt-tc-big-es-en-ct2-int8>, <https://huggingface.co/CristianRojaas/opus-mt-tc-big-en-es-ct2-int8>; origen: <https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-cat_oci_spa-en>, <https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-es> |
+| `EvolutiveX/qwen3-tts-12hz-0.6b-base` (síntesis de voz; copia sin cambios de Qwen3-TTS 0.6B Base, de Qwen, Alibaba Cloud) | **Apache-2.0** | <https://huggingface.co/EvolutiveX/qwen3-tts-12hz-0.6b-base>; origen: <https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base> |
+| `EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8` (reconocimiento de voz: Parakeet TDT 0.6B v3 int8, ONNX; derivado de la exportación ONNX de istupakov) | **CC-BY-4.0** | <https://huggingface.co/EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8>; origen: <https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3>, <https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx> |
+| `EvolutiveX/dpdfnet2-48khz-hr-f16` (limpieza de ruido; pesos de DPDFNet, de Ceva-IP, convertidos de ONNX a `safetensors` con las matrices en 16 bits) | **Apache-2.0** | <https://huggingface.co/EvolutiveX/dpdfnet2-48khz-hr-f16>; origen: <https://huggingface.co/Ceva-IP/DPDFNet> |
+| `EvolutiveX/silero-vad-v6.3-onnx` (detección de voz; copia sin cambios de Silero VAD v6.3, de Silero Team) | **MIT** | <https://huggingface.co/EvolutiveX/silero-vad-v6.3-onnx>; origen: <https://github.com/snakers4/silero-vad> |
+| `EvolutiveX/opus-mt-tc-big-es-en-ct2-int8` / `EvolutiveX/opus-mt-tc-big-en-es-ct2-int8` (traducción; derivados int8 de OPUS-MT tc-big de Tatoeba-MT) | **CC-BY-4.0** | <https://huggingface.co/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8>, <https://huggingface.co/EvolutiveX/opus-mt-tc-big-en-es-ct2-int8>; origen: <https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-cat_oci_spa-en>, <https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-es> |
 
 ---
 
@@ -92,8 +92,8 @@ construcción del motor y la descarga de modelos se documentan en `docs/BUILD.md
   (`vendor/onednn-src-0.1.15/oneDNN/LICENSE` y
   `vendor/onednn-src-0.1.15/oneDNN/THIRD-PARTY-PROGRAMS`), modificada para pedir
   la librería estándar de C++ y el runtime OpenMP de GNU que oneDNN usa según
-  el contrato `avi-link-runtimes.txt` que escribe un script de CMake propio
-  (`vendor/onednn-src-0.1.15/avi-link-runtimes.cmake`), como indican
+  el contrato `link-runtimes.txt` que escribe un script de CMake propio
+  (`vendor/onednn-src-0.1.15/link-runtimes.cmake`), como indican
   `CXXSTDLIB_<target>` y `GOMPLIB_<target>`.
 
 ---
@@ -782,7 +782,7 @@ Public License instead of this License.  But first, please read
 ## Inventario de las dependencias distribuidas
 
 <!-- inventario:inicio -->
-Generado desde el grafo de dependencias distribuidas (423 paquetes resueltos, 396 crates únicos): dependencias normales de `ai-voice-interconnector` con `--features full`, para los triples de `packaging/bundle-manifest.json`, sin dependencias de desarrollo ni de compilación.
+Generado desde el grafo de dependencias distribuidas (423 paquetes resueltos, 396 crates únicos): dependencias normales de `evolutivex-voice-interconnector` con `--features full`, para los triples de `packaging/bundle-manifest.json`, sin dependencias de desarrollo ni de compilación.
 Resumen por familia (paquetes resueltos): Apache-2.0 21, BSD 3, CDLA-Permissive-2.0 1, ISC 3, MIT 355, MPL-2.0 16, Unicode-3.0 18, Zlib 6.
 
 | Paquete | Versión | Licencia (metadato) | Familia |
@@ -1212,7 +1212,7 @@ Resumen por familia (paquetes resueltos): Apache-2.0 21, BSD 3, CDLA-Permissive-
 | `zopfli` | 0.8.3 | Apache-2.0 | Apache-2.0 |
 <!-- inventario:fin -->
 
-> `ai-voice-interconnector` y los crates `avi-*` son crates locales del proyecto (MPL-2.0) y no se inventarían.
+> `evolutivex-voice-interconnector` y los crates `evolutivex-voice-interconnector-*` son crates locales del proyecto (MPL-2.0) y no se inventarían.
 
 ---
 
@@ -1225,19 +1225,19 @@ Generado desde los archivos de licencia de los crates distribuidos y de los comp
 
 | Componente | Plataformas | Licencia | Archivos del paquete | Nota |
 |------------|-------------|----------|----------------------|------|
-| AI Voice-InterConnector | todas | MPL-2.0 | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | El ejecutable enlaza los crates de la sección de inventario. |
-| Runtime de GCC enlazado en el ejecutable (libgomp y libstdc++) | Linux x64, Linux ARM64 | GPL-3.0-or-later WITH GCC-exception-3.1 | `ai-voice-interconnector` | Enlazado estáticamente desde el gcc-toolset de la imagen de build. |
+| EvolutiveX Voice-InterConnector | todas | MPL-2.0 | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | El ejecutable enlaza los crates de la sección de inventario. |
+| Runtime de GCC enlazado en el ejecutable (libgomp y libstdc++) | Linux x64, Linux ARM64 | GPL-3.0-or-later WITH GCC-exception-3.1 | `evolutivex-voice-interconnector` | Enlazado estáticamente desde el gcc-toolset de la imagen de build. |
 | ONNX Runtime | todas | MIT | `onnxruntime.dll`, `libonnxruntime.so`, `libonnxruntime.dylib` | Librería oficial de Microsoft, con el aviso de terceros que ella misma publica. |
 | Runtime de Visual C++ | Windows x64 | LicenseRef-Microsoft-VC-Redistributable | `vcruntime140.dll`, `vcruntime140_1.dll`, `msvcp140.dll`, `msvcp140_1.dll`, `vcomp140.dll` | Archivos redistribuibles del Visual C++ Redistributable, propiedad de Microsoft, tomados del redist de la toolchain MSVC que compila el paquete; los términos de «Distributable Code» de la licencia de Visual Studio permiten desplegarlos junto a la aplicación y siguen aplicándose a estos archivos. |
 | FFmpeg | todas | GPL-3.0-or-later | `ffmpeg.exe`, `ffmpeg` | Ejecutable independiente que la aplicación invoca como proceso; sus fuentes se ofrecen en SOURCE-OFFER.md. |
 | EvolutiveX Voice Engine | todas | LicenseRef-EvolutiveX-Voice-Engine | `evolutivex-voice-engine.exe`, `evolutivex-voice-engine` | Motor TTS, ejecutable independiente que la aplicación invoca como proceso. Se reproducen literales los tres documentos del paquete de la release fijada en `packaging/pins.json`: su `LICENSE`, su `NOTICE`, con el aviso MIT del motor C del que se portó y dónde obtener el código de sus componentes MPL-2.0, y su `THIRD-PARTY-LICENSES.md`, con las licencias de todo lo que el binario de cada target enlaza. Su licencia permite redistribuirlo sin modificar, y su código no se publica. |
-| CTranslate2 y oneDNN (fuentes incluidas en crates vendorizados) | todas | MIT AND Apache-2.0 | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | Enlazadas estáticamente en el ejecutable a través de `ct2rs` y `onednn-src`. |
-| Preact (interfaz gráfica) | todas | MIT | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | Framework de la interfaz web: su código compilado viaja dentro del ejecutable principal con la feature `app` y el daemon lo sirve desde `/app/`. |
-| wavesurfer.js (línea temporal de la revisión) | todas | BSD-3-Clause | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | Widget de forma de onda de la pantalla de revisión: su código compilado viaja dentro del ejecutable principal con la feature `app`. |
-| Código de terceros incluido en CTranslate2 | todas | MIT | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | spdlog (registro) y BS::thread_pool (hilos de CPU), compilados dentro de CTranslate2. |
-| Código de terceros de CTranslate2 para x86_64 | Windows x64, Linux x64 | Apache-2.0 AND MIT AND Zlib AND BSD-2-Clause | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | cpu_features (detección de CPU) y las funciones matemáticas AVX y AVX-512 (`avx_mathfun.h`, `avx512_mathfun.h` de SIMD_Utils). |
-| Código de terceros de CTranslate2 para ARM64 | Linux ARM64, macOS ARM64 | Zlib | `ai-voice-interconnector` | Funciones matemáticas NEON (`neon_mathfun.h`). |
-| Código de terceros incluido en SentencePiece | todas | Apache-2.0 AND BSD-3-Clause AND MIT | `ai-voice-interconnector.exe`, `ai-voice-interconnector` | Abseil, Darts-clone, esaxx y protobuf-lite, que `sentencepiece-sys` compila desde sus fuentes y enlaza estáticamente en el ejecutable. |
+| CTranslate2 y oneDNN (fuentes incluidas en crates vendorizados) | todas | MIT AND Apache-2.0 | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | Enlazadas estáticamente en el ejecutable a través de `ct2rs` y `onednn-src`. |
+| Preact (interfaz gráfica) | todas | MIT | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | Framework de la interfaz web: su código compilado viaja dentro del ejecutable principal con la feature `app` y el daemon lo sirve desde `/app/`. |
+| wavesurfer.js (línea temporal de la revisión) | todas | BSD-3-Clause | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | Widget de forma de onda de la pantalla de revisión: su código compilado viaja dentro del ejecutable principal con la feature `app`. |
+| Código de terceros incluido en CTranslate2 | todas | MIT | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | spdlog (registro) y BS::thread_pool (hilos de CPU), compilados dentro de CTranslate2. |
+| Código de terceros de CTranslate2 para x86_64 | Windows x64, Linux x64 | Apache-2.0 AND MIT AND Zlib AND BSD-2-Clause | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | cpu_features (detección de CPU) y las funciones matemáticas AVX y AVX-512 (`avx_mathfun.h`, `avx512_mathfun.h` de SIMD_Utils). |
+| Código de terceros de CTranslate2 para ARM64 | Linux ARM64, macOS ARM64 | Zlib | `evolutivex-voice-interconnector` | Funciones matemáticas NEON (`neon_mathfun.h`). |
+| Código de terceros incluido en SentencePiece | todas | Apache-2.0 AND BSD-3-Clause AND MIT | `evolutivex-voice-interconnector.exe`, `evolutivex-voice-interconnector` | Abseil, Darts-clone, esaxx y protobuf-lite, que `sentencepiece-sys` compila desde sus fuentes y enlaza estáticamente en el ejecutable. |
 
 ### Texto 1: Apache-2.0
 
@@ -5581,7 +5581,7 @@ Titulares:
 
 - (c) under Patent Claims infringed by Covered Software in the absence of
 
-Aplica a: AI Voice-InterConnector, `audio_thread_priority` 0.35.1, `colored` 3.1.1, `symphonia-bundle-flac` 0.6.1, `symphonia-bundle-mp3` 0.6.1, `symphonia-codec-aac` 0.6.1, `symphonia-codec-alac` 0.6.1, `symphonia-codec-pcm` 0.6.1, `symphonia-codec-vorbis` 0.6.1, `symphonia-common` 0.6.1, `symphonia-core` 0.6.1, `symphonia-format-isomp4` 0.6.1, `symphonia-format-ogg` 0.6.1, `symphonia-format-riff` 0.6.1, `symphonia-metadata` 0.6.1, `symphonia` 0.6.1.
+Aplica a: EvolutiveX Voice-InterConnector, `audio_thread_priority` 0.35.1, `colored` 3.1.1, `symphonia-bundle-flac` 0.6.1, `symphonia-bundle-mp3` 0.6.1, `symphonia-codec-aac` 0.6.1, `symphonia-codec-alac` 0.6.1, `symphonia-codec-pcm` 0.6.1, `symphonia-codec-vorbis` 0.6.1, `symphonia-common` 0.6.1, `symphonia-core` 0.6.1, `symphonia-format-isomp4` 0.6.1, `symphonia-format-ogg` 0.6.1, `symphonia-format-riff` 0.6.1, `symphonia-metadata` 0.6.1, `symphonia` 0.6.1.
 
 ```text
 Mozilla Public License Version 2.0
@@ -15228,7 +15228,7 @@ cargo xtask licenses --check  # verifica sincronía completa
 
 El generador reescribe solo las regiones entre los marcadores `<!-- inventario:inicio -->` y
 `<!-- inventario:fin -->`, y entre `<!-- avisos:inicio -->` y `<!-- avisos:fin -->`, a partir del
-grafo de dependencias normales de `ai-voice-interconnector` con `--features full` para los
+grafo de dependencias normales de `evolutivex-voice-interconnector` con `--features full` para los
 triples de `packaging/bundle-manifest.json`. El inventario tiene una fila por versión resuelta,
 con su licencia declarada, el conteo y el resumen por familia. Los avisos reproducen el texto
 de cada licencia que exige la expresión SPDX del crate (`AND` los exige todos; en `OR` se elige

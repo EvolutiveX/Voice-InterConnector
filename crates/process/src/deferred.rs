@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use avi_shared::OwnerToken;
+use evolutivex_voice_interconnector_shared::OwnerToken;
 
 use crate::{Scheduling, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};
 
@@ -60,16 +60,16 @@ const START_GRACE: Duration = Duration::from_millis(1000);
 /// Intervalo de sondeo del arranque del script.
 const START_POLL: Duration = Duration::from_millis(25);
 
-/// Script del limpiador. Estático: recibe `AVI_REMOVAL_TARGET`,
-/// `AVI_REMOVAL_PID` y `AVI_REMOVAL_START` (FILETIME decimal) por entorno.
+/// Script del limpiador. Estático: recibe `EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_TARGET`,
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_PID` y `EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_START` (FILETIME decimal) por entorno.
 ///
 /// Sin comillas dobles ni saltos de línea significativos, para que la línea de
 /// comandos de `-Command` no necesite escapes.
 const REMOVAL_SCRIPT: &str = "\
 $ErrorActionPreference = 'Stop'; \
-$target = $env:AVI_REMOVAL_TARGET; \
-$waitPid = [int]$env:AVI_REMOVAL_PID; \
-$waitStart = [long]$env:AVI_REMOVAL_START; \
+$target = $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_TARGET; \
+$waitPid = [int]$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_PID; \
+$waitStart = [long]$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_START; \
 while ($true) { \
   $p = Get-Process -Id $waitPid -ErrorAction SilentlyContinue; \
   if ($null -eq $p) { break }; \
@@ -145,9 +145,15 @@ pub fn schedule_removal_with(
                 "-Command",
                 REMOVAL_SCRIPT,
             ])
-            .env("AVI_REMOVAL_TARGET", target)
-            .env("AVI_REMOVAL_PID", wait.pid().to_string())
-            .env("AVI_REMOVAL_START", start.to_string())
+            .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_TARGET", target)
+            .env(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_PID",
+                wait.pid().to_string(),
+            )
+            .env(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_START",
+                start.to_string(),
+            )
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())

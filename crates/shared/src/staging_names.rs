@@ -23,7 +23,7 @@
 //!   `.staging-<token>-<nombre>`.
 //! - [`install_staging`]: directorio donde se descarga y extrae un bundle,
 //!   hermano del directorio de programa,
-//!   `.ai-voice-interconnector-staging-<token>-<etiqueta>`.
+//!   `.evolutivex-voice-interconnector-staging-<token>-<etiqueta>`.
 //! - [`parked`]: directorio donde una sustitución aparca el contenido anterior,
 //!   dentro del directorio de programa, `.old-<token>-<único>`.
 //!
@@ -104,7 +104,7 @@ pub mod voice_staging {
 }
 
 /// Directorio de descarga y extracción de un bundle, hermano del directorio de
-/// programa: `.ai-voice-interconnector-staging-<token>-<etiqueta>`.
+/// programa: `.evolutivex-voice-interconnector-staging-<token>-<etiqueta>`.
 pub mod install_staging {
     use super::*;
 
@@ -252,7 +252,7 @@ mod tests {
         let name = install_staging::name("update-0.24.0", &owner);
         assert_eq!(
             name,
-            ".ai-voice-interconnector-staging-4242-abc123-update-0.24.0"
+            ".evolutivex-voice-interconnector-staging-4242-abc123-update-0.24.0"
         );
         assert_eq!(install_staging::owner_of(&name), Some(owner));
     }
@@ -263,12 +263,12 @@ mod tests {
     fn install_staging_owner_rejects_other_names() {
         for bad in [
             "",
-            ".ai-voice-interconnector-staging-",
-            ".ai-voice-interconnector-staging-aB3dE9",
-            ".ai-voice-interconnector-staging-0123456789abcdef0123456789abcdef",
-            ".ai-voice-interconnector-staging-4242-abc-",
-            ".ai-voice-interconnector-staging-4242-ABC-x",
-            "ai-voice-interconnector-staging-4242-abc-x",
+            ".evolutivex-voice-interconnector-staging-",
+            ".evolutivex-voice-interconnector-staging-aB3dE9",
+            ".evolutivex-voice-interconnector-staging-0123456789abcdef0123456789abcdef",
+            ".evolutivex-voice-interconnector-staging-4242-abc-",
+            ".evolutivex-voice-interconnector-staging-4242-ABC-x",
+            "evolutivex-voice-interconnector-staging-4242-abc-x",
         ] {
             assert_eq!(
                 install_staging::owner_of(bad),

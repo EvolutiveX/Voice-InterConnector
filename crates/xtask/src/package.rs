@@ -28,8 +28,8 @@
 //! versión, hash, montaje, compresión) es puro o solo toca temporales.
 
 use anyhow::{anyhow, bail, Result};
-use avi_shared::manifest::{parse_manifest_text, BundleTarget};
-use avi_shared::pins::{self, Pins};
+use evolutivex_voice_interconnector_shared::manifest::{parse_manifest_text, BundleTarget};
+use evolutivex_voice_interconnector_shared::pins::{self, Pins};
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::io::Seek;
@@ -121,16 +121,16 @@ pub(crate) const VSWHERE_PATH: &str =
 
 /// Une un fragmento del manifiesto (siempre con `/`) con una raíz, con el
 /// separador de la plataforma. La partición vive en
-/// `avi_shared::manifest::relative_path`, la única definición.
+/// `evolutivex_voice_interconnector_shared::manifest::relative_path`, la única definición.
 fn relative_path(root: &Path, relative: &str) -> PathBuf {
-    root.join(avi_shared::manifest::relative_path(relative))
+    root.join(evolutivex_voice_interconnector_shared::manifest::relative_path(relative))
 }
 
 /// Triple del host según la tabla de targets soportados, derivado de la plataforma de
 /// compilación (este binario siempre corre donde se compiló).
 pub(crate) fn host_triple() -> Result<&'static str> {
     let (arch, os) = (std::env::consts::ARCH, std::env::consts::OS);
-    avi_shared::target::triple_for_platform(arch, os).ok_or_else(|| {
+    evolutivex_voice_interconnector_shared::target::triple_for_platform(arch, os).ok_or_else(|| {
         anyhow!(
             "la plataforma de este host ({arch}-{os}) no está soportada: no existe el motor de voz para ella"
         )
@@ -138,10 +138,10 @@ pub(crate) fn host_triple() -> Result<&'static str> {
 }
 
 /// Nombre convencional del archivo de release, el que fija la tabla de targets
-/// de `avi_shared::target`: `ai-voice-interconnector-<ver>-<arch>-<os>.<ext>`,
+/// de `evolutivex_voice_interconnector_shared::target`: `evolutivex-voice-interconnector-<ver>-<arch>-<os>.<ext>`,
 /// sin la `v` del tag.
 pub(crate) fn release_asset_name(triple: &str, version: &str) -> Result<String> {
-    avi_shared::target::release_asset_name(triple, version)
+    evolutivex_voice_interconnector_shared::target::release_asset_name(triple, version)
         .ok_or_else(|| anyhow!("triple no soportado: {triple}"))
 }
 
@@ -387,9 +387,9 @@ fn ffmpeg_buildconf(binary: &Path) -> Result<String> {
     Ok(text)
 }
 
-/// Triple con el que el motor publica su paquete para el target de AVI: el
+/// Triple con el que el motor publica su paquete para el target de Voice-InterConnector: el
 /// motor solo compila el binario de Windows con host GNU, así que el target
-/// MSVC de AVI consume el artefacto `x86_64-pc-windows-gnu`; el resto coincide.
+/// MSVC de Voice-InterConnector consume el artefacto `x86_64-pc-windows-gnu`; el resto coincide.
 fn engine_triple(triple: &str) -> Result<&'static str> {
     match triple {
         "x86_64-pc-windows-msvc" => Ok("x86_64-pc-windows-gnu"),
@@ -400,7 +400,7 @@ fn engine_triple(triple: &str) -> Result<&'static str> {
     }
 }
 
-/// Archivo y URL de descarga del motor TTS para el target de AVI. El release
+/// Archivo y URL de descarga del motor TTS para el target de Voice-InterConnector. El release
 /// publica un `.zip` por target de Windows y un `.tar.gz` por los de Linux y
 /// macOS, con la versión y el triple del motor en el nombre.
 pub(crate) fn engine_download(triple: &str, version: &str) -> Result<(String, String)> {
@@ -452,7 +452,7 @@ pub(crate) fn engine_binary_name(triple: &str) -> Result<&'static str> {
 fn verify_sha256(path: &Path, expected: &str) -> Result<()> {
     let bytes = std::fs::read(path)
         .map_err(|e| anyhow::anyhow!("no se pudo leer {}: {e}", path.display()))?;
-    let actual = avi_store::sha256_hex(&bytes);
+    let actual = evolutivex_voice_interconnector_store::sha256_hex(&bytes);
     if actual != expected {
         bail!(
             "el SHA-256 de {} no coincide con el fijado en packaging/pins.json (esperado {expected}, obtenido {actual})",
@@ -627,7 +627,7 @@ fn https_request(
 }
 
 /// Archivos de aviso de ONNX Runtime que el paquete NuGet trae en su raíz y que el
-/// paquete de AVI reproduce desde `packaging/notices/onnxruntime-<versión>/`.
+/// paquete de Voice-InterConnector reproduce desde `packaging/notices/onnxruntime-<versión>/`.
 const ORT_NOTICE_FILES: [&str; 2] = ["LICENSE", "ThirdPartyNotices.txt"];
 
 /// Directorio con las copias versionadas de los avisos de la versión fijada de ONNX Runtime.
@@ -1336,7 +1336,7 @@ fn build_args(cargo_args: &[String]) -> Vec<String> {
         "build",
         "--release",
         "--package",
-        "ai-voice-interconnector",
+        "evolutivex-voice-interconnector",
         "--features",
         "full",
         "--locked",
@@ -1375,7 +1375,7 @@ fn locate_sources(root: &Path) -> Result<Sources> {
     let binary = root
         .join("target")
         .join("release")
-        .join(format!("ai-voice-interconnector{exe_suffix}"));
+        .join(format!("evolutivex-voice-interconnector{exe_suffix}"));
     if !binary.is_file() {
         bail!("binario no encontrado tras compilar: {}", binary.display());
     }
@@ -1400,7 +1400,7 @@ fn check_version_json(raw: &str, version: &str, schema_version: &str) -> Result<
     let value: serde_json::Value = serde_json::from_str(raw)
         .map_err(|e| anyhow::anyhow!("`version --json` no es JSON válido ({e}): {raw}"))?;
     for (field, expected) in [
-        ("name", "ai-voice-interconnector"),
+        ("name", "evolutivex-voice-interconnector"),
         ("version", version),
         ("schema_version", schema_version),
     ] {
@@ -1439,8 +1439,14 @@ fn smoke_binary(binary: &Path, version: &str) -> Result<()> {
     let run = |args: &[&str]| -> Result<std::process::Output> {
         std::process::Command::new(binary)
             .args(args)
-            .env("AVI_DATA_DIR", state.path().join("data"))
-            .env("AVI_CACHE_DIR", state.path().join("cache"))
+            .env(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+                state.path().join("data"),
+            )
+            .env(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+                state.path().join("cache"),
+            )
             .output()
             .map_err(|e| anyhow::anyhow!("no se pudo ejecutar {}: {e}", binary.display()))
     };
@@ -1460,7 +1466,7 @@ fn smoke_binary(binary: &Path, version: &str) -> Result<()> {
     check_version_json(
         &succeed(&["version", "--json"])?,
         version,
-        avi_core::json_emitter::CLI_SCHEMA_VERSION,
+        evolutivex_voice_interconnector_core::json_emitter::CLI_SCHEMA_VERSION,
     )?;
     check_voice_list_json(&succeed(&["--json", "voice", "list"])?)?;
     succeed(&["speech", "denoise", "--help"])?;
@@ -1770,12 +1776,12 @@ mod tests {
     const FIXTURE_MANIFEST: &str = r#"{
         "targets": {
             "x86_64-pc-windows-msvc": {
-                "executable": "ai-voice-interconnector.exe",
-                "required": ["ai-voice-interconnector.exe", "LICENSE", "onnxruntime.dll", "ffmpeg.exe", "evolutivex-voice-engine.exe"]
+                "executable": "evolutivex-voice-interconnector.exe",
+                "required": ["evolutivex-voice-interconnector.exe", "LICENSE", "onnxruntime.dll", "ffmpeg.exe", "evolutivex-voice-engine.exe"]
             },
             "x86_64-unknown-linux-gnu": {
-                "executable": "ai-voice-interconnector",
-                "required": ["ai-voice-interconnector", "LICENSE", "libonnxruntime.so", "ffmpeg", "evolutivex-voice-engine"]
+                "executable": "evolutivex-voice-interconnector",
+                "required": ["evolutivex-voice-interconnector", "LICENSE", "libonnxruntime.so", "ffmpeg", "evolutivex-voice-engine"]
             }
         }
     }"#;
@@ -1891,7 +1897,7 @@ mod tests {
             "build",
             "--release",
             "--package",
-            "ai-voice-interconnector",
+            "evolutivex-voice-interconnector",
             "--features",
             "full",
             "--locked",
@@ -1908,14 +1914,17 @@ mod tests {
     /// es JSON.
     #[test]
     fn version_json_contract() {
-        let ok = r#"{"name":"ai-voice-interconnector","version":"0.46.1","schema_version":"6"}"#;
+        let ok =
+            r#"{"name":"evolutivex-voice-interconnector","version":"0.46.1","schema_version":"6"}"#;
         check_version_json(ok, "0.46.1", "6").unwrap();
         let stale = check_version_json(&ok.replace("0.46.1", "0.45.2"), "0.46.1", "6");
         assert!(stale.unwrap_err().to_string().contains("version"));
         let schema = check_version_json(ok, "0.46.1", "7");
         assert!(schema.unwrap_err().to_string().contains("schema_version"));
         assert!(check_version_json(r#"{"version":"0.46.1"}"#, "0.46.1", "6").is_err());
-        assert!(check_version_json("ai-voice-interconnector 0.46.1", "0.46.1", "6").is_err());
+        assert!(
+            check_version_json("evolutivex-voice-interconnector 0.46.1", "0.46.1", "6").is_err()
+        );
     }
 
     /// `voice list --json` pasa solo si registra `default`.
@@ -1932,19 +1941,19 @@ mod tests {
         let cases = [
             (
                 "x86_64-pc-windows-msvc",
-                "ai-voice-interconnector-0.24.0-x86_64-windows.zip",
+                "evolutivex-voice-interconnector-0.24.0-x86_64-windows.zip",
             ),
             (
                 "x86_64-unknown-linux-gnu",
-                "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz",
+                "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz",
             ),
             (
                 "aarch64-unknown-linux-gnu",
-                "ai-voice-interconnector-0.24.0-arm64-linux.tar.gz",
+                "evolutivex-voice-interconnector-0.24.0-arm64-linux.tar.gz",
             ),
             (
                 "aarch64-apple-darwin",
-                "ai-voice-interconnector-0.24.0-arm64-macos.tar.gz",
+                "evolutivex-voice-interconnector-0.24.0-arm64-macos.tar.gz",
             ),
         ];
         for (triple, name) in cases {
@@ -2573,7 +2582,7 @@ mod tests {
         let base = base_guard.path().to_path_buf();
         let stage = base.join("stage");
         std::fs::create_dir_all(&stage).unwrap();
-        std::fs::write(stage.join("ai-voice-interconnector"), b"bin").unwrap();
+        std::fs::write(stage.join("evolutivex-voice-interconnector"), b"bin").unwrap();
         std::fs::write(stage.join("LICENSE"), b"lic").unwrap();
         std::fs::write(stage.join("evolutivex-voice-engine"), b"motor").unwrap();
         let first = base.join("first.tar.gz");
@@ -2603,8 +2612,8 @@ mod tests {
             names,
             [
                 "LICENSE",
-                "ai-voice-interconnector",
-                "evolutivex-voice-engine"
+                "evolutivex-voice-engine",
+                "evolutivex-voice-interconnector"
             ]
         );
     }
@@ -2615,7 +2624,7 @@ mod tests {
     #[test]
     fn uncompressed_destination_follows_flat() {
         let out = Path::new("/tmp/salida");
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
         let stem = asset.trim_end_matches(".tar.gz").to_string();
         assert_eq!(uncompressed_dest(out, asset, false), out.join(&stem));
         assert_eq!(uncompressed_dest(out, asset, true), out.to_path_buf());
@@ -2749,7 +2758,7 @@ mod tests {
         assert!(!engine.unwrap());
     }
 
-    /// Nombre y URL del paquete del motor para cada target de AVI: el de
+    /// Nombre y URL del paquete del motor para cada target de Voice-InterConnector: el de
     /// Windows es el artefacto GNU (es el único que el motor publica), el
     /// resto conserva su triple, y solo Windows usa `.zip`.
     #[test]

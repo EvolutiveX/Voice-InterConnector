@@ -37,7 +37,7 @@ use crate::channel::{self, Channel};
 use crate::cleanup;
 use crate::receipt::{self, InstallReceipt, PathIntegration};
 use crate::recovery::{self, Roots as RecoveryRoots};
-use avi_shared::cpu::UnsupportedCpu;
+use evolutivex_voice_interconnector_shared::cpu::UnsupportedCpu;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -271,7 +271,7 @@ pub fn report(env: &Env, exe: &Path, product_version: &str) -> Report {
             pending,
             path,
             models,
-            cpu: avi_shared::cpu::ensure_supported(),
+            cpu: evolutivex_voice_interconnector_shared::cpu::ensure_supported(),
         },
     )
 }
@@ -370,7 +370,10 @@ fn report_from_state(product_version: &str, roots: &cleanup::Roots, state: Repor
         "cpu",
         cpu.is_ok(),
         match &cpu {
-            Ok(()) => format!("tiene {}", avi_shared::cpu::required_names()),
+            Ok(()) => format!(
+                "tiene {}",
+                evolutivex_voice_interconnector_shared::cpu::required_names()
+            ),
             Err(error) => error.to_string(),
         },
     );
@@ -453,7 +456,9 @@ fn pending_detail(pending: &Pending) -> String {
         groups
             .iter()
             .filter(|(n, _, _)| *n > 0)
-            .map(|(n, singular, plural)| avi_term::fmt::count(*n as u64, singular, plural)),
+            .map(|(n, singular, plural)| {
+                evolutivex_voice_interconnector_term::fmt::count(*n as u64, singular, plural)
+            }),
     );
     format!("restos por recoger: {}", parts.join(", "))
 }
@@ -672,17 +677,22 @@ fn models(roots: &cleanup::Roots) -> Models {
     // El almacén se ancla en la raíz que describe el reporte, no en la del
     // usuario: la fila `root` y los indicadores de provisión tienen que hablar
     // del mismo árbol.
-    let store = avi_store::ModelStore::at(roots.effective_models_dir().to_path_buf());
+    let store = evolutivex_voice_interconnector_store::ModelStore::at(
+        roots.effective_models_dir().to_path_buf(),
+    );
     models_with(roots, &store)
 }
 
 /// Clasifica cada pin: ausente (`missing`), presente pero con algún fichero que
 /// no coincide con su blob (`corrupt`) o íntegro (`provisioned`).
-fn models_with(roots: &cleanup::Roots, store: &avi_store::ModelStore) -> Models {
+fn models_with(
+    roots: &cleanup::Roots,
+    store: &evolutivex_voice_interconnector_store::ModelStore,
+) -> Models {
     let mut provisioned = Vec::new();
     let mut missing = Vec::new();
     let mut corrupt = Vec::new();
-    for pin in avi_shared::paths::MODEL_REVISIONS {
+    for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
         if !store.is_provisioned(pin.name) {
             missing.push(pin.name.to_string());
         } else if store.verify_integrity(pin.name).is_ok() {
@@ -709,13 +719,13 @@ fn display_all(paths: &[PathBuf]) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::test_support::{scratch, write_file, Scratch};
-    use avi_store::test_support::seed_model;
+    use evolutivex_voice_interconnector_store::test_support::seed_model;
 
     /// Sandbox con dueño: el `Scratch` devuelto se borra al soltarse, también si la prueba falla.
     fn env(tag: &str) -> (Scratch, Env) {
         let root = scratch(&format!("doctor-{tag}"));
         let roots = cleanup::Roots {
-            program_dir: root.join("opt/ai-voice-interconnector"),
+            program_dir: root.join("opt/evolutivex-voice-interconnector"),
             data_dir: root.join("data"),
             cache_container: root.join("cache"),
             app_container: None,
@@ -751,7 +761,7 @@ mod tests {
         write_file(&temp_file, "no es un directorio");
         env.roots.scratch_root = temp_file.clone();
 
-        let report = report(&env, Path::new("ai-voice-interconnector"), "0.0.0");
+        let report = report(&env, Path::new("evolutivex-voice-interconnector"), "0.0.0");
         assert_eq!(
             report.pending.unreadable,
             vec![temp_file.display().to_string()]
@@ -901,7 +911,7 @@ mod tests {
                 models: Models {
                     root: env.roots.models_dir.clone(),
                     shared_root: false,
-                    provisioned: avi_shared::paths::MODEL_REVISIONS
+                    provisioned: evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS
                         .iter()
                         .map(|pin| pin.name.to_string())
                         .collect(),
@@ -949,21 +959,23 @@ mod tests {
         // El snapshot se escribe con el contrato completo del pin: solo con el peso
         // del modelo no acreditaría provisión, porque el contrato incluye también
         // el codificador de habla.
-        seed_model(&env.roots.models_dir, avi_shared::paths::CLONING_MODEL);
+        seed_model(
+            &env.roots.models_dir,
+            evolutivex_voice_interconnector_shared::paths::CLONING_MODEL,
+        );
 
         let report = report(&env, &env.roots.program_dir.join(exe_name()), "0.24.0");
 
         assert!(
-            report
-                .models
-                .provisioned
-                .contains(&avi_shared::paths::CLONING_MODEL.to_string()),
+            report.models.provisioned.contains(
+                &evolutivex_voice_interconnector_shared::paths::CLONING_MODEL.to_string()
+            ),
             "el modelo de clonación figura provisionado en la raíz que describe el reporte"
         );
     }
 
     fn set_all_models(env: &Env) {
-        for pin in avi_shared::paths::MODEL_REVISIONS {
+        for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
             seed_model(&env.roots.models_dir, pin.name);
         }
     }
@@ -1004,15 +1016,17 @@ mod tests {
         let (_scratch, mut env) = env("models-cloning");
         env.roots.models_dir = env.roots.cache_container.join(crate::MODELS_SUBDIR);
         set_all_models(&env);
-        let base = avi_shared::paths::ModelPin::named(avi_shared::paths::CLONING_MODEL)
-            .expect("el modelo Base tiene pin");
+        let base = evolutivex_voice_interconnector_shared::paths::ModelPin::named(
+            evolutivex_voice_interconnector_shared::paths::CLONING_MODEL,
+        )
+        .expect("el modelo Base tiene pin");
         std::fs::remove_dir_all(env.roots.models_dir.join(base.repo_dir_name())).unwrap();
         let report = report(&env, &env.roots.program_dir.join(exe_name()), "0.24.0");
         assert!(!models_check(&report).ok);
         assert!(report
             .models
             .missing
-            .contains(&avi_shared::paths::CLONING_MODEL.to_string()));
+            .contains(&evolutivex_voice_interconnector_shared::paths::CLONING_MODEL.to_string()));
     }
 
     /// Un modelo presente cuyo contenido no coincide con su blob se informa como
@@ -1022,16 +1036,18 @@ mod tests {
     fn corrupt_model_is_reported_apart_from_missing() {
         let (_scratch, env) = env("bad-pinned-model");
         set_all_models(&env);
-        let snapshot = avi_store::ModelStore::at(env.roots.effective_models_dir().to_path_buf())
-            .model_dir(avi_shared::paths::DPDFNET_MODEL);
+        let snapshot = evolutivex_voice_interconnector_store::ModelStore::at(
+            env.roots.effective_models_dir().to_path_buf(),
+        )
+        .model_dir(evolutivex_voice_interconnector_shared::paths::DPDFNET_MODEL);
         write_file(
-            &snapshot.join(avi_shared::paths::DPDFNET_MODEL_FILE),
+            &snapshot.join(evolutivex_voice_interconnector_shared::paths::DPDFNET_MODEL_FILE),
             "corrupto",
         );
 
         let report = report(&env, &env.roots.program_dir.join(exe_name()), "0.24.0");
 
-        let name = avi_shared::paths::DPDFNET_MODEL.to_string();
+        let name = evolutivex_voice_interconnector_shared::paths::DPDFNET_MODEL.to_string();
         assert_eq!(report.models.corrupt, vec![name.clone()]);
         assert!(!report.models.missing.contains(&name));
         assert!(!report.models.provisioned.contains(&name));
@@ -1054,7 +1070,7 @@ mod tests {
         );
         assert_eq!(
             report.models.missing.len(),
-            avi_shared::paths::MODEL_REVISIONS.len()
+            evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS.len()
         );
     }
 
@@ -1071,7 +1087,7 @@ mod tests {
         let cask = env
             .roots
             .scratch_root
-            .join("Caskroom/ai-voice-interconnector/0.24.0");
+            .join("Caskroom/evolutivex-voice-interconnector/0.24.0");
         write_file(&cask.join(exe_name()), "binario");
         // El separador es el de la plataforma: `path_separator()` lo decide también en
         // producción, y con el equivocado el `PATH` entero se lee como una sola entrada y
@@ -1107,23 +1123,26 @@ mod tests {
     fn doctor_reports_pending_artifacts() {
         let (_scratch, env) = env("pending");
         // Un PID que el sistema no puede tener: su dueño está muerto.
-        let dead = avi_shared::OwnerToken::new(4_294_967_000, "1").unwrap();
+        let dead =
+            evolutivex_voice_interconnector_shared::OwnerToken::new(4_294_967_000, "1").unwrap();
         let parked = env
             .roots
             .program_dir
-            .join(avi_shared::staging_names::parked::name(&dead, 1234));
+            .join(evolutivex_voice_interconnector_shared::staging_names::parked::name(&dead, 1234));
         write_file(&parked.join("previous"), "v1");
         let staging = env.roots.program_dir.parent().unwrap().join(
-            avi_shared::staging_names::install_staging::name("update-0.24.0", &dead),
+            evolutivex_voice_interconnector_shared::staging_names::install_staging::name(
+                "update-0.24.0",
+                &dead,
+            ),
         );
         write_file(&staging.join("downloaded"), "bundle");
-        let temp = env
-            .roots
-            .data_dir
-            .join(avi_shared::staging_names::temp_file::name(
+        let temp = env.roots.data_dir.join(
+            evolutivex_voice_interconnector_shared::staging_names::temp_file::name(
                 "daemon.pid",
                 &dead,
-            ));
+            ),
+        );
         write_file(&temp, "x");
 
         let findings = report(&env, &env.roots.program_dir.join(exe_name()), "0.24.0");

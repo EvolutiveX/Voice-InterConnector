@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "avi-audio"
+name = "evolutivex-voice-interconnector-audio"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
@@ -13,7 +13,7 @@ publish = false
 
 [dependencies]
 anyhow = "1.0"
-avi-term = { path = "../term" }
+evolutivex-voice-interconnector-term = { path = "../term" }
 cpal = { version = "0.18", features = ["realtime"] }
 hound = "3.5"
 rubato = "0.16"

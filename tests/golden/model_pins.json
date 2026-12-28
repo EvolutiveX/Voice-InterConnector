@@ -2,7 +2,7 @@
   "models": [
     {
       "name": "opus-mt-tc-big-es-en",
-      "repo": "CristianRojaas/opus-mt-tc-big-es-en-ct2-int8",
+      "repo": "EvolutiveX/opus-mt-tc-big-es-en-ct2-int8",
       "revision": "ef46e61af1021c16b0d6808935b8fe76ef477a03",
       "approx_bytes": 245042624,
       "files": [
@@ -15,7 +15,7 @@
     },
     {
       "name": "opus-mt-tc-big-en-es",
-      "repo": "CristianRojaas/opus-mt-tc-big-en-es-ct2-int8",
+      "repo": "EvolutiveX/opus-mt-tc-big-en-es-ct2-int8",
       "revision": "e0286eb9e04e953265a7c1f45562f7ee8d77a18c",
       "approx_bytes": 245366199,
       "files": [
@@ -28,7 +28,7 @@
     },
     {
       "name": "parakeet-tdt-v3",
-      "repo": "CristianRojaas/parakeet-tdt-0.6b-v3-onnx-int8",
+      "repo": "EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8",
       "revision": "6ef325bacbdbe0353e8f6b4a4cc641f0e00afa72",
       "approx_bytes": 660289683,
       "files": [
@@ -40,7 +40,7 @@
     },
     {
       "name": "dpdfnet2",
-      "repo": "CristianRojaas/dpdfnet2-48khz-hr-f16",
+      "repo": "EvolutiveX/dpdfnet2-48khz-hr-f16",
       "revision": "5e68e31b36d366ae59db0edf3d204c29ee094490",
       "approx_bytes": 5235396,
       "files": [
@@ -49,7 +49,7 @@
     },
     {
       "name": "qwen3-tts-0.6b-base",
-      "repo": "CristianRojaas/qwen3-tts-12hz-0.6b-base",
+      "repo": "EvolutiveX/qwen3-tts-12hz-0.6b-base",
       "revision": "25277e9aeb7606e16d508c7f434c72098fc7a8c2",
       "approx_bytes": 2516100892,
       "files": [
@@ -68,7 +68,7 @@
     },
     {
       "name": "silero-vad-v6.3",
-      "repo": "CristianRojaas/silero-vad-v6.3-onnx",
+      "repo": "EvolutiveX/silero-vad-v6.3-onnx",
       "revision": "8460b1b6c74da5fa3ef0e33a4546348cfcd7e193",
       "approx_bytes": 2204103,
       "files": [

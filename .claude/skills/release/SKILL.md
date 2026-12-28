@@ -6,7 +6,7 @@ description: Manual release cut and publication with a new v* tag (cargo xtask c
 # Release — Version cut and publication
 
 <!-- <overview> -->
-Skill for the release cut and publication of `AI-Voice-InterConnector`. They are two operations with different risks and are run by different commands:
+Skill for the release cut and publication of `Voice-InterConnector`. They are two operations with different risks and are run by different commands:
 
 - `cargo xtask cut X.Y.Z` **cuts**: validates in memory, runs the gates and writes the version into six files. It creates no commits, tags or pushes.
 - `cargo xtask publish X.Y.Z --message-file <path>` **publishes the cut**: commit of the six files, annotated tag, push of `main` and push of the tag, in that fixed order, each step skipped if git already has it. This skill writes the commit message and then follows `build-all` through to the Release.
@@ -93,7 +93,7 @@ If the user demands checking the bootstrap from scratch, do not claim that `clea
 ```bash
 cargo xtask clean --repo --dry-run
 cargo xtask clean --repo --yes
-cargo build --package ai-voice-interconnector  # seed binary for self uninstall
+cargo build --package evolutivex-voice-interconnector  # seed binary for self uninstall
 cargo xtask clean --app --dry-run
 cargo xtask clean --app --yes
 cargo xtask clean --repo --dry-run
@@ -108,7 +108,7 @@ If a rehearsal from scratch is not requested, keep the already verified resource
 cargo xtask bootstrap --models --yes
 ```
 
-`bootstrap` may list `sccache` as a missing recommendation; without `--system` it does not block the process. It requires the command to finish with code 0. The cold compilation of the models step compiles only `ai-voice-interconnector`, not the workspace: this way it does not try to relink `xtask.exe` while it is running. The watchdog observes the heartbeats of the `TransferObserver` only when bytes advance per file or xet group; it does not use the tree size, because hf-hub can pre-extend blobs. An error reading the child's stderr tries to terminate and collect it, and reports the cause and any cleanup failure. If any command fails during a rehearsal from scratch, stop, fix the cause and restart from the cleanup; do not repeat partially nor move on to the cut. In a normal preparation, keep already verified resources and fix/retry the failed step before continuing.
+`bootstrap` may list `sccache` as a missing recommendation; without `--system` it does not block the process. It requires the command to finish with code 0. The cold compilation of the models step compiles only `evolutivex-voice-interconnector`, not the workspace: this way it does not try to relink `xtask.exe` while it is running. The watchdog observes the heartbeats of the `TransferObserver` only when bytes advance per file or xet group; it does not use the tree size, because hf-hub can pre-extend blobs. An error reading the child's stderr tries to terminate and collect it, and reports the cause and any cleanup failure. If any command fails during a rehearsal from scratch, stop, fix the cause and restart from the cleanup; do not repeat partially nor move on to the cut. In a normal preparation, keep already verified resources and fix/retry the failed step before continuing.
 
 Verify separately the bootstrap resources and the installed diagnosis:
 
@@ -132,7 +132,7 @@ Expected output:
 corte X.Y.Z aplicado en 6 archivos; revisa el diff y publica con `cargo xtask publish X.Y.Z --message-file <ruta>`
 ```
 
-The six files are `src/main.rs` (`VERSION`), `Cargo.toml` (`package.version`), `Cargo.lock` (record of `ai-voice-interconnector`), `tests/golden/cli_version.json`, `SOURCE-OFFER.md` (versioned MPL-2.0 §3.2 notice) and `CHANGELOG.md` (section promoted from `[No publicado]` + index + comparison link). `git diff --name-only` must return exactly those six and `git diff --cached` must be empty.
+The six files are `src/main.rs` (`VERSION`), `Cargo.toml` (`package.version`), `Cargo.lock` (record of `evolutivex-voice-interconnector`), `tests/golden/cli_version.json`, `SOURCE-OFFER.md` (versioned MPL-2.0 §3.2 notice) and `CHANGELOG.md` (section promoted from `[No publicado]` + index + comparison link). `git diff --name-only` must return exactly those six and `git diff --cached` must be empty.
 
 If the cut is interrupted, run the same command again: it recognizes the record, completes what is missing or undoes it entirely. Do not revert by hand unless the command itself tells you to because it detected foreign bytes.
 
@@ -161,7 +161,7 @@ It aborts, without overwriting anything, if the pending changes are not exactly 
 ```bash
 # Locate the pipeline of the exact tag, not the project's latest
 curl -s -H "Circle-Token: $CIRCLE_TOKEN" \
-  https://circleci.com/api/v2/project/gh/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/pipeline \
+  https://circleci.com/api/v2/project/gh/EvolutiveX/Voice-InterConnector/pipeline \
   | jq '[.items[] | select(.vcs.tag == "vX.Y.Z") | {id, vcs}]'
 
 # The build-all workflow of that pipeline must finish in success

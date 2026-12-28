@@ -44,8 +44,8 @@ mod listing;
 mod net;
 mod support;
 
-use avi_lifecycle::quarantine::{self, Outcome, Quarantine, MAX_DEPTH};
 use bundle::place;
+use evolutivex_voice_interconnector_lifecycle::quarantine::{self, Outcome, Quarantine, MAX_DEPTH};
 #[cfg(target_os = "macos")]
 use inert::Inert;
 use std::collections::BTreeSet;
@@ -199,8 +199,10 @@ impl Tree {
         let sandbox = Sandbox::new(tag);
         let staging = sandbox.staging();
         sandbox.write_bundle(&staging);
-        let section = avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-            .expect("el target del host tiene sección en el manifiesto");
+        let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+            evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+        )
+        .expect("el target del host tiene sección en el manifiesto");
         let mut files: Vec<PathBuf> = section
             .required
             .iter()
@@ -378,9 +380,9 @@ async fn install_strips_quarantine_from_whole_program_dir() {
         "el bundle entero arranca en cuarentena"
     );
 
-    let outcome = avi_lifecycle::install::install(
+    let outcome = evolutivex_voice_interconnector_lifecycle::install::install(
         &sandbox.install_env(&exe),
-        &avi_lifecycle::install::Options {
+        &evolutivex_voice_interconnector_lifecycle::install::Options {
             // Sin `PATH`: la prueba es de la cuarentena, y escribir en el perfil del
             // usuario que ejecuta la puerta de macOS no es un efecto aceptable.
             no_modify_path: true,
@@ -419,7 +421,7 @@ async fn install_strips_quarantine_from_whole_program_dir() {
         "y el hermano, que está fuera, sigue con la suya"
     );
     assert!(
-        avi_lifecycle::receipt::read_from(&sandbox.program_dir)
+        evolutivex_voice_interconnector_lifecycle::receipt::read_from(&sandbox.program_dir)
             .expect("se lee el recibo")
             .is_some(),
         "la instalación dejó recibo, que es lo que la distingue de un copiado"

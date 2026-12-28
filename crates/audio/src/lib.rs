@@ -20,10 +20,10 @@ use std::time::{Duration, Instant};
 pub mod reference;
 
 /// Nombre de la variable de entorno que fija el techo de la grabación push-to-talk.
-const PUSH_TO_TALK_MAX_SECS_VAR: &str = "AVI_PUSH_TO_TALK_MAX_SECS";
+const PUSH_TO_TALK_MAX_SECS_VAR: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS";
 
 /// Techo de seguridad, en segundos, de la grabación push-to-talk: el valor de
-/// `AVI_PUSH_TO_TALK_MAX_SECS`, o 300 si la variable no está definida. Una
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`, o 300 si la variable no está definida. Una
 /// variable definida que no sea un entero sin signo válido es un error.
 pub fn push_to_talk_max_secs() -> Result<u64> {
     match std::env::var(PUSH_TO_TALK_MAX_SECS_VAR) {
@@ -35,7 +35,7 @@ pub fn push_to_talk_max_secs() -> Result<u64> {
     }
 }
 
-/// Interpreta el valor de `AVI_PUSH_TO_TALK_MAX_SECS` como entero de segundos.
+/// Interpreta el valor de `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` como entero de segundos.
 fn parse_push_to_talk_max_secs(value: &str) -> Result<u64> {
     value.trim().parse().map_err(|_| {
         anyhow!(
@@ -408,7 +408,7 @@ fn wait_for_stop(
 /// pánico del hilo anterior, no el dato que guarda.
 fn acquire_lock<'a, T>(mutex: &'a Mutex<T>, label: &str) -> std::sync::MutexGuard<'a, T> {
     mutex.lock().unwrap_or_else(|poisoned| {
-        avi_term::line::warn(format!(
+        evolutivex_voice_interconnector_term::line::warn(format!(
             "El mutex «{label}» está envenenado; se sigue sobre el estado recuperado"
         ));
         poisoned.into_inner()
@@ -760,7 +760,7 @@ impl StreamPlayer {
     pub fn abort(self) {
         acquire_lock(&self.queue, "cola de reproducción").clear();
         if let Err(err) = self.stream.pause() {
-            avi_term::line::warn(format!(
+            evolutivex_voice_interconnector_term::line::warn(format!(
                 "No se pudo pausar el flujo de audio al abortar: {err}"
             ));
         }
@@ -980,7 +980,7 @@ impl AudioService {
 
     /// Capturar audio del micrófono en modo push-to-talk: graba hasta que el
     /// usuario pulse Enter, con un techo de seguridad configurable por
-    /// `AVI_PUSH_TO_TALK_MAX_SECS` (default 300 s) que detiene la grabación y
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` (default 300 s) que detiene la grabación y
     /// devuelve lo capturado hasta ese punto (no es un error). `max_secs` es un
     /// techo adicional que fija quien llama; rige el menor entre `max_secs` y el
     /// del entorno (`u64::MAX` deja solo el del entorno). Comparte
@@ -1669,7 +1669,9 @@ mod tests {
     /// ruta devuelta, también si la prueba falla.
     fn temp_wav_path(name: &str) -> tempfile::TempPath {
         tempfile::Builder::new()
-            .prefix(&format!("avi_audio_test_{name}_"))
+            .prefix(&format!(
+                "evolutivex_voice_interconnector_audio_test_{name}_"
+            ))
             .suffix(".wav")
             .tempfile()
             .unwrap()
@@ -2178,7 +2180,8 @@ mod tests {
         for invalid in ["", "abc", "-3", "1.5", "10s"] {
             let err = crate::parse_push_to_talk_max_secs(invalid).unwrap_err();
             assert!(
-                err.to_string().contains("AVI_PUSH_TO_TALK_MAX_SECS"),
+                err.to_string()
+                    .contains("EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS"),
                 "el error debe nombrar la variable: {err}"
             );
         }

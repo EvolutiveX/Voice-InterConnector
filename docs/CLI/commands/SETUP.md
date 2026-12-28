@@ -2,14 +2,14 @@
 
 Provisiona el runtime: descarga los modelos pinneados desde HuggingFace Hub, incluidos los modelos de traducción, que ya vienen convertidos. Es **idempotente**: una segunda ejecución con todo presente no descarga nada.
 
-**Implementación:** el motor es el módulo `setup` de `avi-lifecycle` (`crates/lifecycle/src/setup.rs`), que aplica la semántica de provisión —selección de modelos, idempotencia por presencia del snapshot, re-descarga de `--force-update` sobre la selección y validación de cada modelo por presencia de sus ficheros—. En `src/main.rs` quedan solo `handle_setup` y el envelope `--json`, porque el parseo de la CLI y el emisor no viven en ese crate.
+**Implementación:** el motor es el módulo `setup` de `evolutivex-voice-interconnector-lifecycle` (`crates/lifecycle/src/setup.rs`), que aplica la semántica de provisión —selección de modelos, idempotencia por presencia del snapshot, re-descarga de `--force-update` sobre la selección y validación de cada modelo por presencia de sus ficheros—. En `src/main.rs` quedan solo `handle_setup` y el envelope `--json`, porque el parseo de la CLI y el emisor no viven en ese crate.
 
 ---
 
 ## Definición CLI (parser)
 
 ```
-ai-voice-interconnector setup [--force-update] [--yes|-y] [--json]
+evolutivex-voice-interconnector setup [--force-update] [--yes|-y] [--json]
 ```
 
 | Flag | Default | Descripción |
@@ -27,7 +27,7 @@ El conjunto provisionado es fijo: `parakeet-tdt-v3` y el modelo Base de clonado 
 1. **Inicializar el registro de voces** (`VoiceStore::ensure_initialized`), que crea el directorio del registro con el directorio de la voz de fábrica (`default`) y escribe el `reference.qvoice` embebido si falta o si el instalado difiere de él, en cuyo caso borra antes los audios sintetizados de `default` (ver [el modelo de voces](../../DESIGN.md#modelo-de-voces)).
 2. **Calcular lo pendiente** para el resumen previo: repos sin snapshot. Ese cálculo solo alimenta el resumen y la confirmación; no decide qué se ejecuta. Con `--force-update`, la selección completa es lo que se vuelve a descargar.
 3. **Cabecera y una sola confirmación.** Lo primero que sale por stderr es la cabecera, sin número de modelos: `Setup · descarga de modelos` cuando falta algo, `Setup · descarga forzada` con `--force-update` y `Setup` cuando no falta nada. Una línea en blanco la separa de la explicación. La pregunta llega después y el tiempo que el usuario tarda en contestarla no cuenta en el reloj del cierre. Con `--force-update` la confirmación es destructiva: su resumen es un único párrafo de dos líneas, «Se volverán a descargar los 6 modelos y se detendrá el daemon si está en marcha;» y «en total suman unos 3,7 GB de espacio en disco.», y la pregunta es `¿Deseas continuar? [s/N]`. Sin él es no destructiva: su resumen es el párrafo de apertura, también de dos líneas, y, si falta solo una parte de la selección, la línea de lo que falta; la pregunta es `¿Deseas continuar con la descarga? [S/n]`. Se omite si no hay nada que descargar o con `--yes`; sin terminal procede. La confirmación destructiva sin terminal y sin `--yes` es un error (`confirmation_required`, exit 2), igual que en `cleanup`. Desde `self install` **no vuelve a preguntar**, porque esa operación ya mostró su propio resumen (ver [`setup` en el ciclo de vida](../../specs/LIFECYCLE.md#87-setup-en-el-ciclo-de-vida)). Si el usuario cancela, no se detiene el daemon ni se descarga nada: tras el separador de 50 `─` solo aparece «Cancelado.» (o «Cancelado; no se ha borrado nada.» con `--force-update`) y con `--json` el envelope es `cancelled`, con `models_provisioned` vacío, `context` y `stages: []`, y exit 0.
-4. **Exclusividad y parada del daemon** (solo con `--force-update`). La re-descarga reescribe la caché que leen el daemon y los comandos de uso, así que `setup --force-update` es una operación de ciclo de vida: toma el bloqueo exclusivo antes de calcular el plan y, si un comando de uso o una operación lo retiene, termina con `lifecycle_locked` (17) sin tocar nada. Tras la confirmación detiene el daemon si está en marcha, en la etapa `stopping` (`Deteniendo el daemon…`), que solo aparece cuando había uno activo; si no se detiene, termina con `daemon_stop_failed` (16) sin descargar. No lo reinicia, y lo avisa: «El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con `ai-voice-interconnector daemon start`». Sin `--force-update`, `setup` toma el bloqueo compartido de los comandos de uso y coexiste con el daemon.
+4. **Exclusividad y parada del daemon** (solo con `--force-update`). La re-descarga reescribe la caché que leen el daemon y los comandos de uso, así que `setup --force-update` es una operación de ciclo de vida: toma el bloqueo exclusivo antes de calcular el plan y, si un comando de uso o una operación lo retiene, termina con `lifecycle_locked` (17) sin tocar nada. Tras la confirmación detiene el daemon si está en marcha, en la etapa `stopping` (`Deteniendo el daemon…`), que solo aparece cuando había uno activo; si no se detiene, termina con `daemon_stop_failed` (16) sin descargar. No lo reinicia, y lo avisa: «El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con `evolutivex-voice-interconnector daemon start`». Sin `--force-update`, `setup` toma el bloqueo compartido de los comandos de uso y coexiste con el daemon.
 5. **Descargar** repo a repo, en la revisión fijada, con una etapa `downloading` por modelo (ver «Progreso» más abajo): lo pendiente o, con `--force-update`, toda la selección, el modelo de clonado incluido. Con `--force-update` no se borra nada antes: cada fichero se vuelve a descargar sobre el existente, se escribe aparte y solo sustituye al anterior al terminar, de modo que un fallo de red o del disco a mitad deja los modelos previos utilizables. La excepción es un fichero que baja completo pero no coincide con el nombre de su blob en la caché (`checksum_mismatch`): esa comprobación ocurre después de sustituir la copia previa, y el modelo se descarta para que el siguiente intento lo descargue de nuevo.
 
    **Espacio libre.** Antes de transferir nada, la provisión comprueba que el volumen de la carpeta de modelos tenga espacio para lo pendiente: la suma de los tamaños fijados de los modelos que faltan y, con `--force-update`, además el mayor fichero presente de la selección. Es una cota inferior, sin margen: solo rechaza lo que fallaría de todos modos. Si no cabe, sale con `io_error` y un mensaje que nombra el volumen, el espacio necesario y el disponible y pide liberar espacio; con `--force-update` la comprobación ocurre tras la confirmación y la parada del daemon. No cubre el sobrecoste temporal de `xet`, que sigue saliendo como `io_error` a mitad de la descarga. Después se **podan** las revisiones propias obsoletas. En la carpeta de modelos **exclusiva** la poda retira además todo repo `models--*` que la versión ya no fija, con su carpeta de `.locks`.
@@ -46,12 +46,12 @@ Cada modelo se fija por **commit hash** de HuggingFace, así que un push upstrea
 
 | Nombre lógico | Repo HF | Rol |
 |---|---|---|
-| `opus-mt-tc-big-es-en` | `CristianRojaas/opus-mt-tc-big-es-en-ct2-int8` | Traducción es→en (CTranslate2 int8, derivado de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0) |
-| `opus-mt-tc-big-en-es` | `CristianRojaas/opus-mt-tc-big-en-es-ct2-int8` | Traducción en→es (CTranslate2 int8, derivado de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0) |
-| `parakeet-tdt-v3` | `CristianRojaas/parakeet-tdt-0.6b-v3-onnx-int8` | STT (4 artefactos int8, los ficheros del pin; derivado de NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0) |
-| `dpdfnet2` | `CristianRojaas/dpdfnet2-48khz-hr-f16` | Limpieza de ruido de todo audio que entra: transcripción, doblaje, sesión en vivo, clonación y `speech denoise` (pesos de DPDFNet, de Ceva-IP, convertidos a 16 bits; Apache-2.0) |
-| `qwen3-tts-0.6b-base` | `CristianRojaas/qwen3-tts-12hz-0.6b-base` | Modelo Base: clona voces y sintetiza todas, la de fábrica `default` incluida (copia sin cambios de Qwen3-TTS 0.6B Base, Apache-2.0) |
-| `silero-vad-v6.3` | `CristianRojaas/silero-vad-v6.3-onnx` | Detector de actividad vocal; opcional para arrancar el daemon, necesario para la sesión en vivo (copia sin cambios de Silero VAD v6.3, MIT) |
+| `opus-mt-tc-big-es-en` | `EvolutiveX/opus-mt-tc-big-es-en-ct2-int8` | Traducción es→en (CTranslate2 int8, derivado de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0) |
+| `opus-mt-tc-big-en-es` | `EvolutiveX/opus-mt-tc-big-en-es-ct2-int8` | Traducción en→es (CTranslate2 int8, derivado de OPUS-MT tc-big de Tatoeba-MT, CC-BY-4.0) |
+| `parakeet-tdt-v3` | `EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8` | STT (4 artefactos int8, los ficheros del pin; derivado de NVIDIA Parakeet TDT 0.6B v3, CC-BY-4.0) |
+| `dpdfnet2` | `EvolutiveX/dpdfnet2-48khz-hr-f16` | Limpieza de ruido de todo audio que entra: transcripción, doblaje, sesión en vivo, clonación y `speech denoise` (pesos de DPDFNet, de Ceva-IP, convertidos a 16 bits; Apache-2.0) |
+| `qwen3-tts-0.6b-base` | `EvolutiveX/qwen3-tts-12hz-0.6b-base` | Modelo Base: clona voces y sintetiza todas, la de fábrica `default` incluida (copia sin cambios de Qwen3-TTS 0.6B Base, Apache-2.0) |
+| `silero-vad-v6.3` | `EvolutiveX/silero-vad-v6.3-onnx` | Detector de actividad vocal; opcional para arrancar el daemon, necesario para la sesión en vivo (copia sin cambios de Silero VAD v6.3, MIT) |
 
 Todos los modelos se provisionan siempre: no hay selección opcional.
 
@@ -70,16 +70,16 @@ El cierre es `✓ Setup completado en <duración> · N modelos, <tamaño> de esp
 
 **Tabla de descarga.** En una terminal, las etapas `downloading` de los modelos se pintan como un único bloque que se repinta en el sitio, con marco redondeado (`╭╮╰╯│├┼┤┬┴`) y siete columnas: `N°`, `MODELO`, `ESTADO`, `PROGRESO`, `VELOCIDAD`, `TIEMPO` y `DESCARGA`. Los encabezados y las celdas del cuerpo van centrados salvo `MODELO`, que va a la izquierda en ambos. Una celda sin dato se muestra como `—`. `ESTADO` es `-` (pendiente), `…` (en curso), `✓` (terminado) o `✗` (fallido). `PROGRESO` es solo el porcentaje; `DESCARGA` es `<hecho> / <total>` mientras descarga y el tamaño final al terminar. No hay estimación del tiempo restante. `N°` es el número `n/N` que la etapa de ese modelo tiene en el recorrido, el mismo de sus líneas de etapa: de `1/6` a `6/6`, o de `2/7` a `7/7` cuando `--force-update` detiene antes el daemon, porque la parada ocupa el primer paso. Con el catálogo actual la tabla mide 99 columnas (79 más el nombre de modelo más largo, de 20) y se muestra cuando la terminal tiene al menos 100 columnas. Una línea en blanco la separa de la pregunta y otra del cierre, y su borde inferior hace de separador: tras la tabla el cierre no lleva la regla de 50 `─`.
 
-Entre 66 y 99 columnas se muestra una forma compacta de una línea por modelo con `n/N <modelo> <estado> <porcentaje> <velocidad> <tiempo> <descarga>`, y el nombre se recorta con `…` cuando hace falta; esta forma no lleva líneas en blanco y el cierre conserva la regla de 50 `─`. Con una terminal más estrecha, con más de 20 modelos, sin terminal, con `AVI_NO_PROGRESS` o cuando la salida va anidada (el proceso hijo que lanza `self update`), cada modelo es una fila propia, tal como se describe arriba. La tabla no se produce en `speech denoise`. El ancho se lee de la terminal: en Unix con `TIOCGWINSZ`, con 80 columnas si no se puede consultar, y en Windows de la consola.
+Entre 66 y 99 columnas se muestra una forma compacta de una línea por modelo con `n/N <modelo> <estado> <porcentaje> <velocidad> <tiempo> <descarga>`, y el nombre se recorta con `…` cuando hace falta; esta forma no lleva líneas en blanco y el cierre conserva la regla de 50 `─`. Con una terminal más estrecha, con más de 20 modelos, sin terminal, con `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` o cuando la salida va anidada (el proceso hijo que lanza `self update`), cada modelo es una fila propia, tal como se describe arriba. La tabla no se produce en `speech denoise`. El ancho se lee de la terminal: en Unix con `TIOCGWINSZ`, con 80 columnas si no se puede consultar, y en Windows de la consola.
 
-El watchdog interno de `cargo xtask bootstrap` recibe un latido separado (`AVI_SETUP_HEARTBEAT` con `AVI_SETUP_WATCHDOG`) cuando se observa avance de bytes, como máximo una vez cada cinco segundos por modelo; las muestras repetidas sin avance no renuevan el plazo. El latido sigue activo incluso si `AVI_NO_PROGRESS` silencia la salida visible.
+El watchdog interno de `cargo xtask bootstrap` recibe un latido separado (`EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT` con `EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG`) cuando se observa avance de bytes, como máximo una vez cada cinco segundos por modelo; las muestras repetidas sin avance no renuevan el plazo. El latido sigue activo incluso si `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS` silencia la salida visible.
 
 El espacio en disco coincide con la descarga: `hf-hub` publica cada archivo de `snapshots/` como enlace simbólico en Unix y como enlace duro en Windows, así que el blob no se duplica. Si el sistema de archivos no admite enlaces duros (FAT32, exFAT o algunos recursos de red), `hf-hub` copia el blob y el espacio en disco se duplica.
 **Descarga interrumpida.** `hf-hub` no reanuda por `Range`: una descarga interrumpida se repite completa desde el primer byte del archivo afectado.
 
 **Dónde se descargan.** A la **caché exclusiva de la aplicación**, no a la caché HF del usuario: `models_cache_dir()` ([`paths.rs`](../../../crates/shared/src/paths.rs)); la ruta por sistema operativo está en la [arquitectura](../../DESIGN.md#arquitectura). La razón es que el borrado pueda ser de directorio entero sin tocar nada ajeno. **Si el usuario define `HF_HUB_CACHE` o `HF_HOME`, esa raíz pasa a ser compartida** y se respeta su elección: entonces `cleanup --model` limita el alcance a lo atribuible a la aplicación (solo los repos fijados y sus bloqueos, nunca `xet` ni el `.locks` completo) y `doctor` lo dice con `models.shared_root`.
 
-**Caché de Xet.** En una raíz exclusiva, `ModelStore::new()` fija `HF_XET_CACHE` al subdirectorio `xet` de esa raíz antes de construir el cliente. `AVI_CACHE_DIR` mantiene ese aislamiento aun con `HF_HOME` o `HF_HUB_CACHE` definidos. Si se usa una raíz compartida, la aplicación no cambia `HF_XET_CACHE`.
+**Caché de Xet.** En una raíz exclusiva, `ModelStore::new()` fija `HF_XET_CACHE` al subdirectorio `xet` de esa raíz antes de construir el cliente. `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` mantiene ese aislamiento aun con `HF_HOME` o `HF_HUB_CACHE` definidos. Si se usa una raíz compartida, la aplicación no cambia `HF_XET_CACHE`.
 
 ---
 
@@ -94,7 +94,7 @@ Solo escribe algo si hay un problema, como aviso tras el cierre y en `warnings`:
 | Menos de 0,8 s | Ninguno |
 | Desde 0,8 s | `Este equipo tarda 0,92 s en generar cada segundo de voz: el doblaje en vivo tendrá pausas cuando trabaje otro programa a la vez.` |
 | Desde 1 s | El mismo, terminado en `el doblaje en vivo tendrá pausas siempre.` |
-| No se pudo medir | ``No se pudo medir la velocidad de la voz; compruébala con `ai-voice-interconnector doctor`.`` |
+| No se pudo medir | ``No se pudo medir la velocidad de la voz; compruébala con `evolutivex-voice-interconnector doctor`.`` |
 
 - **No cambia el resultado:** `setup` termina igual y con el mismo código. El resto del programa funciona en un equipo lento.
 - **Si la primera medida llega a 0,8 s se repite una vez** y cuenta la menor, porque otro programa pudo frenarla.
@@ -178,10 +178,10 @@ No hay clave `language`. La cabecera, las etapas, los avisos y el cierre van a s
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector setup                          # descarga todos los modelos (idempotente)
-ai-voice-interconnector setup --force-update           # re-descarga la selección sobre la copia existente (confirma en TTY)
-ai-voice-interconnector setup --force-update --yes     # ídem, no interactivo
-ai-voice-interconnector --json setup                   # payload legible por máquina
+evolutivex-voice-interconnector setup                          # descarga todos los modelos (idempotente)
+evolutivex-voice-interconnector setup --force-update           # re-descarga la selección sobre la copia existente (confirma en TTY)
+evolutivex-voice-interconnector setup --force-update --yes     # ídem, no interactivo
+evolutivex-voice-interconnector --json setup                   # payload legible por máquina
 ```
 
 ---
@@ -190,7 +190,7 @@ ai-voice-interconnector --json setup                   # payload legible por má
 
 Salidas reales del binario. Las duraciones, tamaños y velocidades son orientativas y cambian con la red y el equipo.
 
-**Descarga sin terminal** (`ai-voice-interconnector setup --yes 2> setup.log`). Sin terminal cada etapa se anuncia una vez; el texto de abajo es el contenido de `setup.log`:
+**Descarga sin terminal** (`evolutivex-voice-interconnector setup --yes 2> setup.log`). Sin terminal cada etapa se anuncia una vez; el texto de abajo es el contenido de `setup.log`:
 
 ```
 Setup · descarga de modelos
@@ -219,7 +219,7 @@ en total suman unos 3,7 GB de espacio en disco.
 ✓ Setup completado en 1 min 29 s · 6 modelos, 3,7 GB de espacio en disco
 ```
 
-**Descarga en una terminal ancha** (`ai-voice-interconnector setup`, ejemplo). La tabla se repinta en el sitio con el porcentaje y la velocidad de los últimos 3 s; la captura es un instante de la descarga, con la tercera fila en curso y las dos últimas pendientes:
+**Descarga en una terminal ancha** (`evolutivex-voice-interconnector setup`, ejemplo). La tabla se repinta en el sitio con el porcentaje y la velocidad de los últimos 3 s; la captura es un instante de la descarga, con la tercera fila en curso y las dos últimas pendientes:
 
 ```
 Setup · descarga de modelos
@@ -364,7 +364,7 @@ Tras una descarga, cada etapa `downloading` lleva en `name` el nombre del modelo
 }
 ```
 
-**`--force-update` con la descarga fallida** (`ai-voice-interconnector setup --force-update --yes 2> setup.log`, sin red y sin daemon en marcha; sale con 20). La primera `downloading` queda en `✗ <modelo>` y los modelos que ya había en disco siguen utilizables, porque no se borró nada antes; el `ERROR` intermedio es la traza de los reintentos del cliente de descarga:
+**`--force-update` con la descarga fallida** (`evolutivex-voice-interconnector setup --force-update --yes 2> setup.log`, sin red y sin daemon en marcha; sale con 20). La primera `downloading` queda en `✗ <modelo>` y los modelos que ya había en disco siguen utilizables, porque no se borró nada antes; el `ERROR` intermedio es la traza de los reintentos del cliente de descarga:
 
 ```
 Setup · descarga forzada
@@ -373,9 +373,9 @@ Se volverán a descargar los 6 modelos y se detendrá el daemon si está en marc
 en total suman unos 3,7 GB de espacio en disco.
   [1/6] ● opus-mt-tc-big-es-en · descargando
   [1/6] ● opus-mt-tc-big-es-en 10,2 s · descargando · 0 B · 0 B/s
-2026-12-05T06:08:16.045986Z ERROR hf_hub::retry: retry exhausted url=https://huggingface.co/api/models/CristianRojaas/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true max_attempts=5
+2026-12-05T06:08:16.045986Z ERROR hf_hub::retry: retry exhausted url=https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true max_attempts=5
   [1/6] ✗ opus-mt-tc-big-es-en 15,7 s
 ──────────────────────────────────────────────────
-Error: opus-mt-tc-big-es-en: HTTP request error: error sending request for url (https://huggingface.co/api/models/CristianRojaas/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true) (https://huggingface.co/api/models/CristianRojaas/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true).
+Error: opus-mt-tc-big-es-en: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true) (https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true).
 Solución: Comprueba la conexión a Internet y repite la orden.
 ```

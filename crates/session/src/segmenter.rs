@@ -33,7 +33,9 @@
 
 use std::collections::VecDeque;
 
-use avi_core::engine::{normalize_text, WordTimestamp, SPEECH_THRESHOLD};
+use evolutivex_voice_interconnector_core::engine::{
+    normalize_text, WordTimestamp, SPEECH_THRESHOLD,
+};
 
 use crate::events::{InputLanguage, OutputMode};
 
@@ -224,7 +226,7 @@ struct SilenceRun {
     consumed_turn: bool,
 }
 
-/// Segmentador de audio. Distinto de `avi_core::engine::Segmenter`, que divide
+/// Segmentador de audio. Distinto de `evolutivex_voice_interconnector_core::engine::Segmenter`, que divide
 /// texto.
 pub struct AudioSegmenter {
     window_len: u64,

@@ -6,7 +6,7 @@
 
 <#
 .SYNOPSIS
-Bootstrap de primera instalacion de ai-voice-interconnector para Windows.
+Bootstrap de primera instalacion de evolutivex-voice-interconnector para Windows.
 .DESCRIPTION
 Detecta el target, resuelve la version (exactamente X.Y.Z), comprueba antes de descargar que la
 unidad temporal tenga 512 MiB libres y clasifica los fallos de escritura como io_error; descarga
@@ -18,14 +18,14 @@ el directorio de programa al PATH de esa sesion y, solo si el entorno heredado
 sombrea los modulos estandar (PSModulePath de PowerShell 7 bajo Windows
 PowerShell 5.1), cargar en ella los modulos estandar del propio motor.
 .EXAMPLE
-irm https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.ps1 | iex
+irm https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.ps1 | iex
 .EXAMPLE
-$env:AVI_NO_SETUP = "1"; irm <url> | iex
+$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP = "1"; irm <url> | iex
 #>
 # Sin bloque param() en el nivel del script: bajo `irm | iex` sus variables
 # quedarian en la sesion del usuario. Los parametros viven en el bloque de
 # ambito propio y se enlazan con @args (como archivo admiten -Version y
-# conmutadores; bajo `irm | iex` mandan las variables AVI_*).
+# conmutadores; bajo `irm | iex` mandan las variables EVOLUTIVEX_VOICE_INTERCONNECTOR_*).
 & {
     param(
         [string]$Version = "",
@@ -44,12 +44,12 @@ $env:AVI_NO_SETUP = "1"; irm <url> | iex
     # letras con tilde de los mensajes se componen al ejecutarse.
     $a = [char]0x00E1; $i = [char]0x00ED; $o = [char]0x00F3; $u = [char]0x00FA
 
-    $Repo = "CristianRojas-SoftwareEngineer/AI-Voice-InterConnector"
-    $App = "ai-voice-interconnector"
+    $Repo = "EvolutiveX/Voice-InterConnector"
+    $App = "evolutivex-voice-interconnector"
 
     # Version estampada al publicar el release (la sustituye la automatizacion de
     # publicacion, una sola vez).
-    $StampedVersion = "__AVI_STAMPED_VERSION__"
+    $StampedVersion = "__EVOLUTIVEX_VOICE_INTERCONNECTOR_STAMPED_VERSION__"
 
     function Write-BootstrapLog {
         param([string]$Message)
@@ -127,7 +127,7 @@ $env:AVI_NO_SETUP = "1"; irm <url> | iex
             if (Test-BootstrapVersion $tag) { return $tag }
         }
         # Respaldo con la API (objeto, sin parsear JSON a mano).
-        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -UseBasicParsing -Headers @{ "User-Agent" = "ai-voice-interconnector-bootstrap" } -ErrorAction SilentlyContinue
+        $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -UseBasicParsing -Headers @{ "User-Agent" = "evolutivex-voice-interconnector-bootstrap" } -ErrorAction SilentlyContinue
         if ($null -ne $release) {
             $tag = ([string]$release.tag_name).TrimStart("v")
             if (Test-BootstrapVersion $tag) { return $tag }
@@ -138,12 +138,12 @@ $env:AVI_NO_SETUP = "1"; irm <url> | iex
     function Resolve-BootstrapVersion {
         param([string]$Wanted, [string]$Stamped)
         $version = $Wanted.TrimStart("v")
-        $isMarker = [string]::IsNullOrWhiteSpace($Stamped) -or $Stamped.StartsWith("__AVI_")
+        $isMarker = [string]::IsNullOrWhiteSpace($Stamped) -or $Stamped.StartsWith("__EVOLUTIVEX_VOICE_INTERCONNECTOR_")
         if ([string]::IsNullOrWhiteSpace($version) -and (-not $isMarker)) { $version = $Stamped }
         if ([string]::IsNullOrWhiteSpace($version)) {
             $version = Resolve-BootstrapLatest
             if ([string]::IsNullOrWhiteSpace($version)) {
-                throw "ERROR [network_error]: no se pudo resolver la ${u}ltima versi${o}n (sin red o sin GitHub). Fija una con -Version X.Y.Z o AVI_VERSION."
+                throw "ERROR [network_error]: no se pudo resolver la ${u}ltima versi${o}n (sin red o sin GitHub). Fija una con -Version X.Y.Z o EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION."
             }
         }
         if (-not (Test-BootstrapVersion $version)) {
@@ -230,16 +230,16 @@ $env:AVI_NO_SETUP = "1"; irm <url> | iex
         }
 
         $wanted = $Version
-        if ([string]::IsNullOrWhiteSpace($wanted)) { $wanted = [Environment]::GetEnvironmentVariable("AVI_VERSION") }
-        $noSetup = $NoSetup -or (Test-BootstrapFlag "AVI_NO_SETUP")
-        $noModifyPath = $NoModifyPath -or (Test-BootstrapFlag "AVI_NO_MODIFY_PATH")
-        $yes = $Yes -or (Test-BootstrapFlag "AVI_YES")
+        if ([string]::IsNullOrWhiteSpace($wanted)) { $wanted = [Environment]::GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION") }
+        $noSetup = $NoSetup -or (Test-BootstrapFlag "EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP")
+        $noModifyPath = $NoModifyPath -or (Test-BootstrapFlag "EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH")
+        $yes = $Yes -or (Test-BootstrapFlag "EVOLUTIVEX_VOICE_INTERCONNECTOR_YES")
 
         $targetInfo = Resolve-BootstrapTarget
         $target = $targetInfo.Target
         $version = Resolve-BootstrapVersion -Wanted $wanted -Stamped $StampedVersion
 
-        $programDir = [Environment]::GetEnvironmentVariable("AVI_INSTALL_DIR")
+        $programDir = [Environment]::GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR")
         if ([string]::IsNullOrWhiteSpace($programDir)) {
             $programDir = Join-Path ([Environment]::GetEnvironmentVariable("LOCALAPPDATA")) "Programs\$App"
         }
@@ -250,7 +250,7 @@ $env:AVI_NO_SETUP = "1"; irm <url> | iex
             throw "ERROR [usage_error]: la variable TEMP no est${a} definida; no hay d${o}nde descargar."
         }
 
-        $staging = Join-Path $tempRoot ("ai-voice-interconnector-install-" + [guid]::NewGuid().ToString("N"))
+        $staging = Join-Path $tempRoot ("evolutivex-voice-interconnector-install-" + [guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Path $staging -Force | Out-Null
         try {
             try {
@@ -264,7 +264,7 @@ $env:AVI_NO_SETUP = "1"; irm <url> | iex
                 throw "ERROR [permission_error]: no se pudieron restringir los permisos del directorio temporal: $_"
             }
             Assert-BootstrapFreeSpace -Path $staging
-            $base = [Environment]::GetEnvironmentVariable("AVI_DOWNLOAD_BASE_URL")
+            $base = [Environment]::GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL")
             if ([string]::IsNullOrWhiteSpace($base)) { $base = "https://github.com/$Repo/releases/download" }
             $archiveName = "$App-$version-x86_64-windows.zip"
             $archivePath = Join-Path $staging $archiveName

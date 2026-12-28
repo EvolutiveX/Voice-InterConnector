@@ -11,7 +11,7 @@
 //! tiempo en proporción a su duración y hace que el reconocedor omita frases
 //! cortas. Aquí se conserva la voz y se limita el silencio.
 
-use avi_core::engine::{VoiceActivityDetector, SPEECH_THRESHOLD};
+use evolutivex_voice_interconnector_core::engine::{VoiceActivityDetector, SPEECH_THRESHOLD};
 
 use crate::segmenter::SAMPLE_RATE;
 

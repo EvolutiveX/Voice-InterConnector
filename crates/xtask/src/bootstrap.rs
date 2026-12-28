@@ -250,7 +250,7 @@ fn run_setup_with_watchdog(root: &std::path::Path) -> Result<()> {
             "build",
             "--quiet",
             "--package",
-            "ai-voice-interconnector",
+            "evolutivex-voice-interconnector",
             "--locked",
         ])
         .current_dir(root)
@@ -263,14 +263,14 @@ fn run_setup_with_watchdog(root: &std::path::Path) -> Result<()> {
         );
     }
     let exe = root.join("target").join("debug").join(if cfg!(windows) {
-        "ai-voice-interconnector.exe"
+        "evolutivex-voice-interconnector.exe"
     } else {
-        "ai-voice-interconnector"
+        "evolutivex-voice-interconnector"
     });
     let mut child = std::process::Command::new(&exe)
         .arg("setup")
         .current_dir(root)
-        .env("AVI_SETUP_WATCHDOG", "1")
+        .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG", "1")
         .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| anyhow::anyhow!("no se pudo lanzar '{}': {e}", exe.display()))?;
@@ -610,7 +610,7 @@ fn publish_line(
     diagnostics: &std::sync::mpsc::SyncSender<String>,
 ) -> Result<()> {
     let line = std::str::from_utf8(line)?.trim_end_matches('\r');
-    if line.starts_with("AVI_SETUP_HEARTBEAT ") {
+    if line.starts_with("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT ") {
         notifier.send(WatchEvent::Heartbeat(std::time::Instant::now()));
     } else if let Err(error) = diagnostics.try_send(line.to_owned()) {
         notifier.send(WatchEvent::ForwardError(format!(
@@ -1286,24 +1286,24 @@ mod tests {
     #[test]
     fn watchdog_controlled_child_process() {
         use std::io::BufRead;
-        if std::env::var_os("AVI_WATCHDOG_TEST_CHILD").is_none() {
+        if std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_WATCHDOG_TEST_CHILD").is_none() {
             return;
         }
-        println!("AVI_TEST READY");
+        println!("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST READY");
         std::io::stdout().flush().unwrap();
         for line in std::io::stdin().lock().lines() {
             match line.unwrap().as_str() {
                 "heartbeat" => {
-                    eprintln!("AVI_SETUP_HEARTBEAT 1 10");
-                    println!("AVI_TEST HEARTBEAT");
+                    eprintln!("EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT 1 10");
+                    println!("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST HEARTBEAT");
                 }
                 "diagnostic" => {
                     eprintln!("diagnóstico de prueba");
-                    println!("AVI_TEST DIAGNOSTIC");
+                    println!("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST DIAGNOSTIC");
                 }
                 "invalid" => {
                     std::io::stderr().write_all(&[0xff, b'\n']).unwrap();
-                    println!("AVI_TEST INVALID");
+                    println!("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST INVALID");
                 }
                 "close" => {
                     #[cfg(unix)]
@@ -1320,7 +1320,7 @@ mod tests {
                             0
                         );
                     }
-                    println!("AVI_TEST CLOSED");
+                    println!("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST CLOSED");
                 }
                 "exit" => return,
                 _ => panic!("orden desconocida"),
@@ -1344,7 +1344,7 @@ mod tests {
                     "bootstrap::tests::watchdog_controlled_child_process",
                     "--nocapture",
                 ])
-                .env("AVI_WATCHDOG_TEST_CHILD", "1")
+                .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_WATCHDOG_TEST_CHILD", "1")
                 .stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
@@ -1356,7 +1356,9 @@ mod tests {
             std::thread::spawn(move || {
                 for line in std::io::BufReader::new(stdout).lines() {
                     let Ok(line) = line else { break };
-                    if line.starts_with("AVI_TEST ") && sender.send(line).is_err() {
+                    if line.starts_with("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST ")
+                        && sender.send(line).is_err()
+                    {
                         break;
                     }
                 }
@@ -1366,7 +1368,7 @@ mod tests {
                 input: Some(input),
                 output,
             };
-            fixture.expect("AVI_TEST READY");
+            fixture.expect("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST READY");
             fixture
         }
 
@@ -1460,12 +1462,15 @@ mod tests {
         };
         let (diagnostics, _output) = std::sync::mpsc::sync_channel(32);
         let reader = PipeReader::start(stderr, notifier, diagnostics).unwrap();
-        fixture.command("heartbeat", "AVI_TEST HEARTBEAT");
+        fixture.command(
+            "heartbeat",
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST HEARTBEAT",
+        );
         receiver
             .recv_timeout(std::time::Duration::from_secs(30))
             .unwrap();
         assert!(signals.lock().unwrap().heartbeat.take().is_some());
-        fixture.command("close", "AVI_TEST CLOSED");
+        fixture.command("close", "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST CLOSED");
         receiver
             .recv_timeout(std::time::Duration::from_secs(30))
             .unwrap();
@@ -1507,17 +1512,23 @@ mod tests {
         let (diagnostics, output) = std::sync::mpsc::sync_channel(1);
         drop(output);
         let reader = PipeReader::start(stderr, notifier, diagnostics).unwrap();
-        fixture.command("diagnostic", "AVI_TEST DIAGNOSTIC");
+        fixture.command(
+            "diagnostic",
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST DIAGNOSTIC",
+        );
         receiver
             .recv_timeout(std::time::Duration::from_secs(30))
             .unwrap();
         assert!(signals.lock().unwrap().forward_error.take().is_some());
-        fixture.command("heartbeat", "AVI_TEST HEARTBEAT");
+        fixture.command(
+            "heartbeat",
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST HEARTBEAT",
+        );
         receiver
             .recv_timeout(std::time::Duration::from_secs(30))
             .unwrap();
         assert!(signals.lock().unwrap().heartbeat.take().is_some());
-        fixture.command("close", "AVI_TEST CLOSED");
+        fixture.command("close", "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST CLOSED");
         reader.finish().unwrap();
         writeln!(fixture.input.as_mut().unwrap(), "exit").unwrap();
         fixture.input.as_mut().unwrap().flush().unwrap();
@@ -1536,7 +1547,7 @@ mod tests {
         };
         let (diagnostics, _output) = std::sync::mpsc::sync_channel(1);
         let reader = PipeReader::start(stderr, notifier, diagnostics).unwrap();
-        fixture.command("invalid", "AVI_TEST INVALID");
+        fixture.command("invalid", "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST INVALID");
         receiver
             .recv_timeout(std::time::Duration::from_secs(30))
             .unwrap();
@@ -1553,7 +1564,7 @@ mod tests {
     #[test]
     fn watchdog_read_error_aborts_and_reaps_real_child() {
         let mut fixture = ControlledChild::start();
-        fixture.command("invalid", "AVI_TEST INVALID");
+        fixture.command("invalid", "EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST INVALID");
         let error = watch_child(
             &mut fixture.child,
             std::time::Duration::from_secs(30),

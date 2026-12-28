@@ -4,8 +4,8 @@
 // Copyright (c) 2026 Cristián Rojas Arredondo.
 // SPDX-License-Identifier: MPL-2.0
 
-//! Motores del daemon vistos como los contratos de `avi-core` que consume el
-//! recorrido de segmentos de `avi-session`.
+//! Motores del daemon vistos como los contratos de `evolutivex-voice-interconnector-core` que consume el
+//! recorrido de segmentos de `evolutivex-voice-interconnector-session`.
 //!
 //! Hay dos capas:
 //!
@@ -23,14 +23,16 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use avi_core::engine::{
+use evolutivex_voice_interconnector_core::engine::{
     InputLanguage, SpeechSynthesizer, SttEngine, SynthesisRequest, SynthesisStep,
     TranslationEngine, VoiceSelection,
 };
-use avi_core::exit_codes::{CliError, ExitCode};
-use avi_session::events::OutputStatus;
-use avi_session::pipeline::{PipelineEvent, PipelineSink, SessionEngines};
-use avi_store::VoiceName;
+use evolutivex_voice_interconnector_core::exit_codes::{CliError, ExitCode};
+use evolutivex_voice_interconnector_session::events::OutputStatus;
+use evolutivex_voice_interconnector_session::pipeline::{
+    PipelineEvent, PipelineSink, SessionEngines,
+};
+use evolutivex_voice_interconnector_store::VoiceName;
 use serde_json::{json, Value};
 
 use crate::{DaemonState, StepSignal};
@@ -70,7 +72,7 @@ impl SttEngine for DaemonStt {
         &self,
         audio_pcm: &[i16],
         language: InputLanguage,
-    ) -> anyhow::Result<avi_core::engine::TranscriptWithWords> {
+    ) -> anyhow::Result<evolutivex_voice_interconnector_core::engine::TranscriptWithWords> {
         let engines = self
             .0
             .inference_engines
@@ -220,7 +222,7 @@ impl SttEngine for PhasedStt {
         &self,
         audio_pcm: &[i16],
         language: InputLanguage,
-    ) -> anyhow::Result<avi_core::engine::TranscriptWithWords> {
+    ) -> anyhow::Result<evolutivex_voice_interconnector_core::engine::TranscriptWithWords> {
         let inner = self.inner.clone();
         let pcm = audio_pcm.to_vec();
         let work = self
@@ -336,7 +338,8 @@ impl SpeechSynthesizer for PhasedSynthesizer {
             name: phases.voice.to_string(),
             reference: reference.map(|r| (r.path, r.fingerprint)),
         };
-        let budget = avi_core::synthesis_budget(request.text.chars().count());
+        let budget =
+            evolutivex_voice_interconnector_core::synthesis_budget(request.text.chars().count());
 
         let (chunks_tx, chunks_rx) = sync_channel::<Vec<i16>>(8);
         let inner = self.inner.clone();
@@ -376,7 +379,7 @@ impl SpeechSynthesizer for PhasedSynthesizer {
                 Err(RecvTimeoutError::Timeout) => {
                     if cancel.load(Ordering::SeqCst) {
                         phase.abort();
-                        return Err(avi_tts::SynthesisCancelled.into());
+                        return Err(evolutivex_voice_interconnector_tts::SynthesisCancelled.into());
                     }
                 }
                 Err(RecvTimeoutError::Disconnected) => break,
@@ -395,7 +398,7 @@ impl SpeechSynthesizer for PhasedSynthesizer {
             // cancela para que no emita nada más.
             Ok(None) => {
                 cancel.store(true, Ordering::SeqCst);
-                Err(avi_tts::SynthesisCancelled.into())
+                Err(evolutivex_voice_interconnector_tts::SynthesisCancelled.into())
             }
             Err(join_err) => anyhow::bail!("El hilo de síntesis falló: {join_err}"),
         }

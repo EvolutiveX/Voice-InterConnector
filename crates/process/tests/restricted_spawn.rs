@@ -54,10 +54,10 @@ fn child_receives_scratch_environment() {
             ],
         )
     };
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program,
         args,
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
@@ -68,8 +68,9 @@ fn child_receives_scratch_environment() {
         ("TEMP", scratch.path().as_os_str()),
         ("TMPDIR", scratch.path().as_os_str()),
     ];
-    let mut child = avi_process::spawn_with_allowlist_env(request, &env, &[])
-        .expect("debe lanzar al hijo con el scratch");
+    let mut child =
+        evolutivex_voice_interconnector_process::spawn_with_allowlist_env(request, &env, &[])
+            .expect("debe lanzar al hijo con el scratch");
     assert!(child.wait().expect("debe esperar al hijo").success());
     reader.seek(SeekFrom::Start(0)).expect("debe rebobinar");
     let mut text = String::new();
@@ -86,7 +87,7 @@ fn child_receives_scratch_environment() {
 fn child_does_not_receive_removed_environment() {
     // Nombre propio de la prueba: ninguna otra la define y su borrado no
     // afecta a otros procesos de prueba.
-    let key = "AVI_SPAWN_TEST_REMOVED";
+    let key = "EVOLUTIVEX_VOICE_INTERCONNECTOR_SPAWN_TEST_REMOVED";
     std::env::set_var(key, "del-padre");
     let mut reader = tempfile::tempfile().expect("debe crear el registro anónimo");
     let log_file = reader.try_clone().expect("debe clonar el registro");
@@ -97,7 +98,7 @@ fn child_does_not_receive_removed_environment() {
                 String::from("-NoProfile"),
                 String::from("-Command"),
                 String::from(
-                    "if ($env:AVI_SPAWN_TEST_REMOVED) { Write-Output 'presente' } else { Write-Output 'ausente' }",
+                    "if ($env:EVOLUTIVEX_VOICE_INTERCONNECTOR_SPAWN_TEST_REMOVED) { Write-Output 'presente' } else { Write-Output 'ausente' }",
                 ),
             ],
         )
@@ -107,15 +108,15 @@ fn child_does_not_receive_removed_environment() {
             vec![
                 String::from("-c"),
                 String::from(
-                    "if [ -n \"$AVI_SPAWN_TEST_REMOVED\" ]; then printf 'presente'; else printf 'ausente'; fi",
+                    "if [ -n \"$EVOLUTIVEX_VOICE_INTERCONNECTOR_SPAWN_TEST_REMOVED\" ]; then printf 'presente'; else printf 'ausente'; fi",
                 ),
             ],
         )
     };
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program,
         args,
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
@@ -123,8 +124,9 @@ fn child_does_not_receive_removed_environment() {
     };
     // Se sustituye y se retira a la vez: la retirada debe ganar.
     let env = [(key, std::ffi::OsStr::new("sustituida"))];
-    let mut child = avi_process::spawn_with_allowlist_env(request, &env, &[key])
-        .expect("debe lanzar al hijo con la variable retirada");
+    let mut child =
+        evolutivex_voice_interconnector_process::spawn_with_allowlist_env(request, &env, &[key])
+            .expect("debe lanzar al hijo con la variable retirada");
     assert!(child.wait().expect("debe esperar al hijo").success());
     std::env::remove_var(key);
     reader.seek(SeekFrom::Start(0)).expect("debe rebobinar");
@@ -206,16 +208,17 @@ fn piped_child_sees_eof_when_the_child_handle_is_dropped() {
         witness.display()
     );
     let log_file = tempfile::tempfile().expect("debe crear el registro anónimo");
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program: powershell(),
         args: vec![String::from("-NoProfile"), String::from("-Command"), script],
-        stdin: avi_process::StdinSpec::Piped,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Piped,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
         extra_allowed: Vec::new(),
     };
-    let mut child = avi_process::spawn_with_allowlist(request).expect("debe lanzar al hijo");
+    let mut child = evolutivex_voice_interconnector_process::spawn_with_allowlist(request)
+        .expect("debe lanzar al hijo");
     assert!(
         child.try_wait().expect("debe consultar al hijo").is_none(),
         "con el extremo de escritura retenido el hijo no debe terminar"
@@ -262,7 +265,7 @@ fn run_pipe_probe(listed: bool) -> String {
     std::fs::write(dir.join("handle.txt"), read.to_string())
         .expect("debe escribir el valor del handle");
 
-    // Doble del hijo (modelado sobre el motor doble de avi-tts): sondea el
+    // Doble del hijo (modelado sobre el motor doble de evolutivex-voice-interconnector-tts): sondea el
     // handle recibido y registra en `stdin.txt` si llegó a EOF sin datos o no.
     let script = r#"
 $dir = '__DIR__'
@@ -291,16 +294,17 @@ public static class Probe {
     .replace("__DIR__", &dir.display().to_string());
 
     let log_file = tempfile::tempfile().expect("debe crear el registro anónimo");
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program: powershell(),
         args: vec![String::from("-NoProfile"), String::from("-Command"), script],
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
         extra_allowed: if listed { vec![read] } else { Vec::new() },
     };
-    let mut child = avi_process::spawn_with_allowlist(request).expect("debe lanzar al hijo");
+    let mut child = evolutivex_voice_interconnector_process::spawn_with_allowlist(request)
+        .expect("debe lanzar al hijo");
 
     // El padre retiene los extremos hasta aquí y los cierra: a partir de este
     // momento el extremo de lectura solo puede devolver EOF sin datos.
@@ -388,16 +392,16 @@ fn unix_child_does_not_inherit_cloexec_descriptors() {
 fn unix_rejects_extra_allowed() {
     let (program, args) = exit_command(0);
     let log_file = tempfile::tempfile().expect("debe crear el registro anónimo");
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program,
         args,
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
         extra_allowed: vec![3],
     };
-    match avi_process::spawn_with_allowlist(request) {
+    match evolutivex_voice_interconnector_process::spawn_with_allowlist(request) {
         Ok(_) => panic!("una lista extra_allowed no vacía debió fallar en Unix"),
         Err(error) => assert_eq!(
             error.kind(),
@@ -458,7 +462,7 @@ fn wait_timeout_kills_hanging_child() {
         "el hijo vencido debe estar muerto y recolectado, sin huérfano"
     );
     assert!(
-        !avi_process::pid_alive_exact(pid),
+        !evolutivex_voice_interconnector_process::pid_alive_exact(pid),
         "el PID del hijo vencido no debe seguir vivo"
     );
 }
@@ -488,17 +492,17 @@ fn error_mode_is_restored_after_success_and_failure() {
     );
 
     let missing = tempfile::tempfile().expect("debe crear el registro anónimo");
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program: PathBuf::from("binario-que-no-existe-xyz"),
         args: Vec::new(),
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: missing.try_clone().expect("debe clonar el registro"),
         stdout_file: missing,
         creation_flags: 0,
         extra_allowed: Vec::new(),
     };
     assert!(
-        avi_process::spawn_with_allowlist(request).is_err(),
+        evolutivex_voice_interconnector_process::spawn_with_allowlist(request).is_err(),
         "el binario ausente debe fallar"
     );
     // SAFETY: como arriba.
@@ -513,17 +517,18 @@ fn spawn(
     program: &Path,
     args: Vec<String>,
     log_file: std::fs::File,
-) -> avi_process::RestrictedChild {
-    let request = avi_process::RestrictedSpawnRequest {
+) -> evolutivex_voice_interconnector_process::RestrictedChild {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program: program.to_path_buf(),
         args,
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
         extra_allowed: Vec::new(),
     };
-    avi_process::spawn_with_allowlist(request).expect("debe lanzar al hijo")
+    evolutivex_voice_interconnector_process::spawn_with_allowlist(request)
+        .expect("debe lanzar al hijo")
 }
 
 /// El lanzamiento ejecuta exactamente la ruta recibida y no recorre el orden de
@@ -534,21 +539,21 @@ fn spawn(
 #[test]
 fn bare_program_name_is_not_searched_in_path() {
     let log_file = tempfile::tempfile().expect("debe crear el registro anónimo");
-    let request = avi_process::RestrictedSpawnRequest {
+    let request = evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
         program: PathBuf::from("powershell"),
         args: vec![
             String::from("-NoProfile"),
             String::from("-Command"),
             String::from("exit 0"),
         ],
-        stdin: avi_process::StdinSpec::Null,
+        stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
         stderr_file: log_file.try_clone().expect("debe clonar el registro"),
         stdout_file: log_file,
         creation_flags: 0,
         extra_allowed: Vec::new(),
     };
     assert!(
-        avi_process::spawn_with_allowlist(request).is_err(),
+        evolutivex_voice_interconnector_process::spawn_with_allowlist(request).is_err(),
         "un nombre suelto no se busca en el PATH"
     );
 }

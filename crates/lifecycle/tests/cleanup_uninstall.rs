@@ -28,11 +28,11 @@ mod runtime;
 mod shared;
 mod support;
 
-use avi_core::exit_codes::ExitCode;
-use avi_lifecycle::channel::Channel;
-use avi_lifecycle::cleanup::{self, Options as CleanupOptions};
-use avi_lifecycle::receipt::PathIntegration;
-use avi_lifecycle::uninstall::{self, Options as UninstallOptions};
+use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+use evolutivex_voice_interconnector_lifecycle::channel::Channel;
+use evolutivex_voice_interconnector_lifecycle::cleanup::{self, Options as CleanupOptions};
+use evolutivex_voice_interconnector_lifecycle::receipt::PathIntegration;
+use evolutivex_voice_interconnector_lifecycle::uninstall::{self, Options as UninstallOptions};
 use inert::Inert;
 use inspect::exists;
 use registered::Now;
@@ -44,22 +44,22 @@ use support::{write, Sandbox};
 /// del directorio de programa con el ejecutable en uso, en Windows.
 struct Deferred;
 
-impl avi_lifecycle::removal::PathRemover for Deferred {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for Deferred {
     fn remove_now(&self, _program_dir: &Path) -> anyhow::Result<()> {
         anyhow::bail!("remove_now no debe llamarse con el ejecutable dentro")
     }
     fn schedule(
         &self,
         program_dir: &Path,
-        wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
+        wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
         // El limpiador real lanza PowerShell; aquí basta con registrar que se
         // pidió, que es lo que el motor decide.
         write(
             &program_dir.join("scheduled-removal"),
             &wait.pid().to_string(),
         );
-        Ok(avi_process::Scheduling::Detached)
+        Ok(evolutivex_voice_interconnector_process::Scheduling::Detached)
     }
 }
 
@@ -74,15 +74,15 @@ impl uninstall::ProgramDirRemover for Deferred {
 /// en cualquier plataforma.
 struct Unschedulable;
 
-impl avi_lifecycle::removal::PathRemover for Unschedulable {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for Unschedulable {
     fn remove_now(&self, _program_dir: &Path) -> anyhow::Result<()> {
         anyhow::bail!("remove_now no debe llamarse con el ejecutable dentro")
     }
     fn schedule(
         &self,
         _program_dir: &Path,
-        _wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
+        _wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
         anyhow::bail!("el auxiliar terminó sin ejecutar su script")
     }
 }
@@ -143,7 +143,7 @@ fn seed_sessions_and_videos(sandbox: &Sandbox) -> PathBuf {
 /// ejecución real.
 #[test]
 fn cleanup_reports_unlistable_sweep_directories() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("unlistable");
     let temp_file = sandbox.root.join("temp-is-a-file");
     write(&temp_file, "no es un directorio");
@@ -172,7 +172,7 @@ fn cleanup_reports_unlistable_sweep_directories() {
 /// exclusiva borra el directorio entero con `xet` dentro.
 #[test]
 fn cleanup_categories_are_scoped() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("scoped");
     sandbox.seed_state();
     let videos = seed_sessions_and_videos(&sandbox);
@@ -312,7 +312,7 @@ fn cleanup_categories_are_scoped() {
 /// El gate sin categoría: `usage_error`, sin borrar nada.
 #[test]
 fn cleanup_without_category_is_usage_error() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("gate");
     sandbox.seed_state();
     let videos = seed_sessions_and_videos(&sandbox);
@@ -330,7 +330,7 @@ fn cleanup_without_category_is_usage_error() {
         .expect_err("sin categoría es un error");
 
     let lifecycle = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("es un LifecycleError");
     assert_eq!(lifecycle.reason, "usage_error");
     assert_eq!(
@@ -354,7 +354,7 @@ fn cleanup_without_category_is_usage_error() {
 /// que anuncia es la misma que ejecutaría.
 #[test]
 fn dry_run_lists_paths_without_touching_disk() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("dry-run");
     sandbox.seed_state();
     let before = sandbox.snapshot();
@@ -414,12 +414,14 @@ fn dry_run_lists_paths_without_touching_disk() {
 /// raíz compartida el plan y el ejecutor tienen que coincidir.
 #[test]
 fn shared_hf_cache_keeps_foreign_entries() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new_shared("shared");
     sandbox.seed_state();
     let hub = sandbox.models_dir.clone();
     let foreign = hub.join("models--other--tool");
-    let pin = avi_shared::paths::ModelPin::named("opus-mt-tc-big-es-en").unwrap();
+    let pin =
+        evolutivex_voice_interconnector_shared::paths::ModelPin::named("opus-mt-tc-big-es-en")
+            .unwrap();
     let own_repo = hub.join(pin.repo_dir_name());
     assert!(
         exists(&own_repo),
@@ -500,11 +502,14 @@ fn shared_hf_cache_keeps_foreign_entries() {
 /// interrumpida.
 #[test]
 fn orphan_scratch_of_a_dead_owner_is_swept() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("temp");
     // Un PID que el sistema no puede asignar: su dueño está muerto.
     let temp = sandbox.scratch_root.join("4294967000-1");
-    write(&temp.join("avi_clone_x_1.qvoice"), "audio");
+    write(
+        &temp.join("evolutivex_voice_interconnector_clone_x_1.qvoice"),
+        "audio",
+    );
     let foreign = sandbox.scratch_root.join("lifecycle-test-foreign.txt");
     write(&foreign, "no es del producto");
 
@@ -536,7 +541,7 @@ fn orphan_scratch_of_a_dead_owner_is_swept() {
 /// con éxito.
 #[test]
 fn uninstall_leaves_no_residue_in_exclusive_roots() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("uninstall");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -562,11 +567,15 @@ fn uninstall_leaves_no_residue_in_exclusive_roots() {
     assert!(outcome.program_dir_removed);
     assert!(!exists(&sandbox.program_dir), "programa: residuo cero");
     assert!(
-        !exists(&avi_lifecycle::lock::lock_path_for(&sandbox.program_dir)),
+        !exists(
+            &evolutivex_voice_interconnector_lifecycle::lock::lock_path_for(&sandbox.program_dir)
+        ),
         "el archivo de bloqueo no queda"
     );
     assert!(
-        !exists(&avi_lifecycle::lock::gate_path_for(&sandbox.program_dir)),
+        !exists(
+            &evolutivex_voice_interconnector_lifecycle::lock::gate_path_for(&sandbox.program_dir)
+        ),
         "la compuerta no queda"
     );
     assert!(!exists(&sandbox.models_dir), "modelos: residuo cero");
@@ -580,17 +589,17 @@ fn uninstall_leaves_no_residue_in_exclusive_roots() {
 /// Removedor diferido que anota el destino que se le pide programar, sin borrar nada.
 struct DeferredRecording(std::sync::Mutex<Option<PathBuf>>);
 
-impl avi_lifecycle::removal::PathRemover for DeferredRecording {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for DeferredRecording {
     fn remove_now(&self, _program_dir: &Path) -> anyhow::Result<()> {
         anyhow::bail!("remove_now no debe llamarse con el ejecutable dentro")
     }
     fn schedule(
         &self,
         target: &Path,
-        _wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
+        _wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
         *self.0.lock().expect("se anota el destino") = Some(target.to_path_buf());
-        Ok(avi_process::Scheduling::Detached)
+        Ok(evolutivex_voice_interconnector_process::Scheduling::Detached)
     }
 }
 
@@ -628,11 +637,11 @@ fn uninstall_with_program_in(tag: &str, container: impl Fn(&Sandbox) -> PathBuf)
 }
 
 /// Con el directorio de programa dentro del contenedor raíz de la aplicación (p. ej.
-/// `AVI_INSTALL_DIR` personalizado), la desinstalación no deja el contenedor: se poda
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` personalizado), la desinstalación no deja el contenedor: se poda
 /// una vez retirados el programa y sus archivos de bloqueo.
 #[test]
 fn uninstall_prunes_app_container_holding_the_program() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = uninstall_with_program_in("program-in-app", |s| s.app_dir.clone());
     assert!(!exists(&sandbox.program_dir));
     assert!(
@@ -644,7 +653,7 @@ fn uninstall_prunes_app_container_holding_the_program() {
 /// Igual con el programa dentro del contenedor de caché: se podan él y su ancestro.
 #[test]
 fn uninstall_prunes_cache_container_holding_the_program() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = uninstall_with_program_in("program-in-cache", |s| s.cache_dir.clone());
     assert!(
         !exists(&sandbox.cache_dir),
@@ -657,7 +666,7 @@ fn uninstall_prunes_cache_container_holding_the_program() {
 /// recursiva sobre lo que no es de la aplicación.
 #[test]
 fn uninstall_keeps_container_with_foreign_entry_beside_the_program() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let mut sandbox = Sandbox::new("program-foreign");
     sandbox.program_dir = sandbox.app_dir.join("bin");
     let receipt = sandbox.install_registered(PathIntegration::none());
@@ -683,7 +692,7 @@ fn uninstall_keeps_container_with_foreign_entry_beside_the_program() {
 /// queda solo con el programa, y no el programa: así el contenedor no es residuo.
 #[test]
 fn deferred_removal_targets_the_outermost_container_left_with_the_program() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let mut sandbox = Sandbox::new("program-deferred");
     sandbox.program_dir = sandbox.cache_dir.join("bin");
     let receipt = sandbox.install_registered(PathIntegration::none());
@@ -711,12 +720,13 @@ fn deferred_removal_targets_the_outermost_container_left_with_the_program() {
 /// `self uninstall` terminan con `lifecycle_locked` sin borrar nada.
 #[test]
 fn destructive_operations_refuse_while_a_usage_command_runs() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("usage-lock");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
-    let usage = avi_lifecycle::lock::acquire_shared(&sandbox.program_dir)
-        .expect("el comando de uso toma el bloqueo compartido");
+    let usage =
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_shared(&sandbox.program_dir)
+            .expect("el comando de uso toma el bloqueo compartido");
     let before = sandbox.snapshot();
 
     let error = runtime()
@@ -730,7 +740,7 @@ fn destructive_operations_refuse_while_a_usage_command_runs() {
         ))
         .expect_err("cleanup no corre con un uso en curso");
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo declara un `reason`");
     assert_eq!(failure.reason, "lifecycle_locked");
 
@@ -746,7 +756,7 @@ fn destructive_operations_refuse_while_a_usage_command_runs() {
         ))
         .expect_err("uninstall no corre con un uso en curso");
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo declara un `reason`");
     assert_eq!(failure.reason, "lifecycle_locked");
 
@@ -757,7 +767,7 @@ fn destructive_operations_refuse_while_a_usage_command_runs() {
 /// `--keep-data` conserva modelos, voces, sesiones y habla, y nunca toca los videos.
 #[test]
 fn uninstall_keep_data_preserves_models_voices_and_speech() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("keep-data");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -810,7 +820,7 @@ fn uninstall_keep_data_preserves_models_voices_and_speech() {
 /// Repetido sobre un sistema limpio termina con éxito y `not_installed`.
 #[test]
 fn uninstall_is_idempotent() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("idempotent");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -854,7 +864,7 @@ fn uninstall_is_idempotent() {
 /// El canal `homebrew` es `externally_managed` con el comando correcto, y nada se toca.
 #[test]
 fn uninstall_homebrew_is_externally_managed() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("homebrew");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -873,7 +883,7 @@ fn uninstall_homebrew_is_externally_managed() {
         .expect_err("homebrew es un error");
 
     let lifecycle = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("es un LifecycleError");
     assert_eq!(lifecycle.reason, "externally_managed");
     assert_eq!(ExitCode::from_reason(lifecycle.reason).code(), 12);
@@ -952,7 +962,7 @@ fn uninstall_refuses_unsafe_program_dir() {
 /// programa y el desenlace es `removal_scheduled`, que es un éxito.
 #[test]
 fn uninstall_schedules_removal_when_the_executable_is_inside() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("deferred");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -991,7 +1001,7 @@ fn uninstall_schedules_removal_when_the_executable_is_inside() {
 /// desinstalación se completó y el directorio queda intacto, sin borrado parcial.
 #[test]
 fn uninstall_reports_program_dir_kept_when_removal_cannot_be_scheduled() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("unschedulable");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -1042,17 +1052,17 @@ fn uninstall_reports_program_dir_kept_when_removal_cannot_be_scheduled() {
 /// con la causa en el mensaje y sin borrado parcial.
 #[test]
 fn uninstall_reports_program_dir_kept_when_exe_location_is_undeterminable() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     struct Undeterminable;
-    impl avi_lifecycle::removal::PathRemover for Undeterminable {
+    impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for Undeterminable {
         fn remove_now(&self, _program_dir: &Path) -> anyhow::Result<()> {
             anyhow::bail!("remove_now no debe llamarse sin saber dónde está el ejecutable")
         }
         fn schedule(
             &self,
             _program_dir: &Path,
-            _wait: &avi_process::OwnerToken,
-        ) -> anyhow::Result<avi_process::Scheduling> {
+            _wait: &evolutivex_voice_interconnector_process::OwnerToken,
+        ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
             anyhow::bail!("schedule no debe llamarse sin saber dónde está el ejecutable")
         }
     }
@@ -1096,7 +1106,7 @@ fn uninstall_reports_program_dir_kept_when_exe_location_is_undeterminable() {
 /// `--dry-run` de `self uninstall` imprime el plan y no modifica el disco.
 #[test]
 fn uninstall_dry_run_touches_nothing() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("uninstall-dry");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -1134,14 +1144,14 @@ fn uninstall_dry_run_touches_nothing() {
 #[cfg(unix)]
 #[test]
 fn uninstall_reverts_path_from_the_receipt() {
-    let _registry = avi_term::report::test_guard();
-    use avi_lifecycle::receipt::{self, InstallReceipt};
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
+    use evolutivex_voice_interconnector_lifecycle::receipt::{self, InstallReceipt};
     use std::os::unix::fs::symlink;
 
     let sandbox = Sandbox::new("path-unix");
     let bin_dir = sandbox.home.join(".local").join("bin");
     std::fs::create_dir_all(&bin_dir).unwrap();
-    let link = bin_dir.join(avi_lifecycle::APP_NAME);
+    let link = bin_dir.join(evolutivex_voice_interconnector_lifecycle::APP_NAME);
     let program_exe = sandbox
         .program_dir
         .join(uninstall::executable_name_default());
@@ -1151,11 +1161,16 @@ fn uninstall_reverts_path_from_the_receipt() {
 
     let profile = sandbox.home.join(".profile");
     write(&profile, "# inicio\n");
-    avi_lifecycle::path_unix::write_block(&profile, &bin_dir, &sandbox.home).unwrap();
+    evolutivex_voice_interconnector_lifecycle::path_unix::write_block(
+        &profile,
+        &bin_dir,
+        &sandbox.home,
+    )
+    .unwrap();
 
     let receipt = InstallReceipt::new(
         "0.24.0",
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
         &sandbox.program_dir,
         vec![uninstall::executable_name_default()],
@@ -1198,7 +1213,7 @@ fn uninstall_reverts_path_from_the_receipt() {
     .unwrap();
     let foreign_receipt = InstallReceipt::new(
         "0.24.0",
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
         &sandbox.program_dir,
         vec![uninstall::executable_name_default()],
@@ -1234,8 +1249,8 @@ fn uninstall_reverts_path_from_the_receipt() {
 #[cfg(unix)]
 #[test]
 fn uninstall_reverts_every_block_in_the_receipt() {
-    let _registry = avi_term::report::test_guard();
-    use avi_lifecycle::receipt::{self, InstallReceipt};
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
+    use evolutivex_voice_interconnector_lifecycle::receipt::{self, InstallReceipt};
 
     let sandbox = Sandbox::new("path-unix-many");
     let bin_dir = sandbox.home.join(".local").join("bin");
@@ -1244,17 +1259,22 @@ fn uninstall_reverts_every_block_in_the_receipt() {
     write(&zshrc, "# zsh\n");
     write(&bash_profile, "# bash");
     for file in [&zshrc, &bash_profile] {
-        avi_lifecycle::path_unix::write_block(file, &bin_dir, &sandbox.home).unwrap();
+        evolutivex_voice_interconnector_lifecycle::path_unix::write_block(
+            file,
+            &bin_dir,
+            &sandbox.home,
+        )
+        .unwrap();
     }
 
     let receipt = InstallReceipt::new(
         "0.24.0",
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
         &sandbox.program_dir,
         vec![uninstall::executable_name_default()],
         PathIntegration::unix(
-            bin_dir.join(avi_lifecycle::APP_NAME),
+            bin_dir.join(evolutivex_voice_interconnector_lifecycle::APP_NAME),
             vec![bash_profile.clone(), zshrc.clone()],
         ),
         receipt::Roots {
@@ -1275,7 +1295,7 @@ fn uninstall_reverts_every_block_in_the_receipt() {
 /// Desinstala con `--yes` y, si procede, `--keep-data`.
 fn run_uninstall(
     sandbox: &Sandbox,
-    receipt: &avi_lifecycle::receipt::InstallReceipt,
+    receipt: &evolutivex_voice_interconnector_lifecycle::receipt::InstallReceipt,
     keep_data: bool,
 ) -> uninstall::Outcome {
     runtime()
@@ -1308,7 +1328,7 @@ fn assert_preserved_unique(preserved: &[cleanup::Preserved]) {
 /// Tras `self uninstall` desaparecen los contenedores raíz y de caché, con su scratch.
 #[test]
 fn uninstall_removes_every_container() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("containers-uninstall");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -1343,7 +1363,7 @@ fn uninstall_removes_every_container() {
 /// no se borra entera (conserva las voces de fábrica).
 #[test]
 fn cleanup_all_removes_the_cache_container() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("containers-cleanup");
     sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -1374,7 +1394,9 @@ fn cleanup_all_removes_the_cache_container() {
     );
     assert!(exists(&sandbox.app_dir), "y con ellas el contenedor raíz");
     assert!(
-        exists(&avi_lifecycle::lock::lock_path_for(&sandbox.program_dir)),
+        exists(
+            &evolutivex_voice_interconnector_lifecycle::lock::lock_path_for(&sandbox.program_dir)
+        ),
         "con recibo, el fichero de bloqueo del programa instalado se conserva"
     );
 }
@@ -1385,7 +1407,7 @@ fn cleanup_all_removes_the_cache_container() {
 /// ejecución borra.
 #[test]
 fn cleanup_all_without_receipt_leaves_zero_state() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("without-receipt");
     sandbox.seed_state();
     let videos = seed_sessions_and_videos(&sandbox);
@@ -1393,8 +1415,8 @@ fn cleanup_all_without_receipt_leaves_zero_state() {
         &sandbox.scratch_root.join("4294967000-1").join("clip.wav"),
         "x",
     );
-    let lock = avi_lifecycle::lock::lock_path_for(&sandbox.program_dir);
-    let gate = avi_lifecycle::lock::gate_path_for(&sandbox.program_dir);
+    let lock = evolutivex_voice_interconnector_lifecycle::lock::lock_path_for(&sandbox.program_dir);
+    let gate = evolutivex_voice_interconnector_lifecycle::lock::gate_path_for(&sandbox.program_dir);
     write(&lock, "");
     write(&gate, "");
     let roots = sandbox.roots();
@@ -1452,7 +1474,7 @@ fn cleanup_all_without_receipt_leaves_zero_state() {
 /// jamás se borra; el contenedor padre no se informa porque lo retiene un nodo.
 #[test]
 fn foreign_file_keeps_its_container_and_is_reported() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("containers-foreign");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();
@@ -1501,7 +1523,7 @@ fn foreign_file_keeps_its_container_and_is_reported() {
 /// `cleanup --all`. Los contenedores de la aplicación sí desaparecen.
 #[test]
 fn shared_hf_root_is_never_pruned() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     for uninstalling in [true, false] {
         let sandbox = Sandbox::new_shared(if uninstalling {
             "containers-shared-uninstall"
@@ -1512,7 +1534,9 @@ fn shared_hf_root_is_never_pruned() {
         sandbox.seed_state();
         let hub = sandbox.shared_hub.clone().expect("modo compartido");
         let foreign = hub.join("models--other--tool");
-        let pin = avi_shared::paths::ModelPin::named("opus-mt-tc-big-es-en").unwrap();
+        let pin =
+            evolutivex_voice_interconnector_shared::paths::ModelPin::named("opus-mt-tc-big-es-en")
+                .unwrap();
         let own_repo = hub.join(pin.repo_dir_name());
         assert!(
             exists(&own_repo),
@@ -1555,7 +1579,7 @@ fn shared_hf_root_is_never_pruned() {
 /// informa, y ningún aviso se repite.
 #[test]
 fn keep_data_leaves_containers_in_place_silently() {
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("containers-keep-data");
     let receipt = sandbox.install_registered(PathIntegration::none());
     sandbox.seed_state();

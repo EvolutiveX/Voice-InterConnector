@@ -92,7 +92,7 @@ export default async function globalSetup(config: FullConfig) {
   );
   const metadata = JSON.parse(metadataOut) as { target_directory: string };
   const releaseDir = join(metadata.target_directory, "release");
-  const binary = join(releaseDir, `ai-voice-interconnector${exeSuffix}`);
+  const binary = join(releaseDir, `evolutivex-voice-interconnector${exeSuffix}`);
 
   await runOrThrow(
     "cargo",
@@ -116,19 +116,19 @@ export default async function globalSetup(config: FullConfig) {
     );
   }
   copyFileSync(ffmpeg, join(releaseDir, ffmpegName));
-  process.env.AVI_E2E_FFMPEG = ffmpeg;
+  process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_FFMPEG = ffmpeg;
 
-  const dataDir = mkdtempSync(join(tmpdir(), "avi-e2e-data-"));
-  const videosDir = mkdtempSync(join(tmpdir(), "avi-e2e-videos-"));
-  process.env.AVI_E2E_VIDEOS_DIR = videosDir;
-  process.env.AVI_E2E_DATA_DIR = dataDir;
+  const dataDir = mkdtempSync(join(tmpdir(), "evolutivex-voice-interconnector-e2e-data-"));
+  const videosDir = mkdtempSync(join(tmpdir(), "evolutivex-voice-interconnector-e2e-videos-"));
+  process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_VIDEOS_DIR = videosDir;
+  process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_DATA_DIR = dataDir;
   const daemonEnv: NodeJS.ProcessEnv = {
     ...env,
-    AVI_DATA_DIR: dataDir,
-    AVI_VIDEOS_DIR: videosDir,
+    EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR: dataDir,
+    EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR: videosDir,
     ORT_DYLIB_PATH: ort,
-    QWEN3_TTS_BIN: engine,
-    AVI_DAEMON_PORT: "0",
+    EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN: engine,
+    EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT: "0",
   };
 
   await runOrThrow(binary, ["daemon", "start"], daemonEnv, "daemon start");
@@ -170,7 +170,7 @@ export default async function globalSetup(config: FullConfig) {
     throw new Error(`El daemon de prueba no respondió en ${baseURL}/health.`);
   }
   void config;
-  process.env.AVI_E2E_BASE_URL = baseURL;
+  process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_BASE_URL = baseURL;
 
   return async () => {
     try {

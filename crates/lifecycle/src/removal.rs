@@ -9,7 +9,7 @@
 //! El **mecanismo** es de plataforma y lo implementa el binario —en Unix es
 //! `remove_dir_all`, y en Windows el limpiador propio, desacoplado cuando el
 //! anfitrión lo permite—, porque el motor no lo puede implementar sin arrastrar
-//! `avi-daemon`. Entra por un único rasgo, [`PathRemover`].
+//! `evolutivex-voice-interconnector-daemon`. Entra por un único rasgo, [`PathRemover`].
 //!
 //! La **decisión** es del motor y tiene dos políticas con nombre, que deciden
 //! distinto a propósito:
@@ -25,7 +25,7 @@
 
 use std::path::Path;
 
-use avi_process::{OwnerToken, Scheduling};
+use evolutivex_voice_interconnector_process::{OwnerToken, Scheduling};
 
 /// Mecanismo de plataforma para borrar una ruta propia del ciclo.
 pub trait PathRemover {
@@ -103,7 +103,7 @@ mod tests {
     /// el borrado inmediato falla.
     #[test]
     fn retire_has_three_outcomes() {
-        let own = avi_process::current_owner_token().unwrap();
+        let own = evolutivex_voice_interconnector_process::current_owner_token().unwrap();
         let target = Path::new("/programa/.old-x");
         for (removes, schedules, expected, calls) in [
             (true, None, Retirement::Removed, 1),

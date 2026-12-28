@@ -16,7 +16,7 @@
 
 ## Versiones soportadas
 
-AI Voice-InterConnector está en desarrollo activo pre-1.0. Solo la última versión publicada
+EvolutiveX Voice-InterConnector está en desarrollo activo pre-1.0. Solo la última versión publicada
 recibe correcciones de seguridad.
 
 | Versión | Soportada |
@@ -29,7 +29,7 @@ recibe correcciones de seguridad.
 **No** reportes vulnerabilidades de seguridad en Issues públicos.
 
 Usa el canal privado de
-[**GitHub Security Advisories**](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/security/advisories/new)
+[**GitHub Security Advisories**](https://github.com/EvolutiveX/Voice-InterConnector/security/advisories/new)
 para reportarlas de forma confidencial. Incluye:
 
 - Una descripción de la vulnerabilidad y su impacto.
@@ -42,7 +42,7 @@ problema hasta que exista una corrección disponible.
 
 ## Modelo de amenaza
 
-AI Voice-InterConnector es una herramienta **local y offline**. Su superficie de ataque es
+EvolutiveX Voice-InterConnector es una herramienta **local y offline**. Su superficie de ataque es
 limitada, pero conviene explicitar sus supuestos:
 
 ### Daemon local (modo daemon)
@@ -89,7 +89,7 @@ limitada, pero conviene explicitar sus supuestos:
 
 ### Modelo y provisión
 
-- El modelo se descarga desde HuggingFace con `ai-voice-interconnector setup` a la caché local,
+- El modelo se descarga desde HuggingFace con `evolutivex-voice-interconnector setup` a la caché local,
   con la **revisión fijada por release** (commit hash auditado, declarado en
   `crates/shared/src/paths.rs`, constante `MODEL_REVISIONS`): un push posterior al repo del modelo —
   malicioso o accidental — no se propaga a los usuarios, y la detección de caché
@@ -122,7 +122,7 @@ sobre los 12 ficheros (ver «Artefactos sin firmar» abajo). Se ejecutan con
 desde `main`. La mitigación de ese patrón —ejecutar contenido remoto sin
 inspeccionarlo antes— es común a ambos: **el propio bootstrap verifica el
 checksum SHA-256** del artefacto descargado (el `tar.gz` o el `zip`
-`ai-voice-interconnector-<ver>-<arch>-<so>.tar.gz/.zip`) contra
+`evolutivex-voice-interconnector-<ver>-<arch>-<so>.tar.gz/.zip`) contra
 `SHA256SUMS.txt` (publicado junto al Release, ver «Artefactos sin firmar»
 abajo) **antes** de extraerlo o invocarlo, con comparación exacta del nombre;
 un checksum que no coincide aborta la instalación sin ejecutar nada. Ninguno
@@ -141,14 +141,14 @@ consulta de versión; con el binario instalado se usa `self update --check`):
   instalado) y delega en `self install` (que integra el PATH, limpia la
   cuarentena en macOS y encadena `setup`).
 - **Windows** (`install.ps1`): instalación per-user
-  (`%LOCALAPPDATA%\Programs\ai-voice-interconnector`, PATH en `HKCU\Environment`), sin UAC.
+  (`%LOCALAPPDATA%\Programs\evolutivex-voice-interconnector`, PATH en `HKCU\Environment`), sin UAC.
   El navegador sella todo archivo descargado con el Mark-of-the-Web, la marca
   que dispara SmartScreen; la descarga por CLI (`Invoke-WebRequest`) no la
   aplica, por lo que el instalador descargado por el script no dispara
   SmartScreen. Microsoft Defender **Antivirus** es independiente del MOTW y
   puede marcar el binario sin firma — en ese caso aplica el runbook WDSI de
   más abajo. Como `irm | iex` no admite parámetros, toda opción tiene su
-  variable `AVI_*` equivalente; su efecto sobre la sesión es añadir el
+  variable `EVOLUTIVEX_VOICE_INTERCONNECTOR_*` equivalente; su efecto sobre la sesión es añadir el
   programa al PATH en curso (y, solo si el entorno heredado sombrea los
   módulos estándar, cargar los del propio motor), y bajo `irm | iex` nunca usa
   `exit`, así que un error no cierra la consola. La verificación de integridad
@@ -181,7 +181,7 @@ Solo `self install` limpia `com.apple.quarantine` del programa instalado en macO
 Sin firma de código, la única verificación de integridad disponible es cotejar
 el SHA-256 del artefacto descargado contra el archivo `SHA256SUMS.txt`
 publicado junto a cada
-[Release](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases)
+[Release](https://github.com/EvolutiveX/Voice-InterConnector/releases)
 — esos hashes, a su vez, deben coincidir con los emitidos en el log del
 pipeline de CI que construyó el artefacto. Ver el flujo completo de
 publicación y verificación en [docs/RELEASING.md](docs/RELEASING.md), y la
@@ -208,8 +208,8 @@ al portal de Microsoft (*Windows Defender Security Intelligence*):
 1. Entra a [microsoft.com/wdsi](https://www.microsoft.com/en-us/wdsi/filesubmission)
    y elige **"Submit a file for malware analysis"**.
 2. Sube el artefacto marcado (el `tar.gz` o el `zip`
-   `ai-voice-interconnector-<ver>-<arch>-<so>.tar.gz/.zip`) tal cual se descargó
-   del [Release](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases);
+   `evolutivex-voice-interconnector-<ver>-<arch>-<so>.tar.gz/.zip`) tal cual se descargó
+   del [Release](https://github.com/EvolutiveX/Voice-InterConnector/releases);
    el reporte funciona con el binario **sin firmar**, no hace falta esperar a
    tener firma de código.
 3. Clasifica la muestra como **"Incorrectly detected as malware / False
@@ -248,11 +248,11 @@ usuario puede desbloquear el binario:
    binario aparece **«Permitir de todas formas»**; confírmalo y vuelve a abrir.
 2. O bien, desde Terminal, quita la marca de cuarentena del ejecutable (o del
    `.app`):
-   `xattr -dr com.apple.quarantine /ruta/a/ai-voice-interconnector`
+   `xattr -dr com.apple.quarantine /ruta/a/evolutivex-voice-interconnector`
    (o `xattr -c` sobre el `.app` completo).
 3. También funciona hacer clic derecho sobre el binario/`.app` y elegir
    **Abrir**: macOS pide confirmación una vez y luego recuerda la excepción.
 4. Verifica siempre la integridad cotejando el SHA-256 del artefacto contra
-   `SHA256SUMS.txt` del [Release](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases)
+   `SHA256SUMS.txt` del [Release](https://github.com/EvolutiveX/Voice-InterConnector/releases)
    antes de desbloquear (ver [docs/RELEASING.md](docs/RELEASING.md) y la guía de
    usuario en [README.md](README.md#primer-arranque-smartscreen--gatekeeper)).

@@ -28,10 +28,12 @@ pub(super) fn router() -> Router<Arc<DaemonState>> {
         "/voices",
         get(list_voices)
             .post(clone_voice)
-            .layer(DefaultBodyLimit::max(avi_core::body_limit_for(
-                avi_core::MAX_CLONE_REFERENCE_SECS,
-                CLONE_REFERENCE_BYTES_PER_SEC,
-            ))),
+            .layer(DefaultBodyLimit::max(
+                evolutivex_voice_interconnector_core::body_limit_for(
+                    evolutivex_voice_interconnector_core::MAX_CLONE_REFERENCE_SECS,
+                    CLONE_REFERENCE_BYTES_PER_SEC,
+                ),
+            )),
     )
 }
 

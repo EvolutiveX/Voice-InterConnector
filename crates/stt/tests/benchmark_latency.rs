@@ -4,15 +4,15 @@
 // Copyright (c) 2026 Cristián Rojas Arredondo.
 // SPDX-License-Identifier: MPL-2.0
 
-// Todo el benchmark ejercita el motor real (`avi_stt::ParakeetEngine`), que
+// Todo el benchmark ejercita el motor real (`evolutivex_voice_interconnector_stt::ParakeetEngine`), que
 // solo existe con el feature `native-stt`. Sin él, el archivo no se compila
 // (evita ONNX Runtime en el build de test liso).
 #![cfg(feature = "native-stt")]
 
 use std::time::Instant;
 
-use avi_core::engine::InputLanguage::{En, Es};
-use avi_core::engine::SttEngine;
+use evolutivex_voice_interconnector_core::engine::InputLanguage::{En, Es};
+use evolutivex_voice_interconnector_core::engine::SttEngine;
 
 /// Benchmark opt-in de latencia y calidad del motor STT (Parakeet TDT v3 int8
 /// vía ort, greedy, hilos físicos) sobre los WAVs del repo.
@@ -21,11 +21,12 @@ use avi_core::engine::SttEngine;
 /// max sobre 5 medidas tras 2 warmups), RTF vs duración del audio y tasa de error
 /// de palabras normalizada contra el texto correcto verificado.
 ///
-/// Ejecutar con: `cargo test -p avi-stt --test benchmark_latency -- --ignored --nocapture`
+/// Ejecutar con: `cargo test -p evolutivex-voice-interconnector-stt --test benchmark_latency -- --ignored --nocapture`
 #[test]
 #[ignore = "requiere Parakeet"]
 fn benchmark_latency_quality() {
-    let model_dir = avi_store::test_support::require_model("parakeet-tdt-v3");
+    let model_dir =
+        evolutivex_voice_interconnector_store::test_support::require_model("parakeet-tdt-v3");
     let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/assets");
     let files = [
         ("parakeet_sample_16k.wav", "Hello, how are you?", En),
@@ -47,12 +48,14 @@ fn benchmark_latency_quality() {
     ];
 
     let t0 = Instant::now();
-    let engine = avi_stt::ParakeetEngine::new(model_dir).expect("cargar Parakeet int8");
+    let engine = evolutivex_voice_interconnector_stt::ParakeetEngine::new(model_dir)
+        .expect("cargar Parakeet int8");
     println!("CARGA_MODELO_MS={}", t0.elapsed().as_millis());
 
     for (name, expected, language) in files {
         let path = format!("{assets}/{name}");
-        let pcm = avi_audio::load_wav_16k_mono_pcm(&path).expect("wav valido");
+        let pcm = evolutivex_voice_interconnector_audio::load_wav_16k_mono_pcm(&path)
+            .expect("wav valido");
         let duration_s = pcm.len() as f64 / 16000.0;
 
         for _ in 0..2 {
@@ -85,13 +88,13 @@ fn benchmark_latency_quality() {
 }
 
 fn word_error_rate_text(reference: &str, hypothesis: &str) -> f64 {
-    let ref_normalized = avi_core::engine::normalize_text(reference);
-    let hyp_normalized = avi_core::engine::normalize_text(hypothesis);
+    let ref_normalized = evolutivex_voice_interconnector_core::engine::normalize_text(reference);
+    let hyp_normalized = evolutivex_voice_interconnector_core::engine::normalize_text(hypothesis);
     let r: Vec<&str> = ref_normalized.split_whitespace().collect();
     let h: Vec<&str> = hyp_normalized.split_whitespace().collect();
     if r == h {
         return 0.0;
     }
-    let distance = avi_core::engine::levenshtein_words(&r, &h);
+    let distance = evolutivex_voice_interconnector_core::engine::levenshtein_words(&r, &h);
     distance as f64 / r.len().max(1) as f64
 }

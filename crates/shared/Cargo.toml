@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "avi-shared"
+name = "evolutivex-voice-interconnector-shared"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
@@ -14,7 +14,7 @@ description = "Fuente única pura del bundle, las rutas y los pines (sin red ni 
 
 [dependencies]
 # Estado de la línea de fase y avisos que `console` reexporta.
-avi-term = { path = "../term" }
+evolutivex-voice-interconnector-term = { path = "../term" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 directories = "5.0"
@@ -27,7 +27,7 @@ tempfile = "3"
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["load-dynamic"], optional = true }
 
 [features]
-# Carga única de ONNX Runtime (`avi_shared::onnx_runtime`), que usan el
+# Carga única de ONNX Runtime (`evolutivex_voice_interconnector_shared::onnx_runtime`), que usan el
 # reconocedor y el detector de voz: quien crea una sesión `ort` activa esta
 # feature para que todas las cargas partan de un solo inicializador.
 native-ort = ["dep:ort"]

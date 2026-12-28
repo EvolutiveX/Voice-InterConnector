@@ -10,7 +10,7 @@
 //! Las pruebas operan sobre **una clave propia del test**, no sobre la del usuario:
 //! es la única forma de que una puerta de CI pueda demostrarlo sin tocar el entorno de
 //! quien la ejecuta. La ruta de la clave es un parámetro de
-//! `avi-lifecycle::path_windows` precisamente para esto.
+//! `evolutivex-voice-interconnector-lifecycle::path_windows` precisamente para esto.
 //!
 //! Corre en Windows; en Unix el archivo no compila nada porque todo lo que
 //! afirma depende de `advapi32`. No hay ninguna marca de omitida: las pruebas no
@@ -34,8 +34,8 @@ mod process_env;
 mod runtime;
 mod support;
 
-use avi_lifecycle::install;
-use avi_lifecycle::path_windows::{
+use evolutivex_voice_interconnector_lifecycle::install;
+use evolutivex_voice_interconnector_lifecycle::path_windows::{
     integrate, plan_integrate, plan_revert, read_path, revert, RawPath, PATH_VALUE,
 };
 use inert::Inert;
@@ -51,7 +51,7 @@ use windows_sys::Win32::System::Registry::{
 fn test_key(tag: &str) -> String {
     format!(
         r"Software\{}{}-{tag}",
-        avi_shared::paths::LIFECYCLE_TEST_KEY_PREFIX,
+        evolutivex_voice_interconnector_shared::paths::LIFECYCLE_TEST_KEY_PREFIX,
         std::process::id()
     )
 }
@@ -89,7 +89,8 @@ fn entry() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from(r"C:\Users\ana\AppData\Local"));
-    base.join("Programs").join("ai-voice-interconnector")
+    base.join("Programs")
+        .join("evolutivex-voice-interconnector")
 }
 
 /// De punta a punta por el motor: instalar y desinstalar deja el tipo del valor `Path`
@@ -123,9 +124,10 @@ fn windows_install_uninstall_preserves_path_type_and_vars() {
     let key = sandbox.registry_subkey.clone();
 
     // El `Path` del usuario real, para poder afirmar que la prueba no lo tocó.
-    let real_before = read_path(avi_lifecycle::path_windows::ENV_SUBKEY)
-        .expect("se lee el `Path` real del usuario")
-        .map(|raw| (raw.value, raw.kind));
+    let real_before =
+        read_path(evolutivex_voice_interconnector_lifecycle::path_windows::ENV_SUBKEY)
+            .expect("se lee el `Path` real del usuario")
+            .map(|raw| (raw.value, raw.kind));
 
     // Punto de partida: un `Path` de usuario con las dos formas con variable y una
     // absoluta, de tipo `REG_EXPAND_SZ`.
@@ -219,7 +221,7 @@ fn windows_install_uninstall_preserves_path_type_and_vars() {
 
     // Y nada tocó el `Path` real del usuario, que es el control que hace que esta
     // prueba sea admisible en una puerta.
-    let real_after = read_path(avi_lifecycle::path_windows::ENV_SUBKEY)
+    let real_after = read_path(evolutivex_voice_interconnector_lifecycle::path_windows::ENV_SUBKEY)
         .expect("se vuelve a leer el `Path` real del usuario")
         .map(|raw: RawPath| (raw.value, raw.kind));
     assert_eq!(
@@ -398,7 +400,7 @@ fn windows_user_path_absent_value_is_created_expandable() {
     delete_registry_key(&key).expect("se borra la clave de prueba");
 }
 
-/// La comparación canónica se apoya en `avi-store`, así que la misma ruta escrita
+/// La comparación canónica se apoya en `evolutivex-voice-interconnector-store`, así que la misma ruta escrita
 /// con `%VAR%` y expandida se reconoce como una sola entrada, que es lo que hace
 /// que la reversión sea exacta en vez de dejar un duplicado.
 #[test]
@@ -417,7 +419,7 @@ fn windows_user_path_verbatim_revert_keeps_others_untouched() {
     );
     let with_value = format!(r"%SystemRoot%\system32;%USERPROFILE%{relative}");
 
-    let raw = avi_lifecycle::path_windows::RawPath {
+    let raw = evolutivex_voice_interconnector_lifecycle::path_windows::RawPath {
         value: with_value.clone(),
         kind: REG_EXPAND_SZ,
     };

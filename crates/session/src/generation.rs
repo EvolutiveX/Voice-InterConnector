@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use avi_store::{SessionId, SessionStore, SessionVersion};
+use evolutivex_voice_interconnector_store::{SessionId, SessionStore, SessionVersion};
 
 use crate::export::segments_from_events;
 
@@ -550,7 +550,7 @@ impl GenerationQueue {
         }
         let queue = self.clone();
         std::thread::Builder::new()
-            .name("avi-generation".to_string())
+            .name("generation".to_string())
             .spawn(move || queue.worker_loop())
             .expect("no se pudo arrancar el trabajador de generación");
     }
@@ -665,7 +665,7 @@ impl GenerationQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_store::{SessionMeta, SessionStatus};
+    use evolutivex_voice_interconnector_store::{SessionMeta, SessionStatus};
     use std::fs;
     use std::sync::atomic::AtomicUsize;
     use std::time::Duration;

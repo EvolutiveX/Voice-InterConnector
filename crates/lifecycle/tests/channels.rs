@@ -47,12 +47,12 @@ mod registered;
 mod runtime;
 mod support;
 
-use avi_core::exit_codes::ExitCode;
-use avi_lifecycle::channel::{self, Channel};
-use avi_lifecycle::cleanup;
-use avi_lifecycle::install;
-use avi_lifecycle::receipt::{self, PathIntegration};
-use avi_lifecycle::uninstall;
+use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+use evolutivex_voice_interconnector_lifecycle::channel::{self, Channel};
+use evolutivex_voice_interconnector_lifecycle::cleanup;
+use evolutivex_voice_interconnector_lifecycle::install;
+use evolutivex_voice_interconnector_lifecycle::receipt::{self, PathIntegration};
+use evolutivex_voice_interconnector_lifecycle::uninstall;
 use inert::Inert;
 use registered::Now;
 use support::Sandbox;
@@ -62,7 +62,7 @@ use support::Sandbox;
 #[test]
 fn channels_behave_per_spec() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     // ── 1. Cómo se origina cada canal ──────────────────────────────────────────
@@ -73,13 +73,13 @@ fn channels_behave_per_spec() {
     let sandbox = Sandbox::new("channels");
     sandbox.seed_env();
     let caskroom = sandbox.root.join("opt").join("homebrew").join("Caskroom");
-    let cask_exe = caskroom.join("ai-voice-interconnector");
+    let cask_exe = caskroom.join("evolutivex-voice-interconnector");
 
     let script = sandbox.install_registered(PathIntegration::none());
     assert_eq!(script.channel, Channel::Script, "por defecto, `script`");
     assert_eq!(
         channel::detect(
-            &sandbox.program_dir.join("ai-voice-interconnector"),
+            &sandbox.program_dir.join("evolutivex-voice-interconnector"),
             Some(&script)
         ),
         Channel::Script,
@@ -91,7 +91,10 @@ fn channels_behave_per_spec() {
         "y el prefijo de Homebrew gana sobre el recibo"
     );
     assert_eq!(
-        channel::detect(&sandbox.staging().join("ai-voice-interconnector"), None),
+        channel::detect(
+            &sandbox.staging().join("evolutivex-voice-interconnector"),
+            None
+        ),
         Channel::Unmanaged,
         "sin recibo y sin Cask, `unmanaged`"
     );
@@ -152,7 +155,7 @@ fn channels_behave_per_spec() {
         ))
         .expect_err("`homebrew` no se desinstala desde aquí");
     let failure = error
-        .downcast_ref::<avi_lifecycle::LifecycleError>()
+        .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
         .expect("el fallo declara un `reason`");
     assert_eq!(failure.reason, "externally_managed");
     assert_eq!(
@@ -254,32 +257,34 @@ fn channels_behave_per_spec() {
     );
 
     // Y el directorio de programa sobre el que se opera sale del recibo, no de la
-    // resolución por convención: con `AVI_INSTALL_DIR` apuntando al otro sitio, la
+    // resolución por convención: con `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` apuntando al otro sitio, la
     // operación sigue intentando el registrado.
     let resolved = channel::registered_install_dir(Some(&registered_receipt))
         .expect("el recibo declara el directorio de programa");
     assert_eq!(
         resolved, registered.program_dir,
-        "`registered_install_dir` devuelve el del recibo, no el de `AVI_INSTALL_DIR`"
+        "`registered_install_dir` devuelve el del recibo, no el de `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`"
     );
     assert_ne!(
         resolved, bare.program_dir,
         "y son distintos, que es justo lo que la operación tiene que ignorar"
     );
     assert_eq!(
-        std::env::var("AVI_INSTALL_DIR").ok().as_deref(),
+        std::env::var("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR")
+            .ok()
+            .as_deref(),
         Some(bare.program_dir.to_string_lossy().as_ref()),
         "la reubicación por variable apunta al otro sitio, que es la trampa"
     );
 
     // El sandbox de la trampa se crea y se destruye aquí: su `Drop` restaura
-    // `AVI_INSTALL_DIR`, que el montaje de la trampa quita a mano.
+    // `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`, que el montaje de la trampa quita a mano.
     {
         let bare = Sandbox::new("bare");
         bare.seed_env();
     }
 
-    // ── 4. Una instalación reubicada se reconoce sin `AVI_INSTALL_DIR` ─────────
+    // ── 4. Una instalación reubicada se reconoce sin `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` ─────────
     // El recibo viaja junto al ejecutable: si la convención no lo tiene, se busca
     // ahí. Es lo que evita que `self update` y `self uninstall` respondan
     // `not_installed` sobre una instalación que existe.
@@ -290,10 +295,14 @@ fn channels_behave_per_spec() {
     // el caso no se ejercería.
     let relocated = Sandbox::new("relocated-receipt");
     relocated.seed_env();
-    let exe_dir = avi_shared::paths::program_dir().expect("la prueba conoce su directorio");
+    let exe_dir = evolutivex_voice_interconnector_shared::paths::program_dir()
+        .expect("la prueba conoce su directorio");
     let empty_conventional = relocated.root.join("convencion-vacia");
     std::fs::create_dir_all(&empty_conventional).expect("se crea la convención vacía");
-    std::env::set_var("AVI_INSTALL_DIR", &empty_conventional);
+    std::env::set_var(
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+        &empty_conventional,
+    );
     std::env::set_var("LOCALAPPDATA", relocated.root.join("LocalAppData"));
     relocated.install_registered(PathIntegration::none());
     let seeded = receipt::read_from(&relocated.program_dir)
@@ -302,9 +311,10 @@ fn channels_behave_per_spec() {
     std::fs::remove_dir_all(&empty_conventional).expect("se quita la convención vacía");
     // El directorio del ejecutable es el del binario de pruebas: el recibo
     // sembrado viaja ahí y basta para resolver la instalación. Se retira al salir.
-    let moved_receipt = exe_dir.join(avi_lifecycle::receipt::RECEIPT_NAME);
+    let moved_receipt =
+        exe_dir.join(evolutivex_voice_interconnector_lifecycle::receipt::RECEIPT_NAME);
     receipt::write_to(&seeded, &exe_dir).expect("se escribe el recibo junto al ejecutable");
-    std::env::remove_var("AVI_INSTALL_DIR");
+    std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR");
 
     assert_eq!(
         channel::registered_program_dir().expect("resuelve por el recibo del ejecutable"),
@@ -321,14 +331,19 @@ fn channels_behave_per_spec() {
     both.seed_env();
     std::env::set_var("LOCALAPPDATA", both.root.join("LocalAppData"));
     both.install_registered(PathIntegration::none());
-    let both_exe_dir = avi_shared::paths::program_dir().expect("el directorio del ejecutable");
-    let both_moved = both_exe_dir.join(avi_lifecycle::receipt::RECEIPT_NAME);
+    let both_exe_dir = evolutivex_voice_interconnector_shared::paths::program_dir()
+        .expect("el directorio del ejecutable");
+    let both_moved =
+        both_exe_dir.join(evolutivex_voice_interconnector_lifecycle::receipt::RECEIPT_NAME);
     let other = receipt::InstallReceipt::new(
         "0.24.0",
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
-        &both.root.join("otra").join(avi_lifecycle::APP_NAME),
-        vec![avi_lifecycle::uninstall::executable_name_default()],
+        &both
+            .root
+            .join("otra")
+            .join(evolutivex_voice_interconnector_lifecycle::APP_NAME),
+        vec![evolutivex_voice_interconnector_lifecycle::uninstall::executable_name_default()],
         PathIntegration::none(),
         receipt::Roots {
             data_dir: both.data_dir.clone(),
@@ -394,7 +409,7 @@ fn update_detects_managed_channels() {
         .join("opt")
         .join("homebrew")
         .join("Caskroom")
-        .join("ai-voice-interconnector");
+        .join("evolutivex-voice-interconnector");
     assert_eq!(
         channel::detect(&cask_exe, Some(&script)),
         Channel::Homebrew,
@@ -403,14 +418,17 @@ fn update_detects_managed_channels() {
 
     assert_eq!(
         channel::detect(
-            &sandbox.program_dir.join("ai-voice-interconnector"),
+            &sandbox.program_dir.join("evolutivex-voice-interconnector"),
             Some(&script)
         ),
         Channel::Script,
         "y `script` sigue adelante"
     );
     assert_eq!(
-        channel::detect(&sandbox.staging().join("ai-voice-interconnector"), None),
+        channel::detect(
+            &sandbox.staging().join("evolutivex-voice-interconnector"),
+            None
+        ),
         Channel::Unmanaged,
         "como `unmanaged` sin recibo"
     );

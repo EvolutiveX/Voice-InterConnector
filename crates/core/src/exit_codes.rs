@@ -222,7 +222,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ("invalid_identifier", Some("Elige otro nombre o etiqueta.")),
     (
         "cannot_remove_default",
-        Some("Solo se pueden borrar las voces clonadas; consúltalas con `ai-voice-interconnector voice list`."),
+        Some("Solo se pueden borrar las voces clonadas; consúltalas con `evolutivex-voice-interconnector voice list`."),
     ),
     (
         "cannot_clone_default",
@@ -240,11 +240,11 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "voice_not_found",
-        Some("Consulta las voces disponibles con `ai-voice-interconnector voice list`."),
+        Some("Consulta las voces disponibles con `evolutivex-voice-interconnector voice list`."),
     ),
     (
         "warm_voice_missing",
-        Some("Consulta las voces disponibles con `ai-voice-interconnector voice list` y reinicia el daemon con `ai-voice-interconnector daemon restart`."),
+        Some("Consulta las voces disponibles con `evolutivex-voice-interconnector voice list` y reinicia el daemon con `evolutivex-voice-interconnector daemon restart`."),
     ),
     (
         "audio_not_found",
@@ -252,11 +252,11 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "speech_not_found",
-        Some("Consulta los audios sintetizados guardados con `ai-voice-interconnector speech list`."),
+        Some("Consulta los audios sintetizados guardados con `evolutivex-voice-interconnector speech list`."),
     ),
     (
         "not_installed",
-        Some("Instala el programa con `ai-voice-interconnector self install`."),
+        Some("Instala el programa con `evolutivex-voice-interconnector self install`."),
     ),
     (
         "no_input_device",
@@ -272,15 +272,15 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "model_missing",
-        Some("Descarga los modelos con `ai-voice-interconnector setup`."),
+        Some("Descarga los modelos con `evolutivex-voice-interconnector setup`."),
     ),
     (
         "daemon_unreachable",
-        Some("Inicia el daemon con `ai-voice-interconnector daemon start` o repite la orden con `--no-daemon`."),
+        Some("Inicia el daemon con `evolutivex-voice-interconnector daemon start` o repite la orden con `--no-daemon`."),
     ),
     (
         "daemon_version_mismatch",
-        Some("Reinícialo con `ai-voice-interconnector daemon restart`."),
+        Some("Reinícialo con `evolutivex-voice-interconnector daemon restart`."),
     ),
     (
         "voice_exists",
@@ -293,7 +293,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ("voice_changed", Some("Repite la orden.")),
     (
         "port_in_use",
-        Some("Cierra el programa que usa el puerto o elige otro con la variable `AVI_DAEMON_PORT`."),
+        Some("Cierra el programa que usa el puerto o elige otro con la variable `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT`."),
     ),
     (
         "engines_reserved",
@@ -301,15 +301,15 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "translation_failed",
-        Some("Repite la orden; si vuelve a fallar, revisa el entorno con `ai-voice-interconnector doctor`."),
+        Some("Repite la orden; si vuelve a fallar, revisa el entorno con `evolutivex-voice-interconnector doctor`."),
     ),
     (
         "transcription_failed",
-        Some("Repite la orden; si vuelve a fallar, revisa el entorno con `ai-voice-interconnector doctor`."),
+        Some("Repite la orden; si vuelve a fallar, revisa el entorno con `evolutivex-voice-interconnector doctor`."),
     ),
     (
         "setup_failed",
-        Some("Repite la descarga con `ai-voice-interconnector setup`."),
+        Some("Repite la descarga con `evolutivex-voice-interconnector setup`."),
     ),
     (
         "externally_managed",
@@ -317,7 +317,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "rolled_back",
-        Some("Repite la actualización con `ai-voice-interconnector self update`."),
+        Some("Repite la actualización con `evolutivex-voice-interconnector self update`."),
     ),
     (
         "path_conflict",
@@ -329,7 +329,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "daemon_stop_failed",
-        Some("Detén el daemon con `ai-voice-interconnector daemon stop` y repite la orden."),
+        Some("Detén el daemon con `evolutivex-voice-interconnector daemon stop` y repite la orden."),
     ),
     (
         "lifecycle_locked",
@@ -367,7 +367,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ("download_failed", None),
     (
         "model_unavailable",
-        Some("Actualiza el programa con `ai-voice-interconnector self update`."),
+        Some("Actualiza el programa con `evolutivex-voice-interconnector self update`."),
     ),
     (
         "release_unavailable",
@@ -379,7 +379,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "synthesis_failed",
-        Some("Repite la orden; si vuelve a fallar, revisa el entorno con `ai-voice-interconnector doctor`."),
+        Some("Repite la orden; si vuelve a fallar, revisa el entorno con `evolutivex-voice-interconnector doctor`."),
     ),
     (
         "synthesis_timeout",
@@ -400,7 +400,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ("denoise_failed", None),
     (
         "playback_failed",
-        Some("Comprueba el dispositivo de salida con `ai-voice-interconnector devices`."),
+        Some("Comprueba el dispositivo de salida con `evolutivex-voice-interconnector devices`."),
     ),
     (
         "audio_enumeration_failed",
@@ -411,7 +411,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ("voice_store_init_failed", None),
     (
         "daemon_error",
-        Some("Reinicia el daemon con `ai-voice-interconnector daemon restart`."),
+        Some("Reinicia el daemon con `evolutivex-voice-interconnector daemon restart`."),
     ),
     (
         "request_origin_rejected",
@@ -423,7 +423,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ),
     (
         "startup_failed",
-        Some("Revisa el entorno con `ai-voice-interconnector doctor`; si informa modelos corruptos, repáralos con `ai-voice-interconnector setup --force-update`."),
+        Some("Revisa el entorno con `evolutivex-voice-interconnector doctor`; si informa modelos corruptos, repáralos con `evolutivex-voice-interconnector setup --force-update`."),
     ),
     (
         "sudo_not_supported",
@@ -436,7 +436,7 @@ pub const REASON_SOLUTIONS: &[(&str, Option<&str>)] = &[
     ("self_update_failed", None),
     (
         "speech_metadata_corrupt",
-        Some("Borra ese audio con `ai-voice-interconnector speech remove --label <etiqueta> --voice <voz>`, que no necesita leer los metadatos."),
+        Some("Borra ese audio con `evolutivex-voice-interconnector speech remove --label <etiqueta> --voice <voz>`, que no necesita leer los metadatos."),
     ),
     (
         "output_exists",
@@ -637,7 +637,7 @@ mod tests {
     fn solution_for_resolves_known_reasons_and_ignores_the_rest() {
         assert_eq!(
             super::solution_for("model_missing"),
-            Some("Descarga los modelos con `ai-voice-interconnector setup`.")
+            Some("Descarga los modelos con `evolutivex-voice-interconnector setup`.")
         );
         assert_eq!(super::solution_for("io_error"), None);
         assert_eq!(super::solution_for("motivo_del_futuro"), None);

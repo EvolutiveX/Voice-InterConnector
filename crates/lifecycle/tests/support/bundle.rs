@@ -23,14 +23,17 @@ impl Sandbox {
     /// Staging hermano del directorio de programa, con el token de este proceso y la
     /// etiqueta del sandbox: lo crea un proceso vivo, como el de una descarga en curso.
     pub fn staging(&self) -> PathBuf {
-        let owner = avi_process::current_owner_token().expect("este proceso se puede observar");
+        let owner = evolutivex_voice_interconnector_process::current_owner_token()
+            .expect("este proceso se puede observar");
         self.program_dir
             .parent()
             .expect("el directorio de programa tiene padre")
-            .join(avi_shared::staging_names::install_staging::name(
-                &format!("test-{}", self.tag),
-                &owner,
-            ))
+            .join(
+                evolutivex_voice_interconnector_shared::staging_names::install_staging::name(
+                    &format!("test-{}", self.tag),
+                    &owner,
+                ),
+            )
     }
 
     /// Escribe un bundle sintético **completo** en `dest`, con los nombres exactos
@@ -38,8 +41,10 @@ impl Sandbox {
     /// el ejecutable. La lista no se escribe a mano: si el manifiesto cambiara, la
     /// seguiría la validación del bundle de la instalación.
     pub fn write_bundle(&self, dest: &Path) -> PathBuf {
-        let section = avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-            .expect("el target del host tiene sección en el manifiesto");
+        let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+            evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+        )
+        .expect("el target del host tiene sección en el manifiesto");
         for relative in &section.required {
             write(
                 &place(dest, relative),

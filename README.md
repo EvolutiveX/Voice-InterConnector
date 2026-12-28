@@ -1,4 +1,4 @@
-# AI Voice-InterConnector
+# EvolutiveX Voice-InterConnector
 
 Sistema de voz con IA **100% local** en español e inglés: transcripción, texto a voz con clonación de voz y traducción de voz a voz. Corre en CPU, sin GPU ni APIs externas, y funciona sin conexión una vez descargados los modelos. La síntesis usa el motor Qwen3-TTS 0.6B ([QwenLM/Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)), la transcripción Parakeet TDT 0.6B v3 y la traducción OPUS-MT tc-big. Se distribuye como un único archivo por plataforma, para Windows x64, Linux x64/ARM64 y macOS con Apple Silicon.
 
@@ -31,12 +31,12 @@ Sistema de voz con IA **100% local** en español e inglés: transcripción, text
 
 ## Uso ético y responsable
 
-AI Voice-InterConnector puede clonar cualquier voz, y **el audio que genera no lleva marca de agua**: no se distingue por medios técnicos de una grabación real. Úsalo de forma responsable:
+EvolutiveX Voice-InterConnector puede clonar cualquier voz, y **el audio que genera no lleva marca de agua**: no se distingue por medios técnicos de una grabación real. Úsalo de forma responsable:
 
 - **Consentimiento**: clona solo voces para las que tengas permiso explícito de su titular.
 - **No suplantación**: no lo uses para hacerte pasar por otra persona, cometer fraude, difamar ni producir contenido engañoso.
 - **Divulgación**: al publicar o compartir audio sintetizado, indica que lo es.
-- **Reporte**: si detectas un uso indebido del proyecto, abre un [Issue](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/issues).
+- **Reporte**: si detectas un uso indebido del proyecto, abre un [Issue](https://github.com/EvolutiveX/Voice-InterConnector/issues).
 
 El proyecto no impone barreras técnicas, que serían fáciles de sortear en software libre: la responsabilidad del uso legítimo recae en quien lo emplea.
 
@@ -55,7 +55,7 @@ No están soportados los Mac Intel ni Windows ARM64. En Linux, la reproducción 
 Toda la inferencia corre en CPU:
 
 - **CPU**: x86-64 con AVX2, FMA y F16C (Intel Haswell, AMD Zen o posterior) o ARM64 con `dotprod` (ARMv8.2, Apple Silicon). Sin esas instrucciones la instalación se rechaza y explica cuáles faltan, porque el motor de voz no arranca.
-- **Velocidad**: el doblaje en vivo necesita generar la voz más deprisa de lo que se escucha. Al instalar, el programa lo mide y avisa si habrá pausas; `ai-voice-interconnector doctor` repite la medida cuando quieras. Un equipo lento sirve para todo lo demás.
+- **Velocidad**: el doblaje en vivo necesita generar la voz más deprisa de lo que se escucha. Al instalar, el programa lo mide y avisa si habrá pausas; `evolutivex-voice-interconnector doctor` repite la medida cuando quieras. Un equipo lento sirve para todo lo demás.
 - **RAM**: 8 GB recomendados, 4 GB mínimo. Con menos memoria funciona, pero los textos largos se ralentizan. `doctor` comprueba el procesador, pero no la RAM.
 - **Disco**: unos 3,7 GB para los modelos que descarga `setup` (el Base de Qwen3-TTS, Parakeet, el par OPUS-MT tc-big, DPDFNet y Silero VAD) y entre 150 y 320 MB para el programa, según la plataforma. En sistemas de archivos sin enlaces duros (FAT32, exFAT y algunos recursos de red), el espacio de los modelos se duplica.
 
@@ -70,13 +70,13 @@ La instalación recomendada es de una línea: no pide privilegios de administrad
 En PowerShell:
 
 ```powershell
-irm https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.ps1 | iex
+irm https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.ps1 | iex
 ```
 
 ### Linux
 
 ```bash
-curl -fsSL https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.sh | sh
 ```
 
 El instalador detecta si el equipo es x64 o ARM64 y comprueba que el binario arranca antes de instalarlo.
@@ -84,55 +84,55 @@ El instalador detecta si el equipo es x64 o ARM64 y comprueba que el binario arr
 ### macOS
 
 ```bash
-curl -fsSL https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/download/install.sh | sh
 ```
 
 Como alternativa, con Homebrew:
 
 ```bash
-brew tap CristianRojas-SoftwareEngineer/ai-voice-interconnector
-brew install --cask ai-voice-interconnector
-ai-voice-interconnector setup
+brew tap EvolutiveX/tap
+brew install --cask evolutivex-voice-interconnector
+evolutivex-voice-interconnector setup
 ```
 
 Homebrew verifica el checksum y deja el binario en el PATH, pero no descarga los modelos: por eso hay que ejecutar `setup`. El Cask instala un binario sin notarizar, así que Gatekeeper puede avisar en el primer arranque (ver [Primer arranque](#primer-arranque-smartscreen--gatekeeper)).
 
 ### Descargar binario pre-compilado
 
-Si prefieres no usar el instalador, descarga el archivo de tu plataforma y `SHA256SUMS.txt` desde [Releases](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases), verifica el checksum **antes de ejecutar nada** e instala con `self install`, que hace lo mismo que el instalador de una línea: copia el programa, lo añade al PATH y descarga los modelos. Sustituye `X.Y.Z` por la versión que descargas.
+Si prefieres no usar el instalador, descarga el archivo de tu plataforma y `SHA256SUMS.txt` desde [Releases](https://github.com/EvolutiveX/Voice-InterConnector/releases), verifica el checksum **antes de ejecutar nada** e instala con `self install`, que hace lo mismo que el instalador de una línea: copia el programa, lo añade al PATH y descarga los modelos. Sustituye `X.Y.Z` por la versión que descargas.
 
 Windows (PowerShell):
 
 ```powershell
-$V = "X.Y.Z"; $F = "ai-voice-interconnector-$V-x86_64-windows.zip"
-$U = "https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/download/v$V"
+$V = "X.Y.Z"; $F = "evolutivex-voice-interconnector-$V-x86_64-windows.zip"
+$U = "https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v$V"
 Invoke-WebRequest "$U/$F" -OutFile $F; Invoke-WebRequest "$U/SHA256SUMS.txt" -OutFile SHA256SUMS.txt
 $esperado = ((Get-Content SHA256SUMS.txt) -match " $F$" -split " ")[0]
 if ((Get-FileHash $F -Algorithm SHA256).Hash -ne $esperado) { throw "El checksum no coincide" }
-Expand-Archive $F -DestinationPath ai-voice-interconnector
-.\ai-voice-interconnector\ai-voice-interconnector.exe self install
+Expand-Archive $F -DestinationPath evolutivex-voice-interconnector
+.\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe self install
 ```
 
 Linux (`x86_64` o `arm64`):
 
 ```bash
-V=X.Y.Z; F=ai-voice-interconnector-$V-x86_64-linux.tar.gz
-U=https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/download/v$V
+V=X.Y.Z; F=evolutivex-voice-interconnector-$V-x86_64-linux.tar.gz
+U=https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v$V
 curl -fsSLO "$U/$F" && curl -fsSLO "$U/SHA256SUMS.txt"
 sha256sum -c SHA256SUMS.txt --ignore-missing
-mkdir ai-voice-interconnector && tar -xzf "$F" -C ai-voice-interconnector
-./ai-voice-interconnector/ai-voice-interconnector self install
+mkdir evolutivex-voice-interconnector && tar -xzf "$F" -C evolutivex-voice-interconnector
+./evolutivex-voice-interconnector/evolutivex-voice-interconnector self install
 ```
 
 macOS:
 
 ```bash
-V=X.Y.Z; F=ai-voice-interconnector-$V-arm64-macos.tar.gz
-U=https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/download/v$V
+V=X.Y.Z; F=evolutivex-voice-interconnector-$V-arm64-macos.tar.gz
+U=https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v$V
 curl -fsSLO "$U/$F" && curl -fsSLO "$U/SHA256SUMS.txt"
 grep " $F\$" SHA256SUMS.txt | shasum -a 256 -c
-mkdir ai-voice-interconnector && tar -xzf "$F" -C ai-voice-interconnector
-./ai-voice-interconnector/ai-voice-interconnector self install
+mkdir evolutivex-voice-interconnector && tar -xzf "$F" -C evolutivex-voice-interconnector
+./evolutivex-voice-interconnector/evolutivex-voice-interconnector self install
 ```
 
 El archivo trae, además del binario, el motor TTS, ONNX Runtime, FFmpeg y los avisos de licencia; por eso se extrae en un directorio propio, que puedes borrar después de `self install`.
@@ -147,7 +147,7 @@ Verifica el checksum antes de aceptar. Si un antivirus pone el archivo en cuaren
 - **macOS (Gatekeeper)**: haz clic derecho sobre el binario → **Abrir** y confirma, o quita la cuarentena desde la terminal:
 
   ```bash
-  xattr -d com.apple.quarantine ai-voice-interconnector
+  xattr -d com.apple.quarantine evolutivex-voice-interconnector
   ```
 
 La firma Authenticode y la notarización de Apple son un objetivo a largo plazo ([docs/GOAL.md](docs/GOAL.md)).
@@ -159,8 +159,8 @@ La firma Authenticode y la notarización de Apple son un objetivo a largo plazo 
 Los modelos no vienen en el programa. El instalador de una línea y `self install` los descargan al terminar; si instalaste con Homebrew o se interrumpió la descarga, ejecuta:
 
 ```bash
-ai-voice-interconnector setup
-ai-voice-interconnector doctor
+evolutivex-voice-interconnector setup
+evolutivex-voice-interconnector doctor
 ```
 
 `setup` no necesita cuenta y, si los modelos ya están, termina al instante. `doctor` comprueba que todo está listo. Hasta descargar los modelos, los comandos que los usan fallan con un mensaje que remite a `setup`. Detalle de cada modelo en [USAGE.md](USAGE.md#modelos-setup).
@@ -170,9 +170,9 @@ ai-voice-interconnector doctor
 Síntesis en español o en inglés con [`speech say`](USAGE.md#speech-say) (reproducción al momento) o [`speech synthesize`](USAGE.md#speech-synthesize) (guardado como WAV). `speech say` reproduce sin guardar; `speech synthesize` guarda el WAV y muestra su ruta. Sin `--voice` se usa la voz de fábrica `default`, que viene incluida en el programa.
 
 ```bash
-ai-voice-interconnector speech say --text "Hola mundo"
-ai-voice-interconnector speech say --text "Hello world" --target-language en
-ai-voice-interconnector speech synthesize --text "Hola mundo" --label saludo
+evolutivex-voice-interconnector speech say --text "Hola mundo"
+evolutivex-voice-interconnector speech say --text "Hello world" --target-language en
+evolutivex-voice-interconnector speech synthesize --text "Hola mundo" --label saludo
 ```
 
 ### Clonación de voz
@@ -180,9 +180,9 @@ ai-voice-interconnector speech synthesize --text "Hola mundo" --label saludo
 [`voice clone`](USAGE.md#voice-clone) crea una voz a partir de unos 10 segundos de audio (archivo WAV, FLAC, MP3, Ogg Vorbis o M4A, o micrófono), con la que puedes hablar en español o en inglés. La referencia ideal es un solo audio de unos 10 segundos de habla limpia, en uno de esos formatos o grabado con `--mic`. `--duration` fija la grabación entre 1 y 30 segundos; sin ella, en una terminal interactiva se graba hasta que pulsas Enter. El recorrido completo está en [USAGE.md](USAGE.md#clonación-de-voz-recorrido-completo).
 
 ```bash
-ai-voice-interconnector voice clone --name mi_voz --speech-reference referencia.wav
-ai-voice-interconnector voice clone --name mi_voz --mic --duration 10
-ai-voice-interconnector speech say --text "Hola mundo" -v mi_voz
+evolutivex-voice-interconnector voice clone --name mi_voz --speech-reference referencia.wav
+evolutivex-voice-interconnector voice clone --name mi_voz --mic --duration 10
+evolutivex-voice-interconnector speech say --text "Hola mundo" -v mi_voz
 ```
 
 ### Interfaz gráfica
@@ -190,7 +190,7 @@ ai-voice-interconnector speech say --text "Hola mundo" -v mi_voz
 [`app`](docs/CLI/commands/APP.md) abre la interfaz en el navegador: preparas la voz y el idioma, hablas frente a la cámara escuchando la voz original o artificial en español o inglés mientras la sesión se guarda en el equipo, y al terminar revisas la sesión, las tomas y los fragmentos para guardarlos como vídeos MP4 en la carpeta Vídeos.
 
 ```bash
-ai-voice-interconnector app
+evolutivex-voice-interconnector app
 ```
 
 ### Transcripción y traducción
@@ -198,10 +198,10 @@ ai-voice-interconnector app
 [`speech transcribe`](USAGE.md#speech-transcribe) convierte voz a texto desde un archivo WAV o el micrófono. Con `--word-timestamps`, la salida `--json` incluye las marcas temporales de cada palabra, útiles para alinear texto y audio en subtítulos, resaltados, búsqueda o análisis. [`translate`](USAGE.md#translate) traduce texto entre español e inglés.
 
 ```bash
-ai-voice-interconnector speech transcribe --audio grabacion.wav --source-language es
-ai-voice-interconnector speech transcribe --audio grabacion.wav --source-language es --word-timestamps --json
-ai-voice-interconnector speech transcribe --mic --source-language en
-ai-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-language es --target-language en
+evolutivex-voice-interconnector speech transcribe --audio grabacion.wav --source-language es
+evolutivex-voice-interconnector speech transcribe --audio grabacion.wav --source-language es --word-timestamps --json
+evolutivex-voice-interconnector speech transcribe --mic --source-language en
+evolutivex-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-language es --target-language en
 ```
 
 ### Traducción de voz a voz
@@ -209,8 +209,8 @@ ai-voice-interconnector translate --text "Hola, ¿cómo estás?" --source-langua
 [`speech dub`](USAGE.md#speech-dub) transcribe lo que dices, lo traduce si los idiomas difieren y lo reproduce con una voz clonada (`default` si no pasas `-v`); muestra la transcripción y la traducción, y no genera ni guarda ningún archivo.
 
 ```bash
-ai-voice-interconnector speech dub --mic --source-language es --target-language en -v mi_voz
-ai-voice-interconnector speech dub --audio grabacion.wav --source-language en --target-language es
+evolutivex-voice-interconnector speech dub --mic --source-language es --target-language en -v mi_voz
+evolutivex-voice-interconnector speech dub --audio grabacion.wav --source-language en --target-language es
 ```
 
 ### Limpieza de audio y vídeo
@@ -218,8 +218,8 @@ ai-voice-interconnector speech dub --audio grabacion.wav --source-language en --
 [`speech denoise`](USAGE.md#speech-denoise) limpia archivos de audio y la pista de audio de un vídeo, sin tocar su imagen. No hay nada que ajustar: conserva los canales del archivo y nivela su volumen. Opciones, formatos y límites en la [referencia de `speech denoise`](docs/CLI/commands/SPEECH.md#speech-denoise).
 
 ```bash
-ai-voice-interconnector speech denoise entrevista.mp4
-ai-voice-interconnector speech denoise voz.wav --output-dir limpios
+evolutivex-voice-interconnector speech denoise entrevista.mp4
+evolutivex-voice-interconnector speech denoise voz.wav --output-dir limpios
 ```
 
 La transcripción, la traducción de voz a voz, la clonación de voces y el doblaje en vivo eliminan el ruido de lo que reciben por su cuenta, sin que tengas que pedirlo.
@@ -232,7 +232,7 @@ El programa se invoca como cualquier proceso externo. Cada comando acepta `--jso
 import json, subprocess
 
 salida = subprocess.run(
-    ["ai-voice-interconnector", "--json", "speech", "synthesize", "--text", "Hola mundo", "--label", "saludo"],
+    ["evolutivex-voice-interconnector", "--json", "speech", "synthesize", "--text", "Hola mundo", "--label", "saludo"],
     capture_output=True, text=True, check=True,
 ).stdout
 print(json.loads(salida)["audio_path"])
@@ -245,25 +245,25 @@ Todos los comandos y sus salidas `--json` están en [USAGE.md](USAGE.md); el con
 El programa se gestiona a sí mismo:
 
 ```bash
-ai-voice-interconnector self update --check               # informa si hay una versión nueva, sin cambiar nada
-ai-voice-interconnector self update --yes                 # actualiza a la última versión estable, con verificación
-ai-voice-interconnector self uninstall --yes              # desinstala el programa, el PATH y los datos
-ai-voice-interconnector self uninstall --keep-data --yes  # conserva los modelos, las voces y los audios
-ai-voice-interconnector cleanup --all --yes               # borra los datos sin tocar el programa ni el PATH
+evolutivex-voice-interconnector self update --check               # informa si hay una versión nueva, sin cambiar nada
+evolutivex-voice-interconnector self update --yes                 # actualiza a la última versión estable, con verificación
+evolutivex-voice-interconnector self uninstall --yes              # desinstala el programa, el PATH y los datos
+evolutivex-voice-interconnector self uninstall --keep-data --yes  # conserva los modelos, las voces y los audios
+evolutivex-voice-interconnector cleanup --all --yes               # borra los datos sin tocar el programa ni el PATH
 ```
 
 Si instalaste con Homebrew, usa sus órdenes; `--zap` borra también los modelos y los datos:
 
 ```bash
-brew upgrade --cask ai-voice-interconnector
-brew uninstall --cask --zap ai-voice-interconnector
+brew upgrade --cask evolutivex-voice-interconnector
+brew uninstall --cask --zap evolutivex-voice-interconnector
 ```
 
 Detalle en [USAGE.md](USAGE.md#ciclo-de-vida-de-la-instalación-self).
 
 ## Arquitectura
 
-Un único binario Rust expone la CLI. La síntesis la hace el motor Qwen3-TTS, un binario propio (`evolutivex-voice-engine`) que el programa distribuye fijado por versión y hash y resuelve con `QWEN3_TTS_BIN`, la raíz del bundle o `engine-bundle/`; corre como proceso residente y se comunica por HTTP en loopback. La transcripción (Parakeet, ONNX Runtime) y la traducción (CTranslate2) corren dentro del proceso. Un daemon opcional mantiene los motores cargados entre invocaciones. Detalle en [docs/DESIGN.md](docs/DESIGN.md#arquitectura).
+Un único binario Rust expone la CLI. La síntesis la hace el motor Qwen3-TTS, un binario propio (`evolutivex-voice-engine`) que el programa distribuye fijado por versión y hash y resuelve con `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`, la raíz del bundle o `engine-bundle/`; corre como proceso residente y se comunica por HTTP en loopback. La transcripción (Parakeet, ONNX Runtime) y la traducción (CTranslate2) corren dentro del proceso. Un daemon opcional mantiene los motores cargados entre invocaciones. Detalle en [docs/DESIGN.md](docs/DESIGN.md#arquitectura).
 
 ## Documentación
 
@@ -301,5 +301,5 @@ Copyright © 2026 Cristián Rojas Arredondo — **MPL-2.0** ([LICENSE](LICENSE),
 
 ## Comunidad y soporte
 
-- [Issues](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/issues)
+- [Issues](https://github.com/EvolutiveX/Voice-InterConnector/issues)
 - Vulnerabilidades: reporte privado según [SECURITY.md](SECURITY.md).

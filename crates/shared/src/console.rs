@@ -6,8 +6,8 @@
 
 //! Consola del proceso: los avisos por stderr.
 //!
-//! La implementación vive en `avi_term::line`, que cede la superficie que el
+//! La implementación vive en `evolutivex_voice_interconnector_term::line`, que cede la superficie que el
 //! indicador tiene abierta antes de escribir; este módulo solo reexporta el
-//! aviso para los crates que dependen de `avi_shared::console`.
+//! aviso para los crates que dependen de `evolutivex_voice_interconnector_shared::console`.
 
-pub use avi_term::line::warn;
+pub use evolutivex_voice_interconnector_term::line::warn;

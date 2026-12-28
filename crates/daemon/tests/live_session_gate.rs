@@ -65,11 +65,11 @@
 //! El audio sintetizado o grabado vive solo en memoria y en un directorio
 //! temporal que se borra al terminar: la voz `default` es la voz clonada del
 //! mantenedor y nada de ese audio se versiona. Los casos de la limpieza lo
-//! reutilizan entre ejecuciones desde `AVI_GATE_DIR`, una carpeta de fuera del
+//! reutilizan entre ejecuciones desde `EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR`, una carpeta de fuera del
 //! repositorio.
 //!
-//! Comando (con `ORT_DYLIB_PATH`, `QWEN3_TTS_BIN` y `ffmpeg-bundle` en `PATH`):
-//! `cargo test --release --locked -p avi-daemon --features native-stt,native-translation --test live_session_gate -- --ignored --exact live_session_gate_synthetic_corpus --nocapture`
+//! Comando (con `ORT_DYLIB_PATH`, `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` y `ffmpeg-bundle` en `PATH`):
+//! `cargo test --release --locked -p evolutivex-voice-interconnector-daemon --features native-stt,native-translation --test live_session_gate -- --ignored --exact live_session_gate_synthetic_corpus --nocapture`
 
 #![cfg(all(feature = "native-stt", feature = "native-translation"))]
 
@@ -80,16 +80,20 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use avi_core::engine::{InputLanguage, PassthroughDenoise, SttEngine, TranslationEngine};
-use avi_core::{
+use evolutivex_voice_interconnector_core::engine::{
+    InputLanguage, PassthroughDenoise, SttEngine, TranslationEngine,
+};
+use evolutivex_voice_interconnector_core::{
     normalize_text, DenoiseModel, NoiseCleaner, SpeechSynthesizer, SynthesisRequest, SynthesisStep,
     VoiceSelection,
 };
-use avi_daemon::DaemonState;
-use avi_session::events::{AudioIn, AudioOut, OutputMode, ServerMessage};
-use avi_session::live::{LiveSession, SessionConfig, SessionSink};
-use avi_session::pipeline::SessionEngines;
-use avi_store::{
+use evolutivex_voice_interconnector_daemon::DaemonState;
+use evolutivex_voice_interconnector_session::events::{
+    AudioIn, AudioOut, OutputMode, ServerMessage,
+};
+use evolutivex_voice_interconnector_session::live::{LiveSession, SessionConfig, SessionSink};
+use evolutivex_voice_interconnector_session::pipeline::SessionEngines;
+use evolutivex_voice_interconnector_store::{
     SessionId, SessionMeta, SessionStatus, SessionStore, SpeechStore, VoiceName, VoiceStore,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -124,7 +128,7 @@ const MAX_PLAYBACK_OCCUPANCY: f64 = 0.95;
 const MAX_LAG_P95_SECS: f64 = 11.0;
 /// Velocidad en el tope del control de tempo, para la proporción de frases que
 /// lo alcanzan en el diagnóstico: la misma cota que aplica el producto.
-const TEMPO_CAP_RATE: f64 = avi_session::tempo::MAX_RATE as f64;
+const TEMPO_CAP_RATE: f64 = evolutivex_voice_interconnector_session::tempo::MAX_RATE as f64;
 /// Distancia máxima, en palabras, a un borde de corte forzado.
 const BOUNDARY_REACH: usize = 3;
 /// Tiempo máximo que se espera el vaciado tras `session.stop`.
@@ -160,7 +164,7 @@ impl SttEngine for RecordingStt {
         &self,
         audio_pcm: &[i16],
         language: InputLanguage,
-    ) -> anyhow::Result<avi_core::engine::TranscriptWithWords> {
+    ) -> anyhow::Result<evolutivex_voice_interconnector_core::engine::TranscriptWithWords> {
         let started = Instant::now();
         let result = self.inner.transcribe(audio_pcm, language);
         self.recorder
@@ -177,7 +181,7 @@ impl SttEngine for RecordingStt {
 /// Servidor con los motores reales.
 ///
 /// `engines` carga los motores de producción con la voz `default` real; su
-/// directorio de datos (`AVI_DATA_DIR`) se desvía a un temporal para que el
+/// directorio de datos (`EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR`) se desvía a un temporal para que el
 /// registro del residente y las sesiones no toquen los datos del usuario.
 /// `state` es el estado que sirve el router: sus motores de sesión son los
 /// residentes de `engines` tal como los usa el daemon, envueltos solo para
@@ -216,22 +220,22 @@ struct States {
     cleaning: Arc<SwitchableCleaning>,
 }
 
-fn silero(engines: &DaemonState) -> avi_stt::SileroVadModel {
+fn silero(engines: &DaemonState) -> evolutivex_voice_interconnector_stt::SileroVadModel {
     let path = engines
         .model_store
-        .model_dir(avi_shared::paths::SILERO_VAD_MODEL)
-        .join(avi_shared::paths::SILERO_VAD_MODEL_FILE);
-    avi_stt::SileroVadModel::new(path).expect("modelo de Silero")
+        .model_dir(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL)
+        .join(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL_FILE);
+    evolutivex_voice_interconnector_stt::SileroVadModel::new(path).expect("modelo de Silero")
 }
 
 fn build_states(recorder: Arc<Recorder>) -> States {
-    let real_voices = avi_shared::paths::data_dir()
+    let real_voices = evolutivex_voice_interconnector_shared::paths::data_dir()
         .expect("directorio de datos")
         .join("voices");
     let scratch = tempfile::tempdir().expect("directorio temporal");
     let data = scratch.path().join("data");
     std::fs::create_dir_all(&data).expect("datos temporales");
-    std::env::set_var("AVI_DATA_DIR", &data);
+    std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR", &data);
 
     let engines = Arc::new(
         DaemonState::with_stores(
@@ -293,7 +297,7 @@ async fn rig() -> Rig {
         .expect("puerto local");
     let port = listener.local_addr().expect("dirección").port();
     state.set_graphic_port(port);
-    let app = avi_daemon::build_router_with_state(state.clone());
+    let app = evolutivex_voice_interconnector_daemon::build_router_with_state(state.clone());
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("servidor");
     });
@@ -324,11 +328,15 @@ struct UncutTranscriber {
 impl UncutTranscriber {
     fn new(engines: &Arc<DaemonState>, audio48: &[i16], language: &str) -> Self {
         let samples: Vec<f32> = audio48.iter().map(|s| f32::from(*s) / 32768.0).collect();
-        let audio16 = avi_audio::resample_antialias(&samples, NATIVE_RATE, 16_000)
-            .expect("remuestreo a 16 kHz")
-            .iter()
-            .map(|s| (s * 32768.0).round().clamp(-32768.0, 32767.0) as i16)
-            .collect();
+        let audio16 = evolutivex_voice_interconnector_audio::resample_antialias(
+            &samples,
+            NATIVE_RATE,
+            16_000,
+        )
+        .expect("remuestreo a 16 kHz")
+        .iter()
+        .map(|s| (s * 32768.0).round().clamp(-32768.0, 32767.0) as i16)
+        .collect();
         Self {
             stt: engines.session_engines().stt,
             audio16,
@@ -358,11 +366,13 @@ const CONTINUOUS_PAUSE_MS: usize = 150;
 /// larga que `CONTINUOUS_PAUSE_MS` se acorta a ese largo, quitando su centro y
 /// conservando mitades iguales en los extremos. El habla no se toca.
 fn compress_pauses(engines: &DaemonState, pcm48: &[i16]) -> Vec<i16> {
-    let mut detector = avi_core::VadModel::detector(&silero(engines)).expect("detector de Silero");
+    let mut detector = evolutivex_voice_interconnector_core::VadModel::detector(&silero(engines))
+        .expect("detector de Silero");
     let window = detector.window_len();
     let samples: Vec<f32> = pcm48.iter().map(|s| f32::from(*s) / 32768.0).collect();
     let pcm16 =
-        avi_audio::resample_antialias(&samples, NATIVE_RATE, 16_000).expect("remuestreo a 16 kHz");
+        evolutivex_voice_interconnector_audio::resample_antialias(&samples, NATIVE_RATE, 16_000)
+            .expect("remuestreo a 16 kHz");
     let speech: Vec<bool> = pcm16
         .chunks_exact(window)
         .map(|w| {
@@ -432,7 +442,7 @@ fn synthesize_corpus(engines: &DaemonState, paragraphs: &[String], language: &st
         .expect("síntesis del corpus");
     }
     let samples: Vec<f32> = pcm.iter().map(|s| f32::from(*s) / 32768.0).collect();
-    avi_audio::resample_antialias(&samples, TTS_RATE, NATIVE_RATE)
+    evolutivex_voice_interconnector_audio::resample_antialias(&samples, TTS_RATE, NATIVE_RATE)
         .expect("remuestreo a 48 kHz")
         .iter()
         .map(|s| (s * 32768.0).round().clamp(-32768.0, 32767.0) as i16)
@@ -2042,25 +2052,27 @@ fn omitted_phrases<'a>(phrases: impl Iterator<Item = &'a str>, heard: &[String])
 
 /// Confirmación de la unión con la voz real del mantenedor: WAV de
 /// cualquier tasa de muestreo y cualquier número de canales en
-/// `AVI_GATE_REAL_AUDIO` (el cargador lo convierte). `AVI_GATE_REAL_DIRECTION`
-/// fija el sentido, `es-en` por defecto o `en-es`, y `AVI_GATE_REAL_TEXT` el
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_AUDIO` (el cargador lo convierte). `EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_DIRECTION`
+/// fija el sentido, `es-en` por defecto o `en-es`, y `EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_TEXT` el
 /// texto leído, `live_session_real_voice_es.txt` por defecto.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "requiere los modelos de setup, incluido Silero, y el equipo limpio"]
 async fn live_session_gate_real_voice() {
     assert_release_build();
-    let path = std::env::var_os("AVI_GATE_REAL_AUDIO").expect(
-        "AVI_GATE_REAL_AUDIO debe apuntar al WAV de la lectura (cualquier tasa y canales; \
+    let path = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_AUDIO").expect(
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_AUDIO debe apuntar al WAV de la lectura (cualquier tasa y canales; \
          en la práctica, assets/audios/Voice Sampler.wav)",
     );
-    let audio = avi_audio::load_wav_48k_mono_pcm(&path).expect("WAV de la lectura");
-    let direction = std::env::var("AVI_GATE_REAL_DIRECTION").unwrap_or_else(|_| "es-en".into());
+    let audio = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(&path)
+        .expect("WAV de la lectura");
+    let direction = std::env::var("EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_DIRECTION")
+        .unwrap_or_else(|_| "es-en".into());
     let (language, mode) = match direction.as_str() {
         "es-en" => ("es", "en"),
         "en-es" => ("en", "es"),
-        other => panic!("AVI_GATE_REAL_DIRECTION debe ser es-en o en-es, no {other}"),
+        other => panic!("EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_DIRECTION debe ser es-en o en-es, no {other}"),
     };
-    let text = std::env::var_os("AVI_GATE_REAL_TEXT").map_or_else(
+    let text = std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_REAL_TEXT").map_or_else(
         || {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("tests/assets/live_session_real_voice_es.txt")
@@ -2112,8 +2124,8 @@ const UNPACED_BLOCK: usize = 4_800;
 /// `lectura-<idioma>.wav` y las de varias personas `voces-<idioma>.wav`. Ahí se
 /// guarda también el habla sintetizada, para no repetirla en cada medición.
 fn cleaning_dir() -> std::path::PathBuf {
-    std::env::var_os("AVI_GATE_DIR")
-        .expect("AVI_GATE_DIR debe ser la carpeta con ruido.wav y las lecturas")
+    std::env::var_os("EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR")
+        .expect("EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR debe ser la carpeta con ruido.wav y las lecturas")
         .into()
 }
 
@@ -2125,11 +2137,13 @@ fn cached_speech(name: &str, synthesize: impl FnOnce() -> (Vec<i16>, String)) ->
     if !wav.is_file() {
         let (audio, text) = synthesize();
         std::fs::write(&txt, text).expect("texto del habla");
-        let bytes = avi_audio::encode_pcm_mono_wav(&audio, NATIVE_RATE).expect("WAV del habla");
+        let bytes = evolutivex_voice_interconnector_audio::encode_pcm_mono_wav(&audio, NATIVE_RATE)
+            .expect("WAV del habla");
         std::fs::write(&wav, bytes).expect("audio del habla");
     }
     Speech {
-        audio: avi_audio::load_wav_48k_mono_pcm(&wav).expect("audio del habla"),
+        audio: evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(&wav)
+            .expect("audio del habla"),
         text: std::fs::read_to_string(&txt).expect("texto del habla"),
     }
 }
@@ -2322,7 +2336,7 @@ fn longest_omission(events: &[Value], source: &str, language: &str) -> usize {
 /// y a máxima velocidad: los cortes no pierden palabras, y no se pierde ninguna
 /// frase corta entre silencios largos ni en las lecturas reales.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "requiere los modelos de setup, incluido Silero, y AVI_GATE_DIR"]
+#[ignore = "requiere los modelos de setup, incluido Silero, y EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR"]
 async fn live_session_gate_cleaning_text() {
     assert_release_build();
     let rig = rig().await;
@@ -2394,7 +2408,7 @@ fn cleaning_text(engines: &Arc<DaemonState>, model: &denoise::models::DpdfModel)
                 );
 
                 let reading = cleaning_dir().join(format!("lectura-{language}.wav"));
-                let audio = avi_audio::load_wav_48k_mono_pcm(&reading).expect("lectura");
+                let audio = evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(&reading).expect("lectura");
                 let text = std::fs::read_to_string(reading.with_extension("txt")).expect("texto");
                 let longest = longest_omission(&run(&audio), &text, language);
                 check(
@@ -2414,18 +2428,18 @@ fn cleaning_text(engines: &Arc<DaemonState>, model: &denoise::models::DpdfModel)
 /// dos idiomas. Se mide con lecturas de varias personas, porque la voz `default`
 /// es tan clara que a este nivel de ruido casi no hay errores que comparar.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "requiere los modelos de setup, incluido Silero, y AVI_GATE_DIR"]
+#[ignore = "requiere los modelos de setup, incluido Silero, y EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR"]
 async fn live_session_gate_cleaning_noise() {
     assert_release_build();
     let rig = rig().await;
     let (engines, cleaning) = (rig.engines.clone(), rig.cleaning.clone());
     let failures = tokio::task::spawn_blocking(move || {
         let noise =
-            avi_audio::load_wav_48k_mono_pcm(cleaning_dir().join("ruido.wav")).expect("ruido");
+            evolutivex_voice_interconnector_audio::load_wav_48k_mono_pcm(cleaning_dir().join("ruido.wav")).expect("ruido");
         let mut failures = Vec::new();
         for language in ["es", "en"] {
             let Speech { audio, text } = cached_speech(&format!("voces-{language}"), || {
-                panic!("faltan las lecturas de varias personas en AVI_GATE_DIR")
+                panic!("faltan las lecturas de varias personas en EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR")
             });
             let noisy = with_noise(&audio, &noise);
             // Las dos sesiones van a la vez: aquí no cuenta el tiempo.
@@ -2501,7 +2515,7 @@ fn changed_cuts(one: &[f64], other: &[f64]) -> Vec<f64> {
 /// 0,3 s que no son gasto. El audio va desplazado [`SHIFT_SAMPLES`], donde limpiar
 /// no cambia ningún corte; si dejara de ser así, la medición tampoco vale.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "requiere los modelos de setup, incluido Silero, AVI_GATE_DIR y el equipo limpio"]
+#[ignore = "requiere los modelos de setup, incluido Silero, EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR y el equipo limpio"]
 async fn live_session_gate_cleaning_lag() {
     assert_release_build();
     let rig = rig().await;

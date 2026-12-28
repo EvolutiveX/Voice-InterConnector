@@ -22,7 +22,7 @@
 //! **Sobre qué actúa.** Sobre la instalación registrada, sea cual sea la
 //! copia del binario que invoque el comando. Las raíces efectivas salen del recibo
 //! ([`Roots::from_receipt`](crate::cleanup::Roots::from_receipt)), de modo que
-//! desinstalar funciona aunque `AVI_DATA_DIR` o `AVI_CACHE_DIR` ya no estén
+//! desinstalar funciona aunque `EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR` o `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` ya no estén
 //! definidas.
 //!
 //! **La regla del directorio de programa** gobierna el borrado del directorio de
@@ -49,14 +49,14 @@ use crate::receipt::{self, InstallReceipt, PathIntegration};
 use crate::recovery::SweepPreview;
 use crate::removal::PathRemover;
 use crate::LifecycleError;
-use avi_process::Scheduling;
-use avi_term::progress::PhaseProgress;
-use avi_term::stage;
+use evolutivex_voice_interconnector_process::Scheduling;
+use evolutivex_voice_interconnector_term::progress::PhaseProgress;
+use evolutivex_voice_interconnector_term::stage;
 use std::path::{Path, PathBuf};
 
 /// Comando de Homebrew que sustituye a la desinstalación de la copia del Cask,
 /// que se detecta nada más empezar.
-pub const HOMEBREW_UNINSTALL: &str = "brew uninstall --cask --zap ai-voice-interconnector";
+pub const HOMEBREW_UNINSTALL: &str = "brew uninstall --cask --zap evolutivex-voice-interconnector";
 
 /// Opciones de `self uninstall`. El parseo se queda en el binario, que es quien ve
 /// los argumentos.
@@ -111,7 +111,7 @@ pub struct Plan {
     /// Destino del plan que se lleva el directorio de programa cuando la regla de
     /// [`program_dir_is_removable`] le impide borrarlo por su cuenta. Va en el plan porque
     /// cambia lo que el comando afirma: si el directorio de programa vive dentro de una
-    /// raíz que el propio plan borra —típico, con `AVI_INSTALL_DIR` dentro de la raíz de
+    /// raíz que el propio plan borra —típico, con `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` dentro de la raíz de
     /// datos— entonces **sí** se borra, y anunciarlo como conservado afirmaría una
     /// preservación que la operación no cumple. Con `None` y `program_dir` a `None`, la
     /// regla lo preserva de verdad.
@@ -280,7 +280,11 @@ impl Outcome {
         (!self.failed.is_empty()).then(|| {
             LifecycleError::uninstall_incomplete(format!(
                 "No se pudo borrar {}.",
-                avi_term::fmt::count(self.failed.len() as u64, "ruta", "rutas")
+                evolutivex_voice_interconnector_term::fmt::count(
+                    self.failed.len() as u64,
+                    "ruta",
+                    "rutas"
+                )
             ))
         })
     }
@@ -331,7 +335,7 @@ pub async fn run(
     // Ninguna operación pide elevación.
     let report = crate::privileges::ensure_per_user()?;
     if let Some(warning) = report.warning {
-        avi_term::line::warn(warning);
+        evolutivex_voice_interconnector_term::line::warn(warning);
     }
     let lock = crate::lock::acquire_exclusive(&roots.program_dir)?;
     let recovery = crate::recovery::recover(roots.recovery_roots())?;
@@ -360,13 +364,15 @@ pub async fn run(
         &stage::PROGRAM,
         &stage::LOCKS,
     ]);
-    avi_term::report::declare(avi_term::report::Pipeline::new(vec![
-        avi_term::report::PhaseSpec {
-            id: "uninstall",
-            title: "Desinstalación",
-            stages,
-        },
-    ]));
+    evolutivex_voice_interconnector_term::report::declare(
+        evolutivex_voice_interconnector_term::report::Pipeline::new(vec![
+            evolutivex_voice_interconnector_term::report::PhaseSpec {
+                id: "uninstall",
+                title: "Desinstalación",
+                stages,
+            },
+        ]),
+    );
 
     // ── Confirmación destructiva, fuera del reloj del comando ────────────
     let summary = plan_lines(&plan, options, None);
@@ -383,7 +389,9 @@ pub async fn run(
         options.assume_yes,
     )?;
     if decision == Decision::Cancelled {
-        avi_term::line::special_closing(Kind::Destructive.cancelled_closing());
+        evolutivex_voice_interconnector_term::line::special_closing(
+            Kind::Destructive.cancelled_closing(),
+        );
         return Ok(Outcome {
             status: "cancelled",
             planned,
@@ -415,9 +423,9 @@ pub async fn run(
             progress.end_stage();
         }
         if daemon.was_running {
-            avi_term::line::warn(
+            evolutivex_voice_interconnector_term::line::warn(
                 "El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con \
-                 `ai-voice-interconnector daemon start`",
+                 `evolutivex-voice-interconnector daemon start`",
             );
         }
 
@@ -504,7 +512,7 @@ pub async fn run(
         close_step(&progress, &step_failures);
         // El aviso del borrado diferido va debajo de la etapa ya cerrada.
         if let Some(message) = scheduled_warning {
-            avi_term::line::warn(message);
+            evolutivex_voice_interconnector_term::line::warn(message);
         }
 
         // ── Borrar el archivo de bloqueo y la compuerta ───────────────────
@@ -600,7 +608,7 @@ fn close_step(progress: &PhaseProgress, failures: &[String]) {
     } else {
         progress.fail_current();
         for failure in failures {
-            avi_term::line::warn(failure);
+            evolutivex_voice_interconnector_term::line::warn(failure);
         }
     }
 }
@@ -652,7 +660,7 @@ pub fn compose_plan(
                 "`--keep-data` conserva las voces",
             ),
             (
-                avi_shared::paths::sessions_dir_in(&roots.data_dir),
+                evolutivex_voice_interconnector_shared::paths::sessions_dir_in(&roots.data_dir),
                 "`--keep-data` conserva las sesiones",
             ),
             (
@@ -891,8 +899,8 @@ fn plan_lines(plan: &Plan, options: &Options, preview: Option<&SweepPreview>) ->
     let entries = plan.entries();
     out.push(format!(
         "{} a tocar y {}:",
-        avi_term::fmt::count(entries.len() as u64, "ruta", "rutas"),
-        avi_term::fmt::count(
+        evolutivex_voice_interconnector_term::fmt::count(entries.len() as u64, "ruta", "rutas"),
+        evolutivex_voice_interconnector_term::fmt::count(
             plan.preserved.len() as u64,
             "ruta conservada",
             "rutas conservadas"
@@ -913,7 +921,10 @@ fn plan_lines(plan: &Plan, options: &Options, preview: Option<&SweepPreview>) ->
         };
         let mut line = format!("  {category}: {}", entry.path.display());
         if let Some(size) = entry.size {
-            line.push_str(&format!(" ({})", avi_term::fmt::bytes(size)));
+            line.push_str(&format!(
+                " ({})",
+                evolutivex_voice_interconnector_term::fmt::bytes(size)
+            ));
         }
         out.push(line);
     }
@@ -937,7 +948,7 @@ fn plan_lines(plan: &Plan, options: &Options, preview: Option<&SweepPreview>) ->
             "  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, \
              reglas del firewall, preferencias de audio); cómo borrarlos: \
              https://github.com/{}/blob/v{version}/docs/CLI/commands/SELF.md#datos-del-sistema-operativo",
-            avi_shared::target::GITHUB_REPO
+            evolutivex_voice_interconnector_shared::target::GITHUB_REPO
         ));
     }
     out
@@ -1246,7 +1257,7 @@ fn remove_program_dir(
         // limpiador propio (desacoplado si el anfitrión lo permite) con reintentos acotados; si no puede
         // programarse, el error sube y el directorio queda intacto: borrar aquí
         // sería un borrado parcial con el ejecutable en uso.
-        let own = avi_process::current_owner_token()?;
+        let own = evolutivex_voice_interconnector_process::current_owner_token()?;
         let target = tail.prune.last().map_or(program_dir, PathBuf::as_path);
         let scheduling = remover.schedule(target, &own)?;
         return Ok(Removal::Scheduled {
@@ -1280,17 +1291,17 @@ mod tests {
 
     #[test]
     fn scheduled_message_detached_has_no_manual_hint() {
-        let msg = scheduled_program_message(Path::new("C:\\avi"), Scheduling::Detached);
+        let msg = scheduled_program_message(Path::new("C:\\programa"), Scheduling::Detached);
         assert_eq!(
             msg,
-            "El directorio se borrará al terminar este proceso: C:\\avi"
+            "El directorio se borrará al terminar este proceso: C:\\programa"
         );
     }
 
     #[test]
     fn scheduled_message_attached_asks_for_manual_removal() {
-        let msg = scheduled_program_message(Path::new("C:\\avi"), Scheduling::Attached);
-        assert!(msg.starts_with("El directorio se borrará al terminar este proceso: C:\\avi"));
+        let msg = scheduled_program_message(Path::new("C:\\programa"), Scheduling::Attached);
+        assert!(msg.starts_with("El directorio se borrará al terminar este proceso: C:\\programa"));
         assert!(msg.contains("depende del proceso que ejecuta el comando"));
         assert!(msg.contains("borra esa ruta a mano"));
     }
@@ -1371,7 +1382,9 @@ mod program_dir_rule_tests {
     fn program_under_home_with_receipt_is_removable() {
         let root = sandbox("under-home");
         let home = root.join("home").join("ana");
-        let program = home.join("programs").join("ai-voice-interconnector");
+        let program = home
+            .join("programs")
+            .join("evolutivex-voice-interconnector");
         with_receipt(&program);
         assert!(
             program_dir_is_removable(&roots(&home, &program), &program),
@@ -1418,7 +1431,9 @@ mod program_dir_rule_tests {
     fn without_receipt_or_exe_is_not_removable() {
         let root = sandbox("no-receipt");
         let home = root.join("home").join("ana");
-        let program = home.join("programs").join("ai-voice-interconnector");
+        let program = home
+            .join("programs")
+            .join("evolutivex-voice-interconnector");
         std::fs::create_dir_all(&program).expect("se crea el programa");
         assert!(
             !program_dir_is_removable(&roots(&home, &program), &program),
@@ -1432,7 +1447,9 @@ mod program_dir_rule_tests {
     fn plan_lines_list_each_path_once_in_spanish() {
         let root = sandbox("plan-lines");
         let home = root.join("home").join("ana");
-        let program = home.join("programs").join("ai-voice-interconnector");
+        let program = home
+            .join("programs")
+            .join("evolutivex-voice-interconnector");
         with_receipt(&program);
         crate::test_support::write_file(&home.join("data").join("voices").join("v.wav"), "voz");
         crate::test_support::write_file(&home.join("models").join("m.bin"), "pesos");
@@ -1490,7 +1507,9 @@ mod program_dir_rule_tests {
     fn plan_lines_end_with_the_operating_system_data_notice_when_there_is_a_receipt() {
         let root = sandbox("plan-lines-os-notice");
         let home = root.join("home").join("ana");
-        let program = home.join("programs").join("ai-voice-interconnector");
+        let program = home
+            .join("programs")
+            .join("evolutivex-voice-interconnector");
         with_receipt(&program);
         let r = roots(&home, &program);
         let options = Options::default();
@@ -1513,7 +1532,7 @@ mod program_dir_rule_tests {
             lines.last().unwrap(),
             "  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, \
              reglas del firewall, preferencias de audio); cómo borrarlos: \
-             https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/blob/v9.9.9/docs/CLI/commands/SELF.md#datos-del-sistema-operativo"
+             https://github.com/EvolutiveX/Voice-InterConnector/blob/v9.9.9/docs/CLI/commands/SELF.md#datos-del-sistema-operativo"
         );
     }
 }

@@ -7,7 +7,7 @@
 //! Motor de traducción (OPUS-MT tc-big vía `ct2rs`).
 //!
 //! Expone `Ct2TranslationEngine`, implementación de
-//! `avi_core::engine::TranslationEngine` que carga un modelo OPUS-MT
+//! `evolutivex_voice_interconnector_core::engine::TranslationEngine` que carga un modelo OPUS-MT
 //! tc-big convertido a CT2 y traduce texto con la tokenización del
 //! contrato del motor: SentencePiece embebido, cuya codificación añade la
 //! marca de fin de frase (no se añade texto a la fuente), sin
@@ -17,14 +17,14 @@
 
 #![cfg_attr(not(test), deny(clippy::let_underscore_must_use))]
 
-use avi_core::engine::{HierarchicalSegmenter, Segmenter};
+use evolutivex_voice_interconnector_core::engine::{HierarchicalSegmenter, Segmenter};
 // Estos símbolos solo los consume el motor real (`Ct2TranslationEngine`),
 // gateado tras `native-translation`; sin el feature quedarían sin uso, por eso
 // el import se gatea junto con él.
 #[cfg(feature = "native-translation")]
-use avi_core::engine::{available_threads, TranslationEngine};
-#[cfg(feature = "native-translation")]
 use ct2rs::{ComputeType, Config, Translator};
+#[cfg(feature = "native-translation")]
+use evolutivex_voice_interconnector_core::engine::{available_threads, TranslationEngine};
 
 /// Motor de traducción real sobre un modelo OPUS-MT tc-big en formato CT2.
 #[cfg(feature = "native-translation")]
@@ -243,13 +243,15 @@ mod tests {
     // `HierarchicalSegmenter`/`Segmenter` los usan los tests puros de lote; el
     // trait `TranslationEngine` solo lo usan los tests del motor real (gateados).
     #[cfg(feature = "native-translation")]
-    use avi_core::engine::{levenshtein_words, TranslationEngine};
-    use avi_core::engine::{HierarchicalSegmenter, Segmenter};
+    use evolutivex_voice_interconnector_core::engine::{levenshtein_words, TranslationEngine};
+    use evolutivex_voice_interconnector_core::engine::{HierarchicalSegmenter, Segmenter};
 
     /// Carpeta del modelo de traducción real del par.
     #[cfg(feature = "native-translation")]
     fn require_ct2(pair: &str) -> std::path::PathBuf {
-        avi_store::test_support::require_model(&avi_shared::paths::translation_model_name(pair))
+        evolutivex_voice_interconnector_store::test_support::require_model(
+            &evolutivex_voice_interconnector_shared::paths::translation_model_name(pair),
+        )
     }
 
     /// Carga el modelo OPUS-MT tc-big es→en real (ya convertido a CT2 y
@@ -371,7 +373,7 @@ mod tests {
     #[ignore = "requiere el modelo tc-big es-en"]
     fn ct2_translation_continuation_returns_only_the_continuation() {
         use crate::Ct2TranslationEngine;
-        use avi_core::engine::TranslationEngine;
+        use evolutivex_voice_interconnector_core::engine::TranslationEngine;
 
         let engine = Ct2TranslationEngine::new(require_ct2("es-en"))
             .expect("el modelo opus-mt-tc-big-es-en debe cargar pesos CT2 reales desde disco");
@@ -445,7 +447,7 @@ mod tests {
         use crate::Ct2TranslationEngine;
 
         let guard = tempfile::Builder::new()
-            .prefix("avi_ct2_broken_")
+            .prefix("evolutivex_voice_interconnector_ct2_broken_")
             .tempdir()
             .expect("crear dir temporal");
         let dir = guard.path().to_path_buf();

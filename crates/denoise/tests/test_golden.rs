@@ -12,9 +12,9 @@
 #[path = "common/si_sdr.rs"]
 mod si_sdr;
 
-use avi_core::CleanAudio;
 use denoise::df::DpdfCleaner;
 use denoise::models::resolve_model;
+use evolutivex_voice_interconnector_core::CleanAudio;
 use hound::WavReader;
 use si_sdr::si_sdr;
 use std::path::Path;

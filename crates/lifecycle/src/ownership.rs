@@ -7,7 +7,7 @@
 //! Ejecutor del árbol de propiedad: planificación y ejecución del borrado de una
 //! selección de nodos, con la poda de los contenedores que quedan vacíos.
 //!
-//! El árbol (`avi_shared::paths::ownership_tree`) distingue tres papeles: las hojas
+//! El árbol (`evolutivex_voice_interconnector_shared::paths::ownership_tree`) distingue tres papeles: las hojas
 //! (`Leaf`) son directorios cuyo contenido es todo de la aplicación, los
 //! contenedores (`Container`) solo albergan nodos de la aplicación y la raíz externa
 //! (`External`) es una ubicación del usuario, la caché HF compartida.
@@ -29,7 +29,7 @@
 //! nodos `Container`, y [`execute`] rechaza como fallo una ruta de la selección que
 //! sea una raíz externa o la contenga.
 
-use avi_shared::paths::{NodeKind, OwnershipNode};
+use evolutivex_voice_interconnector_shared::paths::{NodeKind, OwnershipNode};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 

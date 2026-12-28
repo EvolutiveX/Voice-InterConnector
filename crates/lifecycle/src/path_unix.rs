@@ -23,16 +23,16 @@ use crate::LifecycleError;
 use std::path::{Path, PathBuf};
 
 /// Marca de apertura del bloque delimitado.
-pub const BLOCK_BEGIN: &str = "# >>> ai-voice-interconnector >>>";
+pub const BLOCK_BEGIN: &str = "# >>> evolutivex-voice-interconnector >>>";
 /// Marca de cierre del bloque delimitado.
-pub const BLOCK_END: &str = "# <<< ai-voice-interconnector <<<";
+pub const BLOCK_END: &str = "# <<< evolutivex-voice-interconnector <<<";
 
 /// Cuerpo del bloque, con la línea exacta que publica la
 /// especificación.
 ///
 /// `bin_dir` se interpola como `$HOME/.local/bin` cuando es la ruta convencional,
 /// que es lo que hace portable el bloque entre máquinas del mismo usuario, y como
-/// ruta absoluta cuando `AVI_BIN_DIR` la reubica. El resultado es byte a byte el
+/// ruta absoluta cuando `EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR` la reubica. El resultado es byte a byte el
 /// bloque de la especificación en el caso normal.
 /// Forma en la que el bloque escribe la entrada del `PATH`: `$HOME/...`
 /// cuando el directorio del enlace es `$HOME/.local/bin`, y la ruta absoluta en el
@@ -380,9 +380,9 @@ pub fn create_symlink(link: &Path, program_exe: &Path, force: bool) -> Result<()
         std::fs::create_dir_all(parent)
             .map_err(|e| LifecycleError::path_conflict(format!("{}: {e}", parent.display())))?;
     }
-    let temp = avi_process::owned_temp_path(link)
+    let temp = evolutivex_voice_interconnector_process::owned_temp_path(link)
         .map_err(|e| LifecycleError::path_conflict(format!("{e}")))?;
-    avi_shared::best_effort(
+    evolutivex_voice_interconnector_shared::best_effort(
         std::fs::remove_file(&temp),
         format_args!(
             "no se pudo borrar el enlace temporal previo {}",
@@ -400,7 +400,7 @@ pub fn create_symlink(link: &Path, program_exe: &Path, force: bool) -> Result<()
     // que el conflicto que evita.
     if let Ok(meta) = std::fs::symlink_metadata(link) {
         if meta.file_type().is_symlink() {
-            avi_shared::best_effort(
+            evolutivex_voice_interconnector_shared::best_effort(
                 std::fs::remove_file(link),
                 format_args!("no se pudo retirar el enlace previo {}", link.display()),
             );
@@ -409,7 +409,7 @@ pub fn create_symlink(link: &Path, program_exe: &Path, force: bool) -> Result<()
     match std::fs::rename(&temp, link) {
         Ok(()) => Ok(()),
         Err(e) => {
-            avi_shared::best_effort(
+            evolutivex_voice_interconnector_shared::best_effort(
                 std::fs::remove_file(&temp),
                 format_args!("no se pudo borrar el enlace temporal {}", temp.display()),
             );
@@ -436,7 +436,7 @@ pub fn revert_symlink(link: &Path, program_exe: &Path) -> bool {
 mod tests {
     use super::*;
     use crate::test_support::{scratch, write_file, Scratch};
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
     fn sandbox(tag: &str) -> Scratch {
         scratch(&format!("path-unix-{tag}"))
@@ -503,7 +503,7 @@ mod tests {
         let block = block_text(&other, &relocated);
         assert!(
             block.contains(&other.display().to_string()),
-            "con `AVI_BIN_DIR` el bloque lleva la ruta real: {block}"
+            "con `EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR` el bloque lleva la ruta real: {block}"
         );
         assert!(!block.contains("$HOME/.local/bin"));
     }
@@ -576,7 +576,7 @@ mod tests {
         assert!(decide_existing(&Existing::Absent, &link, false).is_ok());
 
         // Enlace nuestro: repetir no es conflicto.
-        let exe = home.join("opt/ai-voice-interconnector/ai-voice-interconnector");
+        let exe = home.join("opt/evolutivex-voice-interconnector/evolutivex-voice-interconnector");
         let our = Existing::Ours(exe.clone());
         assert!(decide_existing(&our, &link, false).is_ok());
         assert!(decide_existing(&our, &link, true).is_ok());
@@ -618,7 +618,7 @@ mod tests {
     fn symlink_round_trip_and_verbatim_revert() {
         let home = sandbox("symlink");
         let bin = home.join(".local/bin");
-        let exe = home.join("opt/ai-voice-interconnector/ai-voice-interconnector");
+        let exe = home.join("opt/evolutivex-voice-interconnector/evolutivex-voice-interconnector");
         write_file(&exe, "binario");
         std::fs::create_dir_all(&bin).unwrap();
         let link = bin.join(crate::APP_NAME);
@@ -631,7 +631,7 @@ mod tests {
         // El enlace propio que hay en `link` se quita antes: `symlink` no sobrescribe
         // un destino existente, y sin quitarlo la prueba falla con `AlreadyExists` antes
         // de llegar a la clasificación.
-        let other = home.join("opt/other-thing/ai-voice-interconnector");
+        let other = home.join("opt/other-thing/evolutivex-voice-interconnector");
         write_file(&other, "otro binario");
         std::fs::remove_file(&link).unwrap();
         std::os::unix::fs::symlink(&other, &link).unwrap();

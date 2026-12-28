@@ -1,8 +1,8 @@
 # `cleanup`
 
-Borrado del estado por categorías, sin tocar el programa. Es la operación que hace posible quedarse con el programa y perder los datos (o al revés): borra modelos, voces, audios sintetizados, configuración, logs y estado del daemon, y **nunca** el directorio de programa ni su integración de `PATH` — eso es `self uninstall`. La carpeta de Vídeos del usuario (`AI Voice-InterConnector/`, desviable con `AVI_VIDEOS_DIR`), donde la interfaz guarda los MP4 exportados, tampoco se toca nunca: es dato del usuario, fuera de la raíz de datos del producto, ni siquiera con `--all` sin recibo.
+Borrado del estado por categorías, sin tocar el programa. Es la operación que hace posible quedarse con el programa y perder los datos (o al revés): borra modelos, voces, audios sintetizados, configuración, logs y estado del daemon, y **nunca** el directorio de programa ni su integración de `PATH` — eso es `self uninstall`. La carpeta de Vídeos del usuario (`EvolutiveX Voice-InterConnector/`, desviable con `EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR`), donde la interfaz guarda los MP4 exportados, tampoco se toca nunca: es dato del usuario, fuera de la raíz de datos del producto, ni siquiera con `--all` sin recibo.
 
-**Implementación:** el motor es el módulo `cleanup` de `avi-lifecycle` (`crates/lifecycle/src/cleanup.rs`), que resuelve la lista de destinos, la confirmación, la parada del daemon y el barrido. En `src/main.rs` solo queda `handle_cleanup`, que convierte tipos y compone el envelope `--json`. `uninstall` **no** es su reverso ni su supera: `self uninstall` reutiliza el mismo planificador para el estado y añade el directorio de programa, y es el único que borra el programa.
+**Implementación:** el motor es el módulo `cleanup` de `evolutivex-voice-interconnector-lifecycle` (`crates/lifecycle/src/cleanup.rs`), que resuelve la lista de destinos, la confirmación, la parada del daemon y el barrido. En `src/main.rs` solo queda `handle_cleanup`, que convierte tipos y compone el envelope `--json`. `uninstall` **no** es su reverso ni su supera: `self uninstall` reutiliza el mismo planificador para el estado y añade el directorio de programa, y es el único que borra el programa.
 
 ---
 
@@ -50,8 +50,8 @@ Borrado del estado por categorías, sin tocar el programa. Es la operación que 
 4. **Bloqueo y recuperación**: bloqueo exclusivo de SO (el mismo, sobre el directorio de programa registrado, que toman `self update` y `self uninstall`; excluye a los comandos de uso, que lo toman compartido) y barrido transversal por identidad exacta: cada residuo (scratch, temporales con token, stagings de instalación, aparcados `.old-<token>-<nanos>` y registros `*.removal-failed.log` cuyo destino ya no existe) lleva el token `<pid>-<inicio>` de su dueño, y se barre si el dueño está muerto (inexistente o con otro inicio, como un PID reutilizado), se conserva sin más si vive y se conserva e informa si no se puede observar. Un registro `*.removal-failed.log` cuyo destino sigue existiendo se informa como borrado diferido sin completar. El barrido va **antes** del plan, para que el plan que el usuario ve sea el que queda después y no una lista que el barrido va a invalidar.
 5. **Cabecera, plan** y **confirmación destructiva** `[s/N]`. La cabecera es `Limpieza · <categorías | todo>`, con ` · simulación` en `--dry-run`, y sale antes que el plan y la pregunta. Si no hay nada que borrar, no se pide confirmación: escribe `✓ No había nada que limpiar.` y termina. El plan sale de la misma composición que el de la simulación (`cleanup::plan_lines`): `Se borrarán N rutas, X,Y GB en total:` (los plurales concuerdan: `1 ruta`, `2 rutas`) y una línea por destino, cada uno una sola vez, con su categoría en español y su tamaño (`  modelos: <ruta> (3,7 GB)`; las categorías son `modelos`, `voces`, `audios sintetizados`, `configuración`, `registros`, `estado del daemon`, `temporales` y, solo sin recibo de instalación, `datos de usuario`), seguido de una línea `  bloqueo: <ruta>` por cada fichero de bloqueo que se borrará (solo sin recibo de instalación) y de lo que no se tocará. La pregunta es `¿Borrar lo indicado? [s/N]`.
 6. **Parar el daemon** antes de borrar nada que use, como etapa `stopping` (`Deteniendo el daemon…` y `Daemon detenido`), que solo existe si había un daemon en marcha y deja un `⚠` que avisa de que hay que volver a iniciarlo. Si no se detiene → `daemon_stop_failed` (**16**) y **nada del plan se borra**.
-7. **Borrado** de cada destino del plan, en el orden del plan, y después la **poda de contenedores**: el ejecutor del árbol de propiedad recorre de abajo arriba los contenedores ancestros de lo borrado y aplica `remove_dir` (nunca recursivo) a los que quedaron vacíos. Un contenedor con cualquier entrada ajena se conserva y se informa en `preserved` (una vez), y la poda de esa rama se detiene ahí. Una raíz de modelos compartida (`External`) nunca se poda. Los contenedores podados entran en `planned` tras los destinos, y en `removed` si la ejecución es real. Con recibo, `cleanup --all` no borra el contenedor raíz de la aplicación en Windows (`%LOCALAPPDATA%\ai-voice-interconnector`), porque la raíz de datos sigue en pie con los datos de fábrica; el contenedor de caché sí se poda si queda vacío. Sin recibo, `--all` borra también la raíz de datos entera y el contenedor raíz se poda si queda vacío. El directorio de programa solo entra en `preserved` si existe.
-8. **Ficheros de bloqueo** (solo `--all` sin recibo de instalación): como último paso con efectos, se borran el fichero de bloqueo y la compuerta (`.ai-voice-interconnector.lock` y `.gate`, junto al directorio de programa) con el bloqueo aún tomado. Entran en `planned` en la simulación y en la ejecución, y en `removed` solo en la ejecución real, pero no cuentan en «Se borrarán N rutas» ni en el cierre «N rutas borradas». Si no hay nada más que borrar, se retiran igualmente antes de responder, sin confirmación.
+7. **Borrado** de cada destino del plan, en el orden del plan, y después la **poda de contenedores**: el ejecutor del árbol de propiedad recorre de abajo arriba los contenedores ancestros de lo borrado y aplica `remove_dir` (nunca recursivo) a los que quedaron vacíos. Un contenedor con cualquier entrada ajena se conserva y se informa en `preserved` (una vez), y la poda de esa rama se detiene ahí. Una raíz de modelos compartida (`External`) nunca se poda. Los contenedores podados entran en `planned` tras los destinos, y en `removed` si la ejecución es real. Con recibo, `cleanup --all` no borra el contenedor raíz de la aplicación en Windows (`%LOCALAPPDATA%\evolutivex-voice-interconnector`), porque la raíz de datos sigue en pie con los datos de fábrica; el contenedor de caché sí se poda si queda vacío. Sin recibo, `--all` borra también la raíz de datos entera y el contenedor raíz se poda si queda vacío. El directorio de programa solo entra en `preserved` si existe.
+8. **Ficheros de bloqueo** (solo `--all` sin recibo de instalación): como último paso con efectos, se borran el fichero de bloqueo y la compuerta (`.evolutivex-voice-interconnector.lock` y `.gate`, junto al directorio de programa) con el bloqueo aún tomado. Entran en `planned` en la simulación y en la ejecución, y en `removed` solo en la ejecución real, pero no cuentan en «Se borrarán N rutas» ni en el cierre «N rutas borradas». Si no hay nada más que borrar, se retiran igualmente antes de responder, sin confirmación.
 
 **`NotFound` es éxito.** El plan dice lo que tiene que dejar de existir, y si ya no existe el objetivo está cumplido. No es un caso teórico: la parada del daemon borra el pidfile cuando no había daemon vivo, y el pidfile es un destino de `--all`.
 
@@ -61,7 +61,7 @@ Borrado del estado por categorías, sin tocar el programa. Es la operación que 
 
 **`--json` solo cambia stdout.** Cabecera, plan, etapas, avisos, separador y cierre salen por stderr igual con y sin `--json`; con `--json`, stdout lleva solo el envelope.
 
-**Silenciar el progreso.** `AVI_NO_PROGRESS=1` silencia solo las etapas por stderr, y nada más: la cabecera, el plan, los avisos de ruta, el cierre, el envelope `--json` y los códigos de salida no cambian.
+**Silenciar el progreso.** `EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_PROGRESS=1` silencia solo las etapas por stderr, y nada más: la cabecera, el plan, los avisos de ruta, el cierre, el envelope `--json` y los códigos de salida no cambian.
 
 ---
 
@@ -96,12 +96,12 @@ Ejecución real (`--json cleanup --model --yes`):
   "failed": [],
   "kept": [],
   "planned": [
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\cache\\models"
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache\\models"
   ],
   "preserved": [],
   "reason": null,
   "removed": [
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\cache\\models"
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache\\models"
   ],
   "schema_version": "7",
   "stages": [
@@ -130,12 +130,12 @@ Simulación (`--json cleanup --all --dry-run`): `status` es `planned`, `removed`
   "failed": [],
   "kept": [],
   "planned": [
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\cache\\models",
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\cache\\tmp",
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\data",
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\cache",
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\.ai-voice-interconnector.lock",
-    "%LOCALAPPDATA%\\ai-voice-interconnector\\.ai-voice-interconnector.gate"
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache\\models",
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache\\tmp",
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\data",
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\cache",
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\.evolutivex-voice-interconnector.lock",
+    "%LOCALAPPDATA%\\evolutivex-voice-interconnector\\.evolutivex-voice-interconnector.gate"
   ],
   "preserved": [],
   "reason": null,
@@ -193,10 +193,10 @@ Sobre `schema_version`, ver [las dos versiones de esquema](../CONTRACT.md#las-do
 ## Ejemplos
 
 ```bash
-ai-voice-interconnector cleanup --model               # libera los modelos; reintentable con setup
-ai-voice-interconnector cleanup --all --dry-run       # lista el plan, no borra y no deja el bloqueo
-ai-voice-interconnector cleanup --voices --yes        # omite la confirmación ( -y alias )
-ai-voice-interconnector --json cleanup --model --dry-run
+evolutivex-voice-interconnector cleanup --model               # libera los modelos; reintentable con setup
+evolutivex-voice-interconnector cleanup --all --dry-run       # lista el plan, no borra y no deja el bloqueo
+evolutivex-voice-interconnector cleanup --voices --yes        # omite la confirmación ( -y alias )
+evolutivex-voice-interconnector --json cleanup --model --dry-run
 ```
 
 ---
@@ -213,11 +213,11 @@ En la ejecución real, la cabecera, el plan y la pregunta van por stderr; las et
 Limpieza · voces
 
 Se borrarán 3 rutas, 12,3 KB en total:
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
   [1/2] ✓ Daemon detenido        0,5 s
-        ⚠ El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con `ai-voice-interconnector daemon start`.
+        ⚠ El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con `evolutivex-voice-interconnector daemon start`.
   [2/2] ✓ Datos borrados         0,0 s
 ──────────────────────────────────────────────────
 ✓ Limpieza completada en 0,5 s · 3 rutas borradas
@@ -229,7 +229,7 @@ Se borrarán 3 rutas, 12,3 KB en total:
 Limpieza · voces
 
 Se borrará 1 ruta, 4,1 KB en total:
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra (4,1 KB)
 ✓ Limpieza completada en 0,0 s · 1 ruta borrada
 ```
 
@@ -239,7 +239,7 @@ Se borrará 1 ruta, 4,1 KB en total:
 Limpieza · modelos
 
 Se borrará 1 ruta, 6,7 GB en total:
-  modelos: %LOCALAPPDATA%\ai-voice-interconnector\cache\models (6,7 GB)
+  modelos: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models (6,7 GB)
 ✓ Limpieza completada en 0,6 s · 1 ruta borrada
 ```
 
@@ -249,11 +249,11 @@ Se borrará 1 ruta, 6,7 GB en total:
 Limpieza · todo · simulación
 
 Se borrarán 3 rutas, 6,7 GB en total:
-  modelos: %LOCALAPPDATA%\ai-voice-interconnector\cache\models (6,7 GB)
-  temporales: %LOCALAPPDATA%\ai-voice-interconnector\cache\tmp (0 B)
-  datos de usuario: %LOCALAPPDATA%\ai-voice-interconnector\data (106,6 KB)
-  bloqueo: %LOCALAPPDATA%\ai-voice-interconnector\.ai-voice-interconnector.lock
-  bloqueo: %LOCALAPPDATA%\ai-voice-interconnector\.ai-voice-interconnector.gate
+  modelos: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models (6,7 GB)
+  temporales: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\tmp (0 B)
+  datos de usuario: %LOCALAPPDATA%\evolutivex-voice-interconnector\data (106,6 KB)
+  bloqueo: %LOCALAPPDATA%\evolutivex-voice-interconnector\.evolutivex-voice-interconnector.lock
+  bloqueo: %LOCALAPPDATA%\evolutivex-voice-interconnector\.evolutivex-voice-interconnector.gate
 ✓ Simulación completada · no se ha borrado nada
 ```
 
@@ -265,9 +265,9 @@ Con `--json` el envelope de la simulación es el del «Contrato JSON», con `rem
 Limpieza · voces
 
 Se borrarán 3 rutas, 12,3 KB en total:
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
 ¿Borrar lo indicado? [s/N] n
 ──────────────────────────────────────────────────
 Cancelado; no se ha borrado nada.
@@ -293,11 +293,11 @@ y stderr lleva la cabecera, el plan, el error y su solución:
 Limpieza · voces
 
 Se borrarán 3 rutas, 12,3 KB en total:
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
-  voces: %LOCALAPPDATA%\ai-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-daemon (4,1 KB)
+  voces: %LOCALAPPDATA%\evolutivex-voice-interconnector\data\voices\muestra-limpia (4,1 KB)
 Error: Esta orden necesita tu confirmación, pero no hay una terminal para preguntarte.
-Solución: Repite la orden con `--yes` para confirmarla: `ai-voice-interconnector --json cleanup --voices --yes`.
+Solución: Repite la orden con `--yes` para confirmarla: `evolutivex-voice-interconnector --json cleanup --voices --yes`.
 ```
 
 Cancelar la confirmación en la terminal escribe el separador y `Cancelado; no se ha borrado nada.` **por stderr y una sola vez**, y sale con 0; con `--json`, stdout lleva el envelope `cancelled`. Con `--json`, stderr es el mismo que sin él y stdout lleva **solo** el envelope.

@@ -7,7 +7,7 @@
 //! Servidor falso de releases. Lo declaran las pruebas de `self update` con
 //! `#[path = "support/release_server.rs"] mod release_server;`.
 //!
-//! El `self update` resuelve y descarga contra `AVI_DOWNLOAD_BASE_URL` cuando está
+//! El `self update` resuelve y descarga contra `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL` cuando está
 //! definida (`update_resolve::download_base_url`), y si no contra el GitHub real. Este
 //! servidor sustituye al GitHub real en las pruebas: sirve la página `releases/latest`
 //! con su redirección al tag, la API de respaldo, el archivo de cada target (nombre de
@@ -108,7 +108,7 @@ impl FakeReleaseServer {
     #[allow(dead_code)]
     pub fn seed_download_base(&self) {
         std::env::set_var(
-            avi_lifecycle::update_resolve::DOWNLOAD_BASE_ENV,
+            evolutivex_voice_interconnector_lifecycle::update_resolve::DOWNLOAD_BASE_ENV,
             &self.base_url,
         );
     }
@@ -116,7 +116,9 @@ impl FakeReleaseServer {
     /// Retira la URL del entorno tras la prueba lifecycle.
     #[allow(dead_code)]
     pub fn clear_download_base() {
-        std::env::remove_var(avi_lifecycle::update_resolve::DOWNLOAD_BASE_ENV);
+        std::env::remove_var(
+            evolutivex_voice_interconnector_lifecycle::update_resolve::DOWNLOAD_BASE_ENV,
+        );
     }
 
     /// A partir de ahora sirve el archivo manipulado con las sumas buenas: la
@@ -250,21 +252,28 @@ fn release_response(
     if path == format!("/releases/download/v{version}/SHA256SUMS.txt") {
         locked.sums_downloads += 1;
         let mut lines = String::new();
-        for triple in avi_lifecycle::target::SUPPORTED_TARGETS {
-            let asset = avi_lifecycle::target::release_asset_name(triple, &version)
-                .expect("el target soportado tiene archivo");
+        for triple in evolutivex_voice_interconnector_lifecycle::target::SUPPORTED_TARGETS {
+            let asset = evolutivex_voice_interconnector_lifecycle::target::release_asset_name(
+                triple, &version,
+            )
+            .expect("el target soportado tiene archivo");
             let bytes = release_bundle(&mut locked, triple, &version);
-            lines.push_str(&format!("{}  {asset}\n", avi_store::sha256_hex(&bytes)));
+            lines.push_str(&format!(
+                "{}  {asset}\n",
+                evolutivex_voice_interconnector_store::sha256_hex(&bytes)
+            ));
         }
         return (200, "OK", Vec::new(), lines.into_bytes());
     }
     if let Some(asset) = path.strip_prefix(&format!("/releases/download/v{version}/")) {
-        let triple = avi_lifecycle::target::SUPPORTED_TARGETS
+        let triple = evolutivex_voice_interconnector_lifecycle::target::SUPPORTED_TARGETS
             .iter()
             .find(|triple| {
-                avi_lifecycle::target::release_asset_name(triple, &version)
-                    .map(|name| name == *asset)
-                    .unwrap_or(false)
+                evolutivex_voice_interconnector_lifecycle::target::release_asset_name(
+                    triple, &version,
+                )
+                .map(|name| name == *asset)
+                .unwrap_or(false)
             });
         if let Some(triple) = triple {
             locked.asset_downloads += 1;
@@ -289,16 +298,18 @@ fn json_header() -> (String, String) {
 /// El guion solo ejecuta en Unix; en Windows la comprobación de arranque la cubre el
 /// señuelo de `binary_incompatible`, como en las pruebas de `update_fetch`.
 fn release_bundle(state: &mut ReleaseState, triple: &str, version: &str) -> Vec<u8> {
-    let asset = avi_lifecycle::target::release_asset_name(triple, version)
-        .expect("el target soportado tiene archivo");
+    let asset =
+        evolutivex_voice_interconnector_lifecycle::target::release_asset_name(triple, version)
+            .expect("el target soportado tiene archivo");
     if let Some(bytes) = state.bundles.get(&asset) {
         return bytes.clone();
     }
-    let section = avi_lifecycle::manifest::target_section(triple).expect("el target tiene sección");
+    let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(triple)
+        .expect("el target tiene sección");
     let mut files = Vec::new();
     for name in &section.required {
         let content = if *name == section.executable {
-            format!("#!/bin/sh\necho \"ai-voice-interconnector {version}\"\n")
+            format!("#!/bin/sh\necho \"evolutivex-voice-interconnector {version}\"\n")
         } else {
             format!("contenido de {name}\n")
         };

@@ -155,8 +155,8 @@ function Initialize-Run {
     if ([string]::IsNullOrWhiteSpace($env:TEMP) -or [string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'Faltan TEMP o LOCALAPPDATA.' }
 
     $script:Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..\..')).Path
-    if($env:AVI_NO_SETUP){throw 'BLOCKED: AVI_NO_SETUP ya está definido externamente; no se continúa con entorno de bootstrap ambiguo.'}
-    foreach($variable in @('AVI_INSTALL_DIR','AVI_BIN_DIR','AVI_DATA_DIR','AVI_CACHE_DIR','HF_HUB_CACHE','HF_HOME','AVI_DAEMON_PORT','AVI_DOWNLOAD_BASE_URL','AVI_VERSION','AVI_YES','AVI_NO_MODIFY_PATH','QWEN3_TTS_BIN','QWEN3_TTS_BASE_MODEL_DIR')){if([Environment]::GetEnvironmentVariable($variable)){throw "BLOCKED: $variable altera versión, rutas, motor, confirmación automática o transporte de esta corrida."}}
+    if($env:EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP){throw 'BLOCKED: EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP ya está definido externamente; no se continúa con entorno de bootstrap ambiguo.'}
+    foreach($variable in @('EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR','EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR','EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR','EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR','HF_HUB_CACHE','HF_HOME','EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT','EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL','EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION','EVOLUTIVEX_VOICE_INTERCONNECTOR_YES','EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH','EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN','EVOLUTIVEX_VOICE_INTERCONNECTOR_VOICE_MODEL_DIR')){if([Environment]::GetEnvironmentVariable($variable)){throw "BLOCKED: $variable altera versión, rutas, motor, confirmación automática o transporte de esta corrida."}}
     foreach ($relative in @('SKILL.md', 'src\main.rs', 'Cargo.toml', 'tests\golden\cli_version.json', 'assets\audios\Speech Sampler.wav', 'crates\stt\tests\assets\parakeet_sample_16k.wav', 'packaging\bootstrap\install.ps1')) {
         $path = if ($relative -eq 'SKILL.md') { Join-Path $PSScriptRoot "..\$relative" } else { Join-Path $script:Root $relative }
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Falta la entrada requerida: $path" }
@@ -166,7 +166,7 @@ function Initialize-Run {
     $cargoVersion = [regex]::Match($toml, '(?m)^version\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"').Groups[1].Value
     Assert-True ($cargoVersion -eq $script:Version) 'Cargo.toml y src/main.rs difieren en versión.'
     $fixture = Get-Content -LiteralPath (Join-Path $script:Root 'tests\golden\cli_version.json') -Raw | ConvertFrom-Json -ErrorAction Stop
-    Assert-True ($fixture.version -eq $script:Version -and $fixture.name -eq 'ai-voice-interconnector') 'La versión fuente no coincide con la fixture CLI.'
+    Assert-True ($fixture.version -eq $script:Version -and $fixture.name -eq 'evolutivex-voice-interconnector') 'La versión fuente no coincide con la fixture CLI.'
     # Las fixtures son la única fuente de los contratos del producto en este ejecutor; 02-source-gate las compara con el código antes de cualquier borrado.
     $schemaProperty=$fixture.PSObject.Properties['schema_version']
     if(!$schemaProperty -or $schemaProperty.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($schemaProperty.Value)){throw 'BLOCKED: tests/golden/cli_version.json no define schema_version como texto.'}
@@ -189,8 +189,8 @@ function Initialize-Run {
     if(!(Get-Command cargo -ErrorAction SilentlyContinue)){throw 'BLOCKED: cargo no está disponible para ejecutar el gate Rust actual.'}
     $releaseTag=(& git -C $script:Root describe --tags --abbrev=0 2>$null).Trim()
     if($LASTEXITCODE -ne 0 -or $releaseTag -ne "v$script:Version"){throw 'BLOCKED: tag actual, VERSION fuente y fixture deben coincidir antes de cualquier acción.'}
-    $script:ProgramDir = Join-Path $env:LOCALAPPDATA 'Programs\ai-voice-interconnector'
-    $script:Bin = Join-Path $script:ProgramDir 'ai-voice-interconnector.exe'
+    $script:ProgramDir = Join-Path $env:LOCALAPPDATA 'Programs\evolutivex-voice-interconnector'
+    $script:Bin = Join-Path $script:ProgramDir 'evolutivex-voice-interconnector.exe'
 
     $base = Join-Path $script:Root 'target\e2e-evidence'
     [void](New-Item -ItemType Directory -Path $base -Force)
@@ -198,7 +198,7 @@ function Initialize-Run {
     [void](New-Item -ItemType Directory -Path $runPath)
     $script:Run = $runPath
     $runFull=[IO.Path]::GetFullPath($script:Run)
-    foreach($forbidden in @($script:ProgramDir,(Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector'),(Join-Path $env:LOCALAPPDATA 'Programs'))){$full=[IO.Path]::GetFullPath($forbidden).TrimEnd('\');if($runFull.Equals($full,[StringComparison]::OrdinalIgnoreCase)-or $runFull.StartsWith($full+'\',[StringComparison]::OrdinalIgnoreCase)){throw "La carpeta de evidencia se solapa con raíces de usuario/producto: $full"}}
+    foreach($forbidden in @($script:ProgramDir,(Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector'),(Join-Path $env:LOCALAPPDATA 'Programs'))){$full=[IO.Path]::GetFullPath($forbidden).TrimEnd('\');if($runFull.Equals($full,[StringComparison]::OrdinalIgnoreCase)-or $runFull.StartsWith($full+'\',[StringComparison]::OrdinalIgnoreCase)){throw "La carpeta de evidencia se solapa con raíces de usuario/producto: $full"}}
     $preflightWatch.Stop()
     Set-Step 'preflight' 'PASS' 'Host, prerequisitos, fuentes y sintaxis AST validados.' -Command 'Initialize-Run + Parser::ParseFile' -Payload @{host=$env:OS;architecture='x64';powershell=$PSVersionTable.PSVersion.ToString();source_version=$script:Version;modules_repaired=$modulesRepaired} -Evidence @($PSCommandPath) -DurationMs $preflightWatch.ElapsedMilliseconds
     Write-Result 'INFO' "Evidencia: $runPath"
@@ -255,7 +255,7 @@ function Stop-OwnedProcessTree {
 function Protect-LogText {
     param([string]$Text)
     $protected=$Text
-    foreach($name in @('GH_TOKEN','GITHUB_TOKEN','AVI_TOKEN','HF_TOKEN','HUGGINGFACE_TOKEN','AVI_PASSWORD')){$value=[Environment]::GetEnvironmentVariable($name);if($value){$protected=$protected.Replace($value,'[REDACTED]')}}
+    foreach($name in @('GH_TOKEN','GITHUB_TOKEN','EVOLUTIVEX_VOICE_INTERCONNECTOR_TOKEN','HF_TOKEN','HUGGINGFACE_TOKEN','EVOLUTIVEX_VOICE_INTERCONNECTOR_PASSWORD')){$value=[Environment]::GetEnvironmentVariable($name);if($value){$protected=$protected.Replace($value,'[REDACTED]')}}
     return $protected
 }
 
@@ -444,12 +444,12 @@ function Invoke-WhereCheck {
     $powershell = Join-Path $PSHOME $(if ($PSVersionTable.PSVersion.Major -ge 6) { 'pwsh.exe' } else { 'powershell.exe' })
     $scriptText = if ($ExpectPresent) {
         if ($AllowPreSetup) {
-            '$p = (where.exe ai-voice-interconnector 2>$null); if ($LASTEXITCODE -ne 0 -or -not ($p -contains ''{0}'')) {{ exit 10 }}; $version = (& ''{0}'' version --json | ConvertFrom-Json -ErrorAction Stop); if ($LASTEXITCODE -ne 0 -or $version.version -ne ''{1}'' -or $version.schema_version -ne ''{2}'') {{ exit 12 }}; exit 0' -f $script:Bin.Replace("'", "''"),$script:Version,$script:CliSchema
+            '$p = (where.exe evolutivex-voice-interconnector 2>$null); if ($LASTEXITCODE -ne 0 -or -not ($p -contains ''{0}'')) {{ exit 10 }}; $version = (& ''{0}'' version --json | ConvertFrom-Json -ErrorAction Stop); if ($LASTEXITCODE -ne 0 -or $version.version -ne ''{1}'' -or $version.schema_version -ne ''{2}'') {{ exit 12 }}; exit 0' -f $script:Bin.Replace("'", "''"),$script:Version,$script:CliSchema
         } else {
-            '$p = (where.exe ai-voice-interconnector 2>$null); if ($LASTEXITCODE -ne 0 -or -not ($p -contains ''{0}'')) {{ exit 10 }}; $version = (& ''{0}'' version --json | ConvertFrom-Json -ErrorAction Stop); if ($LASTEXITCODE -ne 0 -or $version.version -ne ''{1}'' -or $version.schema_version -ne ''{2}'') {{ exit 12 }}; & ''{0}'' doctor --json; exit $LASTEXITCODE' -f $script:Bin.Replace("'", "''"),$script:Version,$script:CliSchema
+            '$p = (where.exe evolutivex-voice-interconnector 2>$null); if ($LASTEXITCODE -ne 0 -or -not ($p -contains ''{0}'')) {{ exit 10 }}; $version = (& ''{0}'' version --json | ConvertFrom-Json -ErrorAction Stop); if ($LASTEXITCODE -ne 0 -or $version.version -ne ''{1}'' -or $version.schema_version -ne ''{2}'') {{ exit 12 }}; & ''{0}'' doctor --json; exit $LASTEXITCODE' -f $script:Bin.Replace("'", "''"),$script:Version,$script:CliSchema
         }
     } else {
-        'where.exe ai-voice-interconnector *> $null; if ($LASTEXITCODE -eq 1) { exit 0 } else { exit 11 }'
+        'where.exe evolutivex-voice-interconnector *> $null; if ($LASTEXITCODE -eq 1) { exit 0 } else { exit 11 }'
     }
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($scriptText))
     $result = Invoke-LoggedProcess -FilePath $powershell -ArgumentList @('-NoProfile','-NonInteractive','-EncodedCommand',$encoded) -Name ('where-' + [guid]::NewGuid().ToString('N')) -TimeoutMs 30000 -PersistedPath
@@ -480,7 +480,7 @@ function Get-RegisteredRoots {
     $receipt = Get-Content -LiteralPath $receiptPath -Raw | ConvertFrom-Json -ErrorAction Stop
     # Solo se exige la forma de los campos que este ejecutor consume; el número de esquema lo valida doctor.
     foreach($key in @('app','install_dir','version')){$property=$receipt.PSObject.Properties[$key];if(!$property -or $property.Value -isnot [string] -or [string]::IsNullOrWhiteSpace($property.Value)){throw ('Receipt no define {0} como texto.' -f $key)}}
-    Assert-True ($receipt.app -eq 'ai-voice-interconnector') 'Receipt de una app no reconocida.'
+    Assert-True ($receipt.app -eq 'evolutivex-voice-interconnector') 'Receipt de una app no reconocida.'
     Assert-True ($receipt.install_dir -eq $script:ProgramDir) 'Receipt no es propietario del directorio esperado.'
     $roots=$receipt.PSObject.Properties['roots']
     if(!$roots -or $roots.Value -isnot [pscustomobject]){throw 'Receipt no define roots como objeto.'}
@@ -491,9 +491,9 @@ function Get-RegisteredRoots {
 }
 
 function Get-ReleaseInfo {
-    $uri = 'https://api.github.com/repos/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/tags/v{0}' -f $script:Version
-    $release = Invoke-RestMethod -Uri $uri -Headers @{ 'User-Agent'='avi-windows-e2e' } -TimeoutSec 30
-    $expected = @(('ai-voice-interconnector-{0}-x86_64-windows.zip' -f $script:Version), ('ai-voice-interconnector-{0}-x86_64-linux.tar.gz' -f $script:Version), ('ai-voice-interconnector-{0}-arm64-linux.tar.gz' -f $script:Version), ('ai-voice-interconnector-{0}-arm64-macos.tar.gz' -f $script:Version), 'install.sh', 'install.ps1', 'SHA256SUMS.txt')
+    $uri = 'https://api.github.com/repos/EvolutiveX/Voice-InterConnector/releases/tags/v{0}' -f $script:Version
+    $release = Invoke-RestMethod -Uri $uri -Headers @{ 'User-Agent'='evolutivex-voice-interconnector-windows-e2e' } -TimeoutSec 30
+    $expected = @(('evolutivex-voice-interconnector-{0}-x86_64-windows.zip' -f $script:Version), ('evolutivex-voice-interconnector-{0}-x86_64-linux.tar.gz' -f $script:Version), ('evolutivex-voice-interconnector-{0}-arm64-linux.tar.gz' -f $script:Version), ('evolutivex-voice-interconnector-{0}-arm64-macos.tar.gz' -f $script:Version), 'install.sh', 'install.ps1', 'SHA256SUMS.txt')
     $names = @($release.assets | ForEach-Object name)
     foreach ($name in $expected) { if($names -notcontains $name){throw ('Falta asset publicado: {0}' -f $name)} }
     Assert-True ($release.draft -eq $false -and $release.prerelease -eq $false) 'El release consultado no es estable/publicado.'
@@ -522,7 +522,7 @@ function Get-DryRunTargets {
             $allowed=@($script:ProgramDir,$script:DataDir,$script:CacheDir)|Where-Object{$_}
             $owned=$false
             foreach($root in $allowed){$rootFull=[IO.Path]::GetFullPath([string]$root).TrimEnd('\');if($full.Equals($rootFull,[StringComparison]::OrdinalIgnoreCase)-or $full.StartsWith($rootFull+'\',[StringComparison]::OrdinalIgnoreCase)){$owned=$true;break}}
-            $container=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector')).TrimEnd('\')
+            $container=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector')).TrimEnd('\')
             if(!$owned -and $full.Equals($container,[StringComparison]::OrdinalIgnoreCase) -and @($script:DataDir,$script:CacheDir|Where-Object{[IO.Path]::GetFullPath($_).StartsWith($container+'\',[StringComparison]::OrdinalIgnoreCase)}).Count -eq 2){$owned=$true}
             if(!$owned){throw ('BLOCKED: dry-run anunció destino fuera de raíces de propiedad: {0}' -f $full)}
         }
@@ -562,13 +562,13 @@ function Assert-TargetSetsEqual {
 # miden su unión. Un archivo que no se puede identificar es un error, no una estimación.
 function Get-DirectorySize {
     param([string[]]$Path)
-    if(-not ('AviE2E.FileIdentity' -as [type])){
+    if(-not ('EvolutiveXVoiceInterConnectorE2E.FileIdentity' -as [type])){
         Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
-namespace AviE2E {
+namespace EvolutiveXVoiceInterConnectorE2E {
     public static class FileIdentity {
         [StructLayout(LayoutKind.Sequential)]
         struct Info {
@@ -606,7 +606,7 @@ namespace AviE2E {
             $item=$stack.Pop()
             if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
             if($item -is [IO.DirectoryInfo]){foreach($child in $item.EnumerateFileSystemInfos()){$stack.Push($child)};continue}
-            if($seen.Add([AviE2E.FileIdentity]::Of($item.FullName))){$total+=$item.Length}
+            if($seen.Add([EvolutiveXVoiceInterConnectorE2E.FileIdentity]::Of($item.FullName))){$total+=$item.Length}
         }
     }
     return $total
@@ -640,7 +640,7 @@ function Start-ManagedDaemon {
     $script:DaemonOwned = $true
     $script:DaemonPid = [int]$start.Payload.pid
     $process=Get-Process -Id $script:DaemonPid -ErrorAction Stop
-    Assert-True ($process.ProcessName -eq 'ai-voice-interconnector') 'PID reportado no pertenece al ejecutable daemon esperado.'
+    Assert-True ($process.ProcessName -eq 'evolutivex-voice-interconnector') 'PID reportado no pertenece al ejecutable daemon esperado.'
     $processPath=(Get-CimInstance Win32_Process -Filter ('ProcessId={0}' -f $script:DaemonPid) -ErrorAction Stop).ExecutablePath
     Assert-True ([IO.Path]::GetFullPath($processPath) -ieq [IO.Path]::GetFullPath($script:Bin)) 'PID daemon resuelve a un ejecutable ajeno al bundle instalado.'
     $script:DaemonOwned=$true
@@ -656,7 +656,7 @@ function Start-ManagedDaemon {
         if ([DateTime]::UtcNow -ge $deadline) { throw 'Daemon no alcanzó warm dentro de 3 minutos.' }
         Start-Sleep -Milliseconds 500
     } while ($true)
-    $port = if ($env:AVI_DAEMON_PORT) { [int]$env:AVI_DAEMON_PORT } else { 8765 }
+    $port = if ($env:EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT) { [int]$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT } else { 8765 }
     $healthUri = 'http://127.0.0.1:{0}/health' -f $port
     try { $health = Invoke-RestMethod -Uri $healthUri -TimeoutSec 5 } catch { throw ('Health del daemon no disponible: {0}' -f $_.Exception.Message) }
     Assert-True ($health.status -eq 'ready' -and $health.warm -eq 'warm') 'Health del daemon no confirma estado listo.'
@@ -765,8 +765,8 @@ function Get-VoiceQvoice {
 }
 
 function Run-E2E {
-    $script:DataDir=Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector\data'
-    $script:CacheDir=Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector\cache'
+    $script:DataDir=Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector\data'
+    $script:CacheDir=Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector\cache'
     $script:ModelsDir=Join-Path $script:CacheDir 'models'
     $script:Reference=(Resolve-Path -LiteralPath (Join-Path $script:Root 'assets\audios\Speech Sampler.wav')).Path
     $sttSample=(Resolve-Path -LiteralPath (Join-Path $script:Root 'crates\stt\tests\assets\parakeet_sample_16k.wav')).Path
@@ -780,7 +780,7 @@ function Run-E2E {
         $checksums=$script:Release.assets|Where-Object name -eq 'SHA256SUMS.txt'|Select-Object -First 1
         $checksumText=Invoke-RestMethod -Uri $checksums.browser_download_url -TimeoutSec 30
         $checksumFile=Join-Path $script:Run 'SHA256SUMS.txt';Set-Content -LiteralPath $checksumFile -Value $checksumText -Encoding UTF8
-        $winAsset='ai-voice-interconnector-{0}-x86_64-windows.zip' -f $script:Version
+        $winAsset='evolutivex-voice-interconnector-{0}-x86_64-windows.zip' -f $script:Version
         $hashPattern='(?m)^([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($winAsset) + '$'
         $hashMatch=[regex]::Match([string]$checksumText,$hashPattern)
         Assert-True ($hashMatch.Success) 'SHA256SUMS del release no contiene el asset Windows esperado.'
@@ -800,10 +800,10 @@ function Run-E2E {
         # La instalación previa puede venir de una release anterior: un receipt cuya propiedad no se puede establecer es una precondición insegura, no un fallo del producto.
         try{$registered=Get-RegisteredRoots -AllowMissing}catch{throw ('BLOCKED: receipt de la instalación previa no utilizable: {0}' -f $_.Exception.Message)}
         $programDir=Split-Path -Parent $script:Bin
-        $dataDir=Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector\data'; $cacheRoot=Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector\cache'
-        foreach($variable in @('AVI_DATA_DIR','AVI_CACHE_DIR','HF_HUB_CACHE','HF_HOME')){if([Environment]::GetEnvironmentVariable($variable)){throw ('BLOCKED: {0} modifica el alcance de las raíces del receipt; no se continuará con rutas ambiguas.' -f $variable)}}
+        $dataDir=Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector\data'; $cacheRoot=Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector\cache'
+        foreach($variable in @('EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR','EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR','HF_HUB_CACHE','HF_HOME')){if([Environment]::GetEnvironmentVariable($variable)){throw ('BLOCKED: {0} modifica el alcance de las raíces del receipt; no se continuará con rutas ambiguas.' -f $variable)}}
         if($registered){$programDir=[string]$registered.install_dir;$dataDir=[string]$registered.roots.data_dir;$cacheRoot=[string]$registered.roots.cache_dir;$script:DataDir=$dataDir;$script:CacheDir=$cacheRoot}
-        $ownedPaths=@($programDir,$dataDir,$cacheRoot,(Join-Path $cacheRoot 'tmp'),(Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector\scratch'),(Join-Path $env:LOCALAPPDATA 'Programs\.ai-voice-interconnector-staging-*'),(Join-Path $programDir '.old-*'))
+        $ownedPaths=@($programDir,$dataDir,$cacheRoot,(Join-Path $cacheRoot 'tmp'),(Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector\scratch'),(Join-Path $env:LOCALAPPDATA 'Programs\.evolutivex-voice-interconnector-staging-*'),(Join-Path $programDir '.old-*'))
         $existingPaths=@()
         foreach($candidate in $ownedPaths){if($candidate.Contains('*')){$existingPaths+=@(Get-Item -Path $candidate -Force -ErrorAction SilentlyContinue|Select-Object -ExpandProperty FullName)}elseif(Test-Path -LiteralPath $candidate){$existingPaths+=$candidate}}
         $ownedPaths=@($existingPaths|Select-Object -Unique)
@@ -829,7 +829,7 @@ function Run-E2E {
             if($targets|Where-Object{$_ -match '(?i)huggingface|\.cache[\\/]huggingface'}){throw 'BLOCKED: el dry-run incluiría caché Hugging Face compartida.'}
             $ownershipRoots=@($registered.install_dir,$registered.roots.data_dir,$registered.roots.cache_dir)|ForEach-Object{[IO.Path]::GetFullPath([string]$_).TrimEnd('\')}
             if(!$registered.path_integration.modify_path -and $matchingPath.Count){throw 'BLOCKED: PATH contiene la ruta instalada pero el receipt no registra esa integración.'}
-            $container=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector')).TrimEnd('\')
+            $container=[IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'evolutivex-voice-interconnector')).TrimEnd('\')
             foreach($target in $targets){$full=[IO.Path]::GetFullPath($target);$owned=$false;foreach($root in $ownershipRoots){if($full.Equals($root,[StringComparison]::OrdinalIgnoreCase)-or $full.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){$owned=$true;break}};if(!$owned -and $full.Equals($container,[StringComparison]::OrdinalIgnoreCase) -and @($dataDir,$cacheRoot|Where-Object{[IO.Path]::GetFullPath($_).StartsWith($container+'\',[StringComparison]::OrdinalIgnoreCase)}).Count -eq 2){$owned=$true};if(!$owned){throw ('BLOCKED: dry-run anunció destino fuera de raíces registradas: {0}' -f $full)}}
             if(($residue.Count -or $matchingPath.Count) -and !$targets.Count){throw 'BLOCKED: los dry-runs no enumeraron destinos; sin ejecución destructiva.'}
             foreach($path in $residue){$fullResidue=[IO.Path]::GetFullPath($path).TrimEnd('\');$covered=@($targets|Where-Object{$fullTarget=[IO.Path]::GetFullPath($_).TrimEnd('\');$fullResidue.Equals($fullTarget,[StringComparison]::OrdinalIgnoreCase)-or $fullResidue.StartsWith($fullTarget+'\',[StringComparison]::OrdinalIgnoreCase)});if(!$covered.Count){throw ('BLOCKED: residuo inventariado no cubierto por un destino oficial: {0}' -f $path)}}
@@ -920,13 +920,13 @@ function Run-E2E {
 
     Invoke-Step '04-bootstrap' {
         if(Test-Path -LiteralPath $script:Bin){throw '03-cleanup no dejó la instalación ausente; no se sobrescribe.'}
-        $uri='https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/download/v{0}/install.ps1' -f $script:Version
+        $uri='https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v{0}/install.ps1' -f $script:Version
         $bootstrap=Invoke-RestMethod -Uri $uri -TimeoutSec 60
         $bootstrapPath = Join-Path $script:Run 'published-install.ps1'
         $bootstrap | Set-Content -LiteralPath $bootstrapPath -Encoding UTF8
         $hostExe = Join-Path $PSHOME $(if ($PSVersionTable.PSVersion.Major -ge 6) { 'pwsh.exe' } else { 'powershell.exe' })
         # Sin -PersistedPath a propósito: el hijo conserva el entorno heredado para ejercitar la defensa propia del instalador publicado ante un PSModulePath contaminado.
-        $result = Invoke-LoggedProcess -FilePath $hostExe -ArgumentList @('-NoProfile','-NonInteractive','-File',$bootstrapPath) -Name 'published-bootstrap' -TimeoutMs 600000 -Environment @{AVI_NO_SETUP='1'} -SanitizeOutput:$false
+        $result = Invoke-LoggedProcess -FilePath $hostExe -ArgumentList @('-NoProfile','-NonInteractive','-File',$bootstrapPath) -Name 'published-bootstrap' -TimeoutMs 600000 -Environment @{EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP='1'} -SanitizeOutput:$false
         Assert-True ($result.ExitCode -eq 0) 'Bootstrap publicado falló.'
         $receipt=Get-RegisteredRoots;Assert-True ($receipt.version -eq $script:Version) 'Versión del receipt no coincide.'
         $entries=@(Get-PathEntries|Where-Object{$_.TrimEnd('\') -ieq $script:ProgramDir.TrimEnd('\')});Assert-True ($entries.Count -eq 1) 'HKCU PATH no tiene exactamente una entrada.'
@@ -935,8 +935,8 @@ function Run-E2E {
         Assert-True ($version.Payload.schema_version -eq $script:CliSchema) ('El envelope de version no usa el esquema vigente {0}.' -f $script:CliSchema)
         $bootstrapLog=Get-Content -LiteralPath $result.StdoutPath -Raw
         Assert-True ($bootstrapLog -match '(?i)checksum verificado\.') 'Bootstrap no registra la verificación de checksum del bundle.'
-        $zipAsset='ai-voice-interconnector-{0}-x86_64-windows.zip' -f $script:Version
-        $zipUri='https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/releases/download/v{0}/{1}' -f $script:Version,$zipAsset
+        $zipAsset='evolutivex-voice-interconnector-{0}-x86_64-windows.zip' -f $script:Version
+        $zipUri='https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v{0}/{1}' -f $script:Version,$zipAsset
         $zipPath=Join-Path $script:Run $zipAsset
         $zipMetadata=$script:Release.assets|Where-Object name -eq $zipAsset|Select-Object -First 1
         Assert-True ($zipMetadata -and [long]$zipMetadata.size -gt 0) 'Metadata del ZIP publicado no incluye tamaño válido.'

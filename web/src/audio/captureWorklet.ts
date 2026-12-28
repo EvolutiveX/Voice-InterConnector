@@ -1,4 +1,4 @@
-// Código del procesador de captura (`avi-capture`) como cadena: se carga por
+// Código del procesador de captura (`capture`) como cadena: se carga por
 // Blob, así que no puede importar módulos. Las pruebas ejecutan esta misma
 // cadena con un ámbito de audio simulado.
 //
@@ -10,7 +10,7 @@
 // ámbito.
 
 export const WORKLET_SOURCE = `
-class AviCaptureProcessor extends AudioWorkletProcessor {
+class CaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.blockFrames = Math.max(1, Math.round(sampleRate * 0.02));
@@ -93,5 +93,5 @@ class AviCaptureProcessor extends AudioWorkletProcessor {
   }
 }
 
-registerProcessor('avi-capture', AviCaptureProcessor);
+registerProcessor('capture', CaptureProcessor);
 `;

@@ -19,7 +19,7 @@
 //!
 //! **Dónde queda `HF_XET_CACHE`.** Toda la provisión pasa por
 //! `ModelStore::new()`, que es quien la fija al subdirectorio `xet` de la raíz de
-//! modelos exclusiva antes de construir el cliente (`avi-store`).
+//! modelos exclusiva antes de construir el cliente (`evolutivex-voice-interconnector-store`).
 //!
 //! **`--force-update` repara sin borrar antes.** Vuelve a descargar cada modelo de
 //! la selección sobre la copia existente: cada fichero se escribe aparte y solo
@@ -32,12 +32,12 @@ use crate::progress::{
     bytes_per_second, download_detail, ModelTransfer, SpeedWindow, DOWNLOAD_SPEED_WINDOW,
 };
 use crate::LifecycleError;
-use avi_shared::paths::ModelPin;
-use avi_store::TransferObserver;
-use avi_term::download::{DownloadModel, DownloadSample};
-use avi_term::progress::PhaseProgress;
-use avi_term::report::{PhaseSpec, Pipeline};
-use avi_term::stage;
+use evolutivex_voice_interconnector_shared::paths::ModelPin;
+use evolutivex_voice_interconnector_store::TransferObserver;
+use evolutivex_voice_interconnector_term::download::{DownloadModel, DownloadSample};
+use evolutivex_voice_interconnector_term::progress::PhaseProgress;
+use evolutivex_voice_interconnector_term::report::{PhaseSpec, Pipeline};
+use evolutivex_voice_interconnector_term::stage;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -89,7 +89,7 @@ impl Pending {
 /// Repos de la selección: todos los pines de la tabla, sin excepción. Es la lista
 /// que comparten `setup`, la provisión de `self install` y `doctor`.
 pub fn selection() -> Vec<&'static str> {
-    avi_shared::paths::MODEL_REVISIONS
+    evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS
         .iter()
         .map(|pin| pin.name)
         .collect()
@@ -98,7 +98,7 @@ pub fn selection() -> Vec<&'static str> {
 /// Calcula lo pendiente contra un almacén ya construido. El almacén se pasa
 /// inyectado para que la función sea comprobable con un directorio de pruebas y no
 /// necesite red.
-pub fn pending(store: &avi_store::ModelStore) -> Pending {
+pub fn pending(store: &evolutivex_voice_interconnector_store::ModelStore) -> Pending {
     let mut out = Pending::default();
     for name in selection() {
         if !store.is_provisioned(name) {
@@ -149,7 +149,7 @@ pub fn prune_obsolete_at(models_root: &Path, exclusive: bool) -> PruneOutcome {
     if exclusive {
         prune_unpinned_repos(models_root, &mut outcome);
     }
-    for pin in avi_shared::paths::MODEL_REVISIONS {
+    for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS {
         let repo_dir = models_root.join(pin.repo_dir_name());
         let entries = match std::fs::read_dir(repo_dir.join("snapshots")) {
             Ok(entries) => entries,
@@ -229,7 +229,7 @@ fn files_under(dir: &Path) -> Vec<PathBuf> {
 /// con su carpeta de `.locks`. Deja `xet`, el resto de `.locks` y toda entrada que no
 /// empiece por `models--`.
 fn prune_unpinned_repos(models_root: &Path, outcome: &mut PruneOutcome) {
-    let pinned: Vec<String> = avi_shared::paths::MODEL_REVISIONS
+    let pinned: Vec<String> = evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS
         .iter()
         .map(|pin| pin.repo_dir_name())
         .collect();
@@ -261,7 +261,7 @@ fn prune_unpinned_repos(models_root: &Path, outcome: &mut PruneOutcome) {
 
 /// Traduce un fallo de descarga de un modelo al `reason` de contrato que
 /// corresponde a su causa real, clasificada de forma positiva por
-/// [`avi_store::classify_download_failure`].
+/// [`evolutivex_voice_interconnector_store::classify_download_failure`].
 ///
 /// - `model_unavailable` cuando Hugging Face rechaza el modelo fijado (401, 403
 ///   o 404): el repositorio, la revisión o el archivo no existe o dejó de ser
@@ -277,7 +277,7 @@ fn prune_unpinned_repos(models_root: &Path, outcome: &mut PruneOutcome) {
 /// publiquen la misma causa sin distinguir el origen del fallo.
 pub fn map_download_failure(model: &str, cause: &anyhow::Error) -> LifecycleError {
     let message = format!("{model}: {cause}");
-    let class = avi_store::classify_download_failure(cause);
+    let class = evolutivex_voice_interconnector_store::classify_download_failure(cause);
     LifecycleError::new(class.reason(), message)
 }
 
@@ -297,7 +297,7 @@ pub fn retry_advice(cause_reason: &str) -> &'static str {
             "reintentar no lo resuelve: el archivo descargado no coincide con el hash del Hub \
              y hace falta repetirlo con `setup --force-update` o revisar el pin"
         }
-        _ => "puedes reintentarlo con `ai-voice-interconnector setup`",
+        _ => "puedes reintentarlo con `evolutivex-voice-interconnector setup`",
     }
 }
 
@@ -326,7 +326,7 @@ impl Provisioner for HubProvisioner {
         force: bool,
         observer: Arc<dyn TransferObserver>,
     ) -> anyhow::Result<()> {
-        avi_store::ModelStore::ensure_downloaded(name, force, observer)
+        evolutivex_voice_interconnector_store::ModelStore::ensure_downloaded(name, force, observer)
             .await
             .map(|_| ())
     }
@@ -373,7 +373,11 @@ impl std::fmt::Display for ProvisionError {
 /// el mayor fichero presente de la selección, porque cada fichero se reescribe
 /// aparte y convive con su copia previa hasta renombrarse. No incluye el
 /// sobrecoste temporal de `xet`.
-fn required_bytes(store: &avi_store::ModelStore, pending: &[&str], force: bool) -> u64 {
+fn required_bytes(
+    store: &evolutivex_voice_interconnector_store::ModelStore,
+    pending: &[&str],
+    force: bool,
+) -> u64 {
     let mut needed = 0u64;
     let mut largest_present = 0u64;
     for name in pending {
@@ -409,7 +413,7 @@ fn required_bytes(store: &avi_store::ModelStore, pending: &[&str], force: bool) 
 /// recorrido una etapa `downloading` por cada modelo pendiente y sus nombres
 /// como elementos.
 pub async fn provision(
-    store: &avi_store::ModelStore,
+    store: &evolutivex_voice_interconnector_store::ModelStore,
     provisioner: &impl Provisioner,
     progress: &PhaseProgress,
     force: bool,
@@ -560,7 +564,7 @@ impl Default for Outcome {
 /// comando de uso retiene el bloqueo, y con `daemon_stop_failed` si el daemon no
 /// se detiene; en ambos casos antes de descargar nada.
 pub async fn run(
-    store: &avi_store::ModelStore,
+    store: &evolutivex_voice_interconnector_store::ModelStore,
     options: &Options,
     provisioner: &impl Provisioner,
     control: &dyn crate::daemon_stop::ProcessControl,
@@ -595,9 +599,9 @@ pub async fn run(
         for line in opening_paragraph() {
             eprintln!("{line}");
         }
-        avi_term::line::ok(&format!(
+        evolutivex_voice_interconnector_term::line::ok(&format!(
             "Los {}.",
-            avi_term::fmt::count(
+            evolutivex_voice_interconnector_term::fmt::count(
                 outcome.provisioned.len() as u64,
                 "modelo ya estaba descargado",
                 "modelos ya estaban descargados"
@@ -628,17 +632,17 @@ pub async fn run(
     }
     stages.extend(std::iter::repeat_n(&stage::DOWNLOADING, plan.models.len()));
     let stage_count = stages.len();
-    avi_term::report::declare(Pipeline::new(vec![PhaseSpec {
+    evolutivex_voice_interconnector_term::report::declare(Pipeline::new(vec![PhaseSpec {
         id: "models",
         title: "Modelos",
         stages,
     }]));
-    avi_term::report::declare_items(&stage::DOWNLOADING, &plan.models);
+    evolutivex_voice_interconnector_term::report::declare_items(&stage::DOWNLOADING, &plan.models);
 
     // 5. Confirmación única, antes de tocar el disco: rechazarla no detiene el
     //    daemon ni descarga nada.
     if let Some(kind) = confirm_plan(&plan, options)? {
-        avi_term::line::special_closing(kind.cancelled_closing());
+        evolutivex_voice_interconnector_term::line::special_closing(kind.cancelled_closing());
         outcome.status = "cancelled";
         return Ok(outcome);
     }
@@ -670,9 +674,9 @@ pub async fn run(
             progress.end_stage();
         }
         if daemon.was_running {
-            avi_term::line::warn(
+            evolutivex_voice_interconnector_term::line::warn(
                 "El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con \
-                 `ai-voice-interconnector daemon start`",
+                 `evolutivex-voice-interconnector daemon start`",
             );
         }
     }
@@ -713,7 +717,7 @@ pub(crate) fn warn_prune_failures(pruned: &PruneOutcome) {
     for (name, reason) in &pruned.failures {
         // Se nombra el modelo, no la ruta de su revisión.
         let model = name.split('/').next().unwrap_or(name);
-        avi_term::line::warn(format!(
+        evolutivex_voice_interconnector_term::line::warn(format!(
             "No se pudo podar una revisión antigua de {model}: {reason}"
         ));
     }
@@ -732,7 +736,7 @@ fn full_selection() -> Pending {
 fn total_size_sentence() -> String {
     format!(
         "en total suman unos {} de espacio en disco.",
-        avi_term::fmt::bytes(full_selection().estimated_bytes())
+        evolutivex_voice_interconnector_term::fmt::bytes(full_selection().estimated_bytes())
     )
 }
 
@@ -758,7 +762,7 @@ fn missing_line(pending: &Pending) -> String {
     format!(
         "{verb} {} de ellos, unos {}.",
         pending.models.len(),
-        avi_term::fmt::bytes(pending.estimated_bytes())
+        evolutivex_voice_interconnector_term::fmt::bytes(pending.estimated_bytes())
     )
 }
 
@@ -771,8 +775,12 @@ fn closing_detail(downloaded: &[String]) -> String {
     .estimated_bytes();
     format!(
         "{}, {} de espacio en disco",
-        avi_term::fmt::count(downloaded.len() as u64, "modelo", "modelos"),
-        avi_term::fmt::bytes(size)
+        evolutivex_voice_interconnector_term::fmt::count(
+            downloaded.len() as u64,
+            "modelo",
+            "modelos"
+        ),
+        evolutivex_voice_interconnector_term::fmt::bytes(size)
     )
 }
 
@@ -831,7 +839,7 @@ fn confirm_plan(plan: &Pending, options: &Options) -> anyhow::Result<Option<crat
 pub(crate) mod tests {
     use super::*;
     use crate::test_support::{scratch, write_file, ENV_LOCK};
-    use avi_shared::paths::{CLONING_MODEL, MODEL_REVISIONS};
+    use evolutivex_voice_interconnector_shared::paths::{CLONING_MODEL, MODEL_REVISIONS};
     use std::path::PathBuf;
     use std::sync::MutexGuard;
 
@@ -845,11 +853,11 @@ pub(crate) mod tests {
         assert!(!checksum.contains("puedes reintentarlo"), "{checksum}");
         assert_eq!(
             retry_advice("network_error"),
-            "puedes reintentarlo con `ai-voice-interconnector setup`"
+            "puedes reintentarlo con `evolutivex-voice-interconnector setup`"
         );
         assert_eq!(
             retry_advice("io_error"),
-            "puedes reintentarlo con `ai-voice-interconnector setup`"
+            "puedes reintentarlo con `evolutivex-voice-interconnector setup`"
         );
     }
 
@@ -862,8 +870,8 @@ pub(crate) mod tests {
         let error = map_download_failure("modelo", &cause);
         assert_eq!(error.reason, "model_unavailable");
         assert_eq!(
-            avi_core::exit_codes::ExitCode::from_reason(error.reason),
-            avi_core::exit_codes::ExitCode::Error
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::from_reason(error.reason),
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::Error
         );
         assert!(error.message.starts_with("modelo: "), "{}", error.message);
     }
@@ -903,9 +911,11 @@ pub(crate) mod tests {
             }
         });
         let cache = tempfile::tempdir().expect("directorio temporal de la caché");
-        let client = avi_store::hub_client_builder(
-            avi_store::download_http_client_with(std::time::Duration::from_secs(5))
-                .expect("el cliente HTTP de descargas se construye"),
+        let client = evolutivex_voice_interconnector_store::hub_client_builder(
+            evolutivex_voice_interconnector_store::download_http_client_with(
+                std::time::Duration::from_secs(5),
+            )
+            .expect("el cliente HTTP de descargas se construye"),
         )
         .endpoint(format!("http://{addr}"))
         .cache_dir(cache.path())
@@ -924,8 +934,8 @@ pub(crate) mod tests {
         let error = map_download_failure("modelo", &cause);
         assert_eq!(error.reason, "network_error", "{cause:?}");
         assert_eq!(
-            avi_core::exit_codes::ExitCode::from_reason(error.reason),
-            avi_core::exit_codes::ExitCode::NetworkError
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::from_reason(error.reason),
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::NetworkError
         );
     }
 
@@ -940,8 +950,8 @@ pub(crate) mod tests {
         let error = map_download_failure("modelo", &cause);
         assert_eq!(error.reason, "io_error");
         assert_eq!(
-            avi_core::exit_codes::ExitCode::from_reason(error.reason),
-            avi_core::exit_codes::ExitCode::Error
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::from_reason(error.reason),
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::Error
         );
     }
 
@@ -952,8 +962,8 @@ pub(crate) mod tests {
         let error = map_download_failure("modelo", &cause);
         assert_eq!(error.reason, "download_failed");
         assert_eq!(
-            avi_core::exit_codes::ExitCode::from_reason(error.reason),
-            avi_core::exit_codes::ExitCode::Error
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::from_reason(error.reason),
+            evolutivex_voice_interconnector_core::exit_codes::ExitCode::Error
         );
     }
 
@@ -986,9 +996,9 @@ pub(crate) mod tests {
     /// estaba provisionado.
     #[test]
     fn provision_returns_only_what_it_downloads() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, _root) = cache_relocated("setup-provision-downloaded");
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let runtime = test_runtime();
 
         let first = runtime
@@ -1053,11 +1063,11 @@ pub(crate) mod tests {
     /// Cada modelo pendiente es una etapa `downloading` con su nombre.
     #[test]
     fn provision_opens_one_downloading_stage_per_model() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, _root) = cache_relocated("setup-provision-stages");
         let pending_names = [MODEL_REVISIONS[0].name, MODEL_REVISIONS[1].name];
         seed_all_except(&pending_names);
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let runtime = test_runtime();
 
         let progress = PhaseProgress::new();
@@ -1065,12 +1075,15 @@ pub(crate) mod tests {
             .block_on(provision(&store, &FakeProvisioner, &progress, false))
             .expect("la provisión simulada se completa");
         progress.close();
-        let stages = avi_term::report::snapshot().stages;
+        let stages = evolutivex_voice_interconnector_term::report::snapshot().stages;
         assert_eq!(stages.len(), 2, "{stages:?}");
         for (record, name) in stages.iter().zip(pending_names) {
             assert_eq!(record.label, "downloading");
             assert_eq!(record.item.as_deref(), Some(name));
-            assert_eq!(record.outcome, avi_term::report::StageOutcome::Ok);
+            assert_eq!(
+                record.outcome,
+                evolutivex_voice_interconnector_term::report::StageOutcome::Ok
+            );
             assert!(record.note.is_some(), "lleva tamaño y velocidad");
         }
     }
@@ -1088,7 +1101,7 @@ pub(crate) mod tests {
             force: bool,
             observer: Arc<dyn TransferObserver>,
         ) -> anyhow::Result<()> {
-            let stages = avi_term::report::snapshot().stages;
+            let stages = evolutivex_voice_interconnector_term::report::snapshot().stages;
             let last = stages.last().expect("la etapa de la descarga está abierta");
             self.seen
                 .lock()
@@ -1102,11 +1115,11 @@ pub(crate) mod tests {
     /// descarga empiece, y sigue abierta mientras descarga.
     #[test]
     fn provision_names_each_model_from_the_start() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, _root) = cache_relocated("setup-provision-named");
         let pending_names = [MODEL_REVISIONS[0].name, MODEL_REVISIONS[1].name];
         seed_all_except(&pending_names);
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let runtime = test_runtime();
         let provisioner = SnapshotProvisioner {
             seen: std::sync::Mutex::new(Vec::new()),
@@ -1128,11 +1141,11 @@ pub(crate) mod tests {
     /// Si el segundo modelo falla, su etapa queda `Failed` y la primera `Ok`.
     #[test]
     fn provision_marks_the_failing_model_stage_as_failed() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, _root) = cache_relocated("setup-provision-failure");
         let pending_names = [MODEL_REVISIONS[0].name, MODEL_REVISIONS[1].name];
         seed_all_except(&pending_names);
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let runtime = test_runtime();
         let progress = PhaseProgress::new();
         let result = runtime.block_on(provision(
@@ -1145,21 +1158,27 @@ pub(crate) mod tests {
         ));
         assert!(matches!(result, Err(ProvisionError::Download { .. })));
         progress.fail();
-        let stages = avi_term::report::snapshot().stages;
+        let stages = evolutivex_voice_interconnector_term::report::snapshot().stages;
         assert_eq!(stages.len(), 2, "{stages:?}");
-        assert_eq!(stages[0].outcome, avi_term::report::StageOutcome::Ok);
-        assert_eq!(stages[1].outcome, avi_term::report::StageOutcome::Failed);
+        assert_eq!(
+            stages[0].outcome,
+            evolutivex_voice_interconnector_term::report::StageOutcome::Ok
+        );
+        assert_eq!(
+            stages[1].outcome,
+            evolutivex_voice_interconnector_term::report::StageOutcome::Failed
+        );
     }
 
-    /// Fija `AVI_CACHE_DIR` a un directorio de pruebas y devuelve el guard que lo
-    /// restaura. `avi-store` resuelve la raíz de modelos por esa variable, así que
+    /// Fija `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` a un directorio de pruebas y devuelve el guard que lo
+    /// restaura. `evolutivex-voice-interconnector-store` resuelve la raíz de modelos por esa variable, así que
     /// sin ella la prueba tocaría la caché de quien la ejecuta.
     pub(crate) fn cache_relocated(
         tag: &str,
     ) -> (MutexGuard<'static, ()>, crate::test_support::Scratch) {
         let guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let dir = scratch(tag);
-        std::env::set_var("AVI_CACHE_DIR", &*dir);
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR", &*dir);
         (guard, dir)
     }
 
@@ -1169,7 +1188,10 @@ pub(crate) mod tests {
     /// almacén, de modo que el snapshot satisface el contrato del modelo y supera
     /// la verificación de integridad.
     pub(crate) fn fake_snapshot(name: &str) -> PathBuf {
-        avi_store::test_support::seed_model(&crate::models_cache_dir().unwrap(), name)
+        evolutivex_voice_interconnector_store::test_support::seed_model(
+            &crate::models_cache_dir().unwrap(),
+            name,
+        )
     }
 
     /// Pin del modelo `name`.
@@ -1182,7 +1204,7 @@ pub(crate) mod tests {
     #[test]
     fn required_bytes_counts_missing_models_and_the_largest_present_file_on_force() {
         let (_guard, _root) = cache_relocated("setup-required-bytes");
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let seeded = pin("opus-mt-tc-big-es-en");
         let snapshot = fake_snapshot(seeded.name);
         let pending = selection();
@@ -1218,11 +1240,15 @@ pub(crate) mod tests {
         .to_string();
         assert!(message.contains("/datos/modelos"), "{message}");
         assert!(
-            message.contains(&avi_term::fmt::bytes(3_000_000_000)),
+            message.contains(&evolutivex_voice_interconnector_term::fmt::bytes(
+                3_000_000_000
+            )),
             "{message}"
         );
         assert!(
-            message.contains(&avi_term::fmt::bytes(1_000_000_000)),
+            message.contains(&evolutivex_voice_interconnector_term::fmt::bytes(
+                1_000_000_000
+            )),
             "{message}"
         );
         assert!(message.contains("libera espacio"), "{message}");
@@ -1270,7 +1296,7 @@ pub(crate) mod tests {
                 opening_paragraph()[1].clone(),
                 format!(
                     "Falta 1 de ellos, unos {}.",
-                    avi_term::fmt::bytes(one.estimated_bytes())
+                    evolutivex_voice_interconnector_term::fmt::bytes(one.estimated_bytes())
                 ),
             ]
         );
@@ -1328,7 +1354,7 @@ pub(crate) mod tests {
             closing_detail(&names),
             format!(
                 "2 modelos, {} de espacio en disco",
-                avi_term::fmt::bytes(expected)
+                evolutivex_voice_interconnector_term::fmt::bytes(expected)
             )
         );
         assert_eq!(
@@ -1356,7 +1382,7 @@ pub(crate) mod tests {
     #[test]
     fn provisioning_is_idempotent() {
         let (_guard, _root) = cache_relocated("setup-idempotent");
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
 
         // 1. Sin nada provisionado, todo está pendiente.
         let initial = pending(&store);
@@ -1388,7 +1414,7 @@ pub(crate) mod tests {
                 fake_snapshot(pin.name);
             }
         }
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         assert_eq!(pending(&store).models, vec![CLONING_MODEL.to_string()]);
     }
 
@@ -1401,7 +1427,7 @@ pub(crate) mod tests {
         for pin in MODEL_REVISIONS {
             fake_snapshot(pin.name);
         }
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let plan = pending(&store);
         assert!(
             plan.is_empty(),
@@ -1421,11 +1447,17 @@ pub(crate) mod tests {
     impl RunSandbox {
         fn new(tag: &str) -> Self {
             let (guard, root) = cache_relocated(tag);
-            std::env::set_var("AVI_DATA_DIR", root.join("data"));
-            std::env::set_var("AVI_INSTALL_DIR", root.join("install"));
+            std::env::set_var(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+                root.join("data"),
+            );
+            std::env::set_var(
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+                root.join("install"),
+            );
             let port = crate::test_support::dead_port();
             let port = port.rsplit(':').next().expect("la dirección lleva puerto");
-            std::env::set_var("AVI_DAEMON_PORT", port);
+            std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT", port);
             Self {
                 root,
                 _guard: guard,
@@ -1439,7 +1471,11 @@ pub(crate) mod tests {
 
     impl Drop for RunSandbox {
         fn drop(&mut self) {
-            for var in ["AVI_DATA_DIR", "AVI_INSTALL_DIR", "AVI_DAEMON_PORT"] {
+            for var in [
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+                "EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT",
+            ] {
                 std::env::remove_var(var);
             }
         }
@@ -1475,7 +1511,9 @@ pub(crate) mod tests {
                     "el daemon sigue vivo al descargar {name}"
                 );
             }
-            let present = avi_store::ModelStore::new().unwrap().is_provisioned(name);
+            let present = evolutivex_voice_interconnector_store::ModelStore::new()
+                .unwrap()
+                .is_provisioned(name);
             self.calls
                 .lock()
                 .unwrap()
@@ -1510,10 +1548,10 @@ pub(crate) mod tests {
     /// descarga, que es lo que deja la copia previa si la descarga falla.
     #[test]
     fn force_update_redownloads_every_model_without_deleting_any() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let _sandbox = RunSandbox::new("setup-force-redownload");
         seed_all();
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let provisioner = RecordingProvisioner::new(None);
         let nobody = crate::test_support::Observed::new(&[], &[]);
 
@@ -1534,10 +1572,10 @@ pub(crate) mod tests {
     /// compartido, `run` falla con `lifecycle_locked` sin descargar nada.
     #[test]
     fn force_update_fails_with_lifecycle_locked_under_a_shared_lock() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let _sandbox = RunSandbox::new("setup-force-locked");
         seed_all();
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let program_dir = crate::channel::registered_program_dir().unwrap();
         let _usage = crate::lock::acquire_shared(&program_dir).expect("el uso toma su bloqueo");
         let provisioner = RecordingProvisioner::new(None);
@@ -1554,7 +1592,7 @@ pub(crate) mod tests {
     /// recorrido y ocurre antes de la primera descarga.
     #[test]
     fn force_update_stops_the_daemon_before_downloading() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let sandbox = RunSandbox::new("setup-force-stops");
         seed_all();
         let pid = 424_242;
@@ -1568,7 +1606,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         let control = crate::test_support::Observed::new(&[pid], &[(pid, identity)]);
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let provisioner = RecordingProvisioner::new(Some((&control, pid)));
 
         test_runtime()
@@ -1579,7 +1617,7 @@ pub(crate) mod tests {
             "el daemon se detuvo"
         );
         assert_eq!(provisioner.calls.lock().unwrap().len(), selection().len());
-        let stages = avi_term::report::snapshot().stages;
+        let stages = evolutivex_voice_interconnector_term::report::snapshot().stages;
         assert_eq!(stages[0].label, "stopping", "{stages:?}");
     }
 
@@ -1587,7 +1625,7 @@ pub(crate) mod tests {
     /// `daemon_stop_failed` sin descargar nada.
     #[test]
     fn force_update_without_a_stoppable_daemon_fails_without_downloading() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let sandbox = RunSandbox::new("setup-force-unstoppable");
         seed_all();
         let pid = 424_243;
@@ -1604,7 +1642,7 @@ pub(crate) mod tests {
             pid,
             identity: Some(identity),
         };
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let provisioner = RecordingProvisioner::new(None);
 
         let error = test_runtime()
@@ -1618,7 +1656,7 @@ pub(crate) mod tests {
     /// declara la etapa de parada, aunque descargue.
     #[test]
     fn setup_without_force_update_ignores_the_daemon() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let sandbox = RunSandbox::new("setup-plain-daemon");
         seed_all_except(&[MODEL_REVISIONS[0].name]);
         let pid = 424_244;
@@ -1632,7 +1670,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         let control = crate::test_support::Observed::new(&[pid], &[(pid, identity)]);
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         let provisioner = RecordingProvisioner::new(None);
         let options = Options {
             force_update: false,
@@ -1647,7 +1685,7 @@ pub(crate) mod tests {
         let calls = provisioner.calls.lock().unwrap();
         assert_eq!(calls.len(), 1, "solo se descarga lo pendiente");
         assert!(!calls[0].1, "sin forzar");
-        let stages = avi_term::report::snapshot().stages;
+        let stages = evolutivex_voice_interconnector_term::report::snapshot().stages;
         assert!(
             stages.iter().all(|stage| stage.label != "stopping"),
             "{stages:?}"
@@ -1658,9 +1696,9 @@ pub(crate) mod tests {
     /// descargar nada.
     #[test]
     fn run_with_everything_provisioned_needs_no_network() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, _root) = cache_relocated("setup-run-offline");
-        let store = avi_store::ModelStore::new().unwrap();
+        let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
         for name in selection() {
             fake_snapshot(name);
         }
@@ -1676,7 +1714,9 @@ pub(crate) mod tests {
         assert_eq!(outcome.provisioned.len(), selection().len());
         assert_eq!(outcome.status, "already_provisioned");
         assert!(
-            avi_term::report::snapshot().stages.is_empty(),
+            evolutivex_voice_interconnector_term::report::snapshot()
+                .stages
+                .is_empty(),
             "sin nada que descargar no se abre ninguna etapa"
         );
     }

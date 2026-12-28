@@ -29,7 +29,9 @@ BeforeAll {
     $script:ServeScript = Join-Path $PSScriptRoot "support/Serve.ps1"
 
     # Falso ejecutable (doble de `self install`), compilado una vez por ejecucion.
-    $script:RunDir = Join-Path ([IO.Path]::GetTempPath()) ("avi-bootstrap-test-" + [guid]::NewGuid().ToString("N"))
+    # Nombre corto: dentro van la carpeta de cada prueba, el temporal del bootstrap y el
+    # zip, y Windows PowerShell no admite rutas de mas de 260 caracteres.
+    $script:RunDir = Join-Path ([IO.Path]::GetTempPath()) ("bootstrap-test-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
     New-Item -ItemType Directory -Force -Path $script:RunDir | Out-Null
     $script:FakeExe = Join-Path $script:RunDir "fake-exe-bin.exe"
     New-FakeExe -Path $script:FakeExe
@@ -43,40 +45,40 @@ BeforeAll {
         $tempDir = Join-Path $TestDir "temp"
         New-Item -ItemType Directory -Force -Path $tempDir | Out-Null
         return @{
-            TEMP                  = $tempDir
-            TMP                   = $tempDir
-            AVI_FAKE_EXE_LOG      = (Join-Path $TestDir "fake-exe.log")
-            AVI_FAKE_SIBLINGS_LOG = (Join-Path $TestDir "fake-siblings.log")
-            AVI_FAKE_LOCK_DIR     = $null
-            AVI_DOWNLOAD_BASE_URL = $script:LastBaseUrl
-            AVI_INSTALL_DIR       = $programDir
-            AVI_BIN_DIR           = (Join-Path $TestDir "bin")
-            AVI_DATA_DIR          = (Join-Path $TestDir "data")
-            AVI_CACHE_DIR         = (Join-Path $TestDir "cache")
-            AVI_FAKE_LOG          = (Join-Path $TestDir "fake.log")
-            AVI_VERSION           = $null
-            AVI_NO_SETUP          = $null
-            AVI_NO_MODIFY_PATH    = $null
-            AVI_YES               = $null
-            AVI_FAKE_MODE         = $null
-            AVI_FAKE_PATH_SUBKEY  = $null
-            AVI_FAKE_EXIT         = $null
+            TEMP                                              = $tempDir
+            TMP                                               = $tempDir
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXE_LOG      = (Join-Path $TestDir "fake-exe.log")
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_SIBLINGS_LOG = (Join-Path $TestDir "fake-siblings.log")
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOCK_DIR     = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL = $script:LastBaseUrl
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR       = $programDir
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR           = (Join-Path $TestDir "bin")
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR          = (Join-Path $TestDir "data")
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR         = (Join-Path $TestDir "cache")
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG          = (Join-Path $TestDir "fake.log")
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION           = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP          = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH    = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_YES               = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE         = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_PATH_SUBKEY  = $null
+            EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXIT         = $null
         }
     }
 
     function Assert-NoStagingLeft {
         param($TestDir)
         # Ni staging junto al programa ni el temporal del bootstrap.
-        $left = Get-ChildItem -Path $TestDir -Filter ".ai-voice-interconnector-staging-*" -Recurse -Force
+        $left = Get-ChildItem -Path $TestDir -Filter ".evolutivex-voice-interconnector-staging-*" -Recurse -Force
         $left | Should -BeNullOrEmpty
-        $tempLeft = Get-ChildItem -Path (Join-Path $TestDir "temp") -Filter "ai-voice-interconnector-install-*"
+        $tempLeft = Get-ChildItem -Path (Join-Path $TestDir "temp") -Filter "evolutivex-voice-interconnector-install-*"
         $tempLeft | Should -BeNullOrEmpty
     }
 }
 
 AfterAll {
     Remove-Item -Recurse -Force $script:RunDir -ErrorAction SilentlyContinue
-    Remove-Item -Path "HKCU:\Software\AviBootstrapTest" -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Path "HKCU:\Software\EvolutiveXVoiceInterConnectorBootstrapTest" -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Describe "bootstrap de Windows" {
@@ -113,8 +115,8 @@ Describe "bootstrap de Windows" {
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
 
         $result.ExitCode | Should -Be 0
-        (Get-Content -Raw $envBase.AVI_FAKE_LOG).Trim() | Should -Be "self install --no-setup --no-modify-path --yes"
-        Get-Content -Raw $script:Server.RequestLog | Should -Match "GET /v9\.9\.9/ai-voice-interconnector-9\.9\.9-x86_64-windows\.zip"
+        (Get-Content -Raw $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG).Trim() | Should -Be "self install --no-setup --no-modify-path --yes"
+        Get-Content -Raw $script:Server.RequestLog | Should -Match "GET /v9\.9\.9/evolutivex-voice-interconnector-9\.9\.9-x86_64-windows\.zip"
         Assert-NoStagingLeft $script:TestDir
     }
 
@@ -125,10 +127,10 @@ Describe "bootstrap de Windows" {
 
         $result.ExitCode | Should -Be 0
         # Durante `self install` el ejecutable corria dentro del temporal...
-        (Get-Content -Raw $envBase.AVI_FAKE_EXE_LOG) | Should -BeLike ((Join-Path $envBase.TEMP "ai-voice-interconnector-install-*") + "*")
+        (Get-Content -Raw $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXE_LOG) | Should -BeLike ((Join-Path $envBase.TEMP "evolutivex-voice-interconnector-install-*") + "*")
         # ...y junto al programa no habia nada: el arnes no creo ni el directorio de
         # programa ni su padre, y el bootstrap tampoco los creo antes de delegar.
-        (Get-Content -Raw $envBase.AVI_FAKE_SIBLINGS_LOG).Trim() | Should -Be "PARENT_ABSENT"
+        (Get-Content -Raw $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_SIBLINGS_LOG).Trim() | Should -Be "PARENT_ABSENT"
         Assert-NoStagingLeft $script:TestDir
     }
 
@@ -149,8 +151,8 @@ Describe "bootstrap de Windows" {
         (($result.Stdout + $result.Stderr) -replace '\s+', ' ') | Should -Match ("permission_error\]: no se pudieron restringir los permisos del directorio temporal: .*no-acl-target")
         # Nada se descargo ni se delego, y el temporal ya creado se borro.
         [string](Get-Content -Raw $script:Server.RequestLog) | Should -Not -Match "GET /v9"
-        Test-Path $envBase.AVI_FAKE_LOG | Should -BeFalse
-        Test-Path $envBase.AVI_INSTALL_DIR | Should -BeFalse
+        Test-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG | Should -BeFalse
+        Test-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR | Should -BeFalse
         Assert-NoStagingLeft $script:TestDir
     }
 
@@ -158,7 +160,7 @@ Describe "bootstrap de Windows" {
         $envBase = Get-TestEnvBase $script:TestDir
         # El doble deja un proceso vivo con el temporal como directorio de trabajo,
         # y Windows no borra un directorio en uso.
-        $envBase.AVI_FAKE_LOCK_DIR = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOCK_DIR = "1"
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
 
@@ -168,21 +170,21 @@ Describe "bootstrap de Windows" {
         Start-Sleep -Seconds 7
     }
 
-    It "las variables AVI_* equivalen a los parametros" {
+    It "las variables EVOLUTIVEX_VOICE_INTERCONNECTOR_* equivalen a los parametros" {
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "9.9.9"
-        $envBase.AVI_NO_SETUP = "1"
-        $envBase.AVI_NO_MODIFY_PATH = "true"
-        $envBase.AVI_YES = "yes"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "9.9.9"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH = "true"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_YES = "yes"
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 -ExtraEnv $envBase
 
         $result.ExitCode | Should -Be 0
-        (Get-Content -Raw $envBase.AVI_FAKE_LOG).Trim() | Should -Be "self install --no-setup --no-modify-path --yes"
+        (Get-Content -Raw $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG).Trim() | Should -Be "self install --no-setup --no-modify-path --yes"
     }
 
-    It "el parametro -Version manda sobre AVI_VERSION" {
+    It "el parametro -Version manda sobre EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION" {
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "8.8.8"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "8.8.8"
         # El arnes solo sirve 9.9.9: si eligiera 8.8.8, la descarga fallaria.
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
@@ -190,9 +192,9 @@ Describe "bootstrap de Windows" {
         $result.ExitCode | Should -Be 0
     }
 
-    It "la version estampada se usa sin -Version ni AVI_VERSION" {
+    It "la version estampada se usa sin -Version ni EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION" {
         $stamped = Join-Path $script:TestDir "install-stamped.ps1"
-        (Get-Content -Raw $script:InstallPs1).Replace("__AVI_STAMPED_VERSION__", "9.9.9") |
+        (Get-Content -Raw $script:InstallPs1).Replace("__EVOLUTIVEX_VOICE_INTERCONNECTOR_STAMPED_VERSION__", "9.9.9") |
             Set-Content -Path $stamped -NoNewline
         $envBase = Get-TestEnvBase $script:TestDir
         $result = Invoke-ChildBootstrap -Bootstrap $stamped `
@@ -211,10 +213,10 @@ Describe "bootstrap de Windows" {
         $result.ExitCode | Should -Not -Be 0
         # El texto del script trae `$archiveName` sin expandir: solo el nombre
         # concreto demuestra que el mensaje salio de la ejecucion.
-        ($result.Stdout + $result.Stderr) | Should -Match ([regex]::Escape("el checksum de ai-voice-interconnector-9.9.9-x86_64-windows.zip no coincide"))
+        ($result.Stdout + $result.Stderr) | Should -Match ([regex]::Escape("el checksum de evolutivex-voice-interconnector-9.9.9-x86_64-windows.zip no coincide"))
         Assert-NoStagingLeft $script:TestDir
         # `self install` nunca se invoco: el doble no registro nada.
-        Test-Path $envBase.AVI_FAKE_LOG | Should -BeFalse
+        Test-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG | Should -BeFalse
     }
 
     It "SHA256SUMS sin linea para el asset aborta igual" {
@@ -224,9 +226,9 @@ Describe "bootstrap de Windows" {
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
 
         $result.ExitCode | Should -Not -Be 0
-        ($result.Stdout + $result.Stderr) | Should -Match ("no contiene ninguna l.nea para\s+" + [regex]::Escape("ai-voice-interconnector-9.9.9-x86_64-windows.zip"))
+        ($result.Stdout + $result.Stderr) | Should -Match ("no contiene ninguna l.nea para\s+" + [regex]::Escape("evolutivex-voice-interconnector-9.9.9-x86_64-windows.zip"))
         Assert-NoStagingLeft $script:TestDir
-        Test-Path $envBase.AVI_FAKE_LOG | Should -BeFalse
+        Test-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG | Should -BeFalse
     }
 
     It "sin el minimo de espacio falla con io_error antes de descargar" {
@@ -245,8 +247,8 @@ Describe "bootstrap de Windows" {
         (($result.Stdout + $result.Stderr) -replace '\s+', ' ') | Should -Match "512 MiB y hay 0 B libres"
         # No se descargo ni se delego, y el temporal ya creado se borro.
         [string](Get-Content -Raw $script:Server.RequestLog) | Should -Not -Match "GET /v9"
-        Test-Path $envBase.AVI_FAKE_LOG | Should -BeFalse
-        Test-Path (Join-Path $envBase.AVI_INSTALL_DIR "ai-voice-interconnector.exe") | Should -BeFalse
+        Test-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG | Should -BeFalse
+        Test-Path (Join-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR "evolutivex-voice-interconnector.exe") | Should -BeFalse
         Assert-NoStagingLeft $script:TestDir
     }
 
@@ -279,7 +281,7 @@ Describe "bootstrap de Windows" {
         # Un archivo que pasa el checksum pero no es un zip: la extraccion falla y
         # el rechazo tiene que ser de contrato, no un error crudo de .NET.
         $vdir = Join-Path (Join-Path $script:TestDir "serve") "v$($script:HarnessVersion)"
-        $zip = Join-Path $vdir "ai-voice-interconnector-$($script:HarnessVersion)-x86_64-windows.zip"
+        $zip = Join-Path $vdir "evolutivex-voice-interconnector-$($script:HarnessVersion)-x86_64-windows.zip"
         Set-Content -Path $zip -Value "no es un zip" -NoNewline
         Write-HarnessChecksum -Dir (Join-Path $script:TestDir "serve") -Mode "ok"
         $envBase = Get-TestEnvBase $script:TestDir
@@ -288,15 +290,15 @@ Describe "bootstrap de Windows" {
 
         $result.ExitCode | Should -Be 1
         (($result.Stdout + $result.Stderr) -replace '\s+', ' ') | Should -Match "io_error\]: no se pudo extraer"
-        Test-Path $envBase.AVI_FAKE_LOG | Should -BeFalse
+        Test-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG | Should -BeFalse
         Assert-NoStagingLeft $script:TestDir
     }
 
     It "binario incompatible diagnostica y deja lo instalado intacto" {
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_FAKE_MODE = "noexec"
-        New-Item -ItemType Directory -Force -Path $envBase.AVI_INSTALL_DIR | Out-Null
-        $sentinel = Join-Path $envBase.AVI_INSTALL_DIR "sentinel.txt"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE = "noexec"
+        New-Item -ItemType Directory -Force -Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR | Out-Null
+        $sentinel = Join-Path $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR "sentinel.txt"
         Set-Content -Path $sentinel -Value "instalacion previa" -NoNewline
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
@@ -312,7 +314,7 @@ Describe "bootstrap de Windows" {
     It "arquitectura no soportada falla antes de descargar" {
         $envBase = Get-TestEnvBase $script:TestDir
         # Puerto cerrado: si intentara descargar, el error seria de red.
-        $envBase.AVI_DOWNLOAD_BASE_URL = "http://127.0.0.1:1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL = "http://127.0.0.1:1"
         # Solo en el hijo (ChildEnv): tocarlas en el anfitrion envenena la
         # herencia a los hijos siguientes.
         $childEnv = @{ PROCESSOR_ARCHITECTURE = "ARM64"; PROCESSOR_ARCHITEW6432 = "" }
@@ -323,7 +325,7 @@ Describe "bootstrap de Windows" {
         $output = $result.Stdout + $result.Stderr
         # `$osArch` se expande a ARM64 solo en la ejecucion real.
         $output | Should -Match ([regex]::Escape("arquitectura no soportada: ARM64"))
-        $output | Should -Not -Match "Descargando ai-voice-interconnector-9.9.9"
+        $output | Should -Not -Match "Descargando evolutivex-voice-interconnector-9.9.9"
     }
 
     It "una version que no tiene exactamente tres componentes falla sin descargar" -ForEach @(
@@ -331,7 +333,7 @@ Describe "bootstrap de Windows" {
     ) {
         $envBase = Get-TestEnvBase $script:TestDir
         # Puerto cerrado: si intentara descargar, el error seria de red.
-        $envBase.AVI_DOWNLOAD_BASE_URL = "http://127.0.0.1:1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL = "http://127.0.0.1:1"
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-Version", $Bad, "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
 
@@ -341,12 +343,12 @@ Describe "bootstrap de Windows" {
         # reproduce el texto del script (con `usage_error` sin expandir), asi
         # que buscar solo el codigo daria falsos positivos.
         $output | Should -Match ([regex]::Escape("usage_error]: ") + "versi.n inv.lida: '" + [regex]::Escape($Bad) + "'")
-        $output | Should -Not -Match ("Descargando ai-voice-interconnector-" + [regex]::Escape($Bad))
+        $output | Should -Not -Match ("Descargando evolutivex-voice-interconnector-" + [regex]::Escape($Bad))
     }
 
     It "como archivo propaga el codigo <Code> de self install y deja ver su resumen final" -ForEach @(@{ Code = 0 }, @{ Code = 11 }) {
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_FAKE_EXIT = [string]$Code
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXIT = [string]$Code
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
 
@@ -362,11 +364,11 @@ Describe "bootstrap de Windows" {
             return
         }
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "9.9.9"
-        $envBase.AVI_NO_SETUP = "1"
-        $envBase.AVI_NO_MODIFY_PATH = "1"
-        $envBase.AVI_YES = "1"
-        $envBase.AVI_FAKE_EXIT = "11"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "9.9.9"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_YES = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXIT = "11"
         $stdinText = "irm $($script:LastBaseUrl)/install.ps1 | iex`n[Console]::Out.WriteLine('LAST-EXIT:' + `$LASTEXITCODE)`n[Console]::Out.WriteLine('PATH-EFFECT:' + `$env:Path)"
         $result = Invoke-ChildBootstrap -StdinText $stdinText -ExtraEnv $envBase -Engine $cmd.Source
 
@@ -374,7 +376,7 @@ Describe "bootstrap de Windows" {
         $result.Stdout | Should -Match "LAST-EXIT:11"
         $marker = ($result.Stdout -split "`r?`n" | Where-Object { $_ -match "PATH-EFFECT:" } | Select-Object -First 1)
         $marker | Should -Not -BeNullOrEmpty
-        ($marker -split ";" ) -contains $envBase.AVI_INSTALL_DIR | Should -BeFalse
+        ($marker -split ";" ) -contains $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR | Should -BeFalse
     }
 
     It "no deja variables ni funciones en la sesion tras dot-source" {
@@ -400,9 +402,9 @@ Describe "bootstrap de Windows" {
             return
         }
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "9.9.9"
-        $envBase.AVI_NO_SETUP = "1"
-        $envBase.AVI_YES = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "9.9.9"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_YES = "1"
         # Sin --no-modify-path para que el PATH de la sesion se anada.
         # `$env:Path se evalua en el hijo (escapado): lo observado es el PATH
         # de la sesion del bootstrap, con el programa anadido.
@@ -411,12 +413,12 @@ Describe "bootstrap de Windows" {
 
         # Sin `exit` bajo tuberia: el proceso completa el marcador con codigo 0.
         $result.ExitCode | Should -Be 0
-        $result.Stdout | Should -Match "Descargando ai-voice-interconnector-9.9.9-x86_64-windows.zip"
+        $result.Stdout | Should -Match "Descargando evolutivex-voice-interconnector-9.9.9-x86_64-windows.zip"
         $result.Stdout | Should -Match "MB en [0-9]+ s; checksum verificado\."
         $result.Stdout | Should -Not -Match "El comando ya est"
         $marker = ($result.Stdout -split "`r?`n" | Where-Object { $_ -match "PATH-EFFECT:" } | Select-Object -First 1)
         $marker | Should -Not -BeNullOrEmpty
-        ($marker -split ";" ) -contains $envBase.AVI_INSTALL_DIR | Should -BeTrue
+        ($marker -split ";" ) -contains $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR | Should -BeTrue
     }
 
     It "bajo tuberia (irm | iex) con <Engine> un checksum corrupto se informa sin cerrar la consola" -ForEach @(@{ Engine = "powershell.exe" }, @{ Engine = "pwsh" }) {
@@ -427,14 +429,14 @@ Describe "bootstrap de Windows" {
         }
         Write-HarnessChecksum -Dir (Join-Path $script:TestDir "serve") -Mode "corrupt"
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "9.9.9"
-        $envBase.AVI_NO_SETUP = "1"
-        $envBase.AVI_NO_MODIFY_PATH = "1"
-        $envBase.AVI_YES = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "9.9.9"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_SETUP = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_NO_MODIFY_PATH = "1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_YES = "1"
         $stdinText = "irm $($script:LastBaseUrl)/install.ps1 | iex`n[Console]::Out.WriteLine('PATH-EFFECT-ALIVE')"
         $result = Invoke-ChildBootstrap -StdinText $stdinText -ExtraEnv $envBase -Engine $cmd.Source
 
-        $result.Stderr | Should -Match ([regex]::Escape("el checksum de ai-voice-interconnector-9.9.9-x86_64-windows.zip no coincide"))
+        $result.Stderr | Should -Match ([regex]::Escape("el checksum de evolutivex-voice-interconnector-9.9.9-x86_64-windows.zip no coincide"))
         $result.Stdout | Should -Not -Match "checksum verificado"
         # La consola sigue viva: el marcador posterior se imprime.
         $result.Stdout | Should -Match "PATH-EFFECT-ALIVE"
@@ -486,7 +488,7 @@ Describe "bootstrap de Windows" {
         Set-Content -Path $broken -Value $text -NoNewline
         $envBase = Get-TestEnvBase $script:TestDir
         # Puerto cerrado: si intentara descargar, el error seria de red.
-        $envBase.AVI_DOWNLOAD_BASE_URL = "http://127.0.0.1:1"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL = "http://127.0.0.1:1"
         $result = Invoke-ChildBootstrap -Bootstrap $broken `
             -Arguments @("-Version", "9.9.9", "-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase `
             -Engine (Get-Command powershell.exe).Source -ChildEnv @{ PSModulePath = (Get-ContaminatedModulePath) }
@@ -495,27 +497,27 @@ Describe "bootstrap de Windows" {
         $output = $result.Stdout + $result.Stderr
         # Los nombres concretos solo aparecen si el mensaje salio de la ejecucion.
         $output | Should -Match ([regex]::Escape("unsupported_platform]: ") + "faltan cmdlets est.ndar de PowerShell: Get-FileHash")
-        $output | Should -Not -Match "Descargando ai-voice-interconnector-9.9.9"
+        $output | Should -Not -Match "Descargando evolutivex-voice-interconnector-9.9.9"
     }
 
     It "sin -NoModifyPath integra el PATH en la subclave de prueba" {
-        $script:RegSubkey = "Software\AviBootstrapTest\" + [guid]::NewGuid().ToString("N")
+        $script:RegSubkey = "Software\EvolutiveXVoiceInterConnectorBootstrapTest\" + [guid]::NewGuid().ToString("N")
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "9.9.9"
-        $envBase.AVI_FAKE_PATH_SUBKEY = $script:RegSubkey
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "9.9.9"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_PATH_SUBKEY = $script:RegSubkey
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-NoSetup", "-Yes") -ExtraEnv $envBase
 
         $result.ExitCode | Should -Be 0
         $pathValue = (Get-ItemProperty -Path "HKCU:\$($script:RegSubkey)").Path
-        ($pathValue -split ";") -contains $envBase.AVI_INSTALL_DIR | Should -BeTrue
+        ($pathValue -split ";") -contains $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR | Should -BeTrue
     }
 
     It "con -NoModifyPath no toca la subclave de prueba" {
-        $script:RegSubkey = "Software\AviBootstrapTest\" + [guid]::NewGuid().ToString("N")
+        $script:RegSubkey = "Software\EvolutiveXVoiceInterConnectorBootstrapTest\" + [guid]::NewGuid().ToString("N")
         $envBase = Get-TestEnvBase $script:TestDir
-        $envBase.AVI_VERSION = "9.9.9"
-        $envBase.AVI_FAKE_PATH_SUBKEY = $script:RegSubkey
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_VERSION = "9.9.9"
+        $envBase.EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_PATH_SUBKEY = $script:RegSubkey
         $result = Invoke-ChildBootstrap -Bootstrap $script:InstallPs1 `
             -Arguments @("-NoSetup", "-NoModifyPath", "-Yes") -ExtraEnv $envBase
 

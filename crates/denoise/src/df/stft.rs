@@ -17,7 +17,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 /// Frecuencia de muestreo del modelo.
-pub const SR: usize = avi_core::CLEANER_SAMPLE_RATE as usize;
+pub const SR: usize = evolutivex_voice_interconnector_core::CLEANER_SAMPLE_RATE as usize;
 pub const FFT_SIZE: usize = 960;
 pub const HOP_SIZE: usize = 480;
 /// Frecuencias de cada espectro: `FFT_SIZE / 2 + 1`.

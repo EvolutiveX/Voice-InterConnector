@@ -19,10 +19,12 @@
 //! en Windows (feature `system-proxy`).
 
 use crate::{manifest, target, LifecycleError};
-use avi_process::{spawn_with_allowlist, RestrictedSpawnRequest, StdinSpec};
+use evolutivex_voice_interconnector_process::{
+    spawn_with_allowlist, RestrictedSpawnRequest, StdinSpec,
+};
 #[cfg(unix)]
-use avi_shared::manifest::relative_path;
-use avi_shared::OwnerToken;
+use evolutivex_voice_interconnector_shared::manifest::relative_path;
+use evolutivex_voice_interconnector_shared::OwnerToken;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -69,7 +71,7 @@ pub struct StagedBundle {
 /// cortar un cuerpo grande.
 pub fn http_client() -> Result<reqwest::Client, LifecycleError> {
     reqwest::Client::builder()
-        .user_agent("ai-voice-interconnector self-update")
+        .user_agent("evolutivex-voice-interconnector self-update")
         .timeout(Duration::from_secs(REQUEST_TIMEOUT_SECS))
         .redirect(reqwest::redirect::Policy::limited(10))
         .build()
@@ -82,12 +84,12 @@ pub fn http_client() -> Result<reqwest::Client, LifecycleError> {
 /// redirecciones que [`http_client`], pero acotado por conexión y por silencio
 /// entre lecturas en lugar de por un plazo total: el bundle pesa 150-320 MB y un
 /// total fijo lo cortaría en cualquier conexión que no sea muy rápida. Los plazos
-/// son los mismos que usa la descarga de modelos (`avi-store`).
+/// son los mismos que usa la descarga de modelos (`evolutivex-voice-interconnector-store`).
 pub fn download_client() -> Result<reqwest::Client, LifecycleError> {
     reqwest::Client::builder()
-        .user_agent("ai-voice-interconnector self-update")
-        .connect_timeout(avi_store::DOWNLOAD_CONNECT_TIMEOUT)
-        .read_timeout(avi_store::DOWNLOAD_READ_TIMEOUT)
+        .user_agent("evolutivex-voice-interconnector self-update")
+        .connect_timeout(evolutivex_voice_interconnector_store::DOWNLOAD_CONNECT_TIMEOUT)
+        .read_timeout(evolutivex_voice_interconnector_store::DOWNLOAD_READ_TIMEOUT)
         .redirect(reqwest::redirect::Policy::limited(10))
         .build()
         .map_err(|e| {
@@ -167,10 +169,12 @@ pub fn sums_url(version: &str) -> String {
 /// único componente, así que no puede escapar al padre haga lo que haga.
 pub fn staging_dir_for(program_dir: &Path, version: &str, owner: &OwnerToken) -> PathBuf {
     let parent = program_dir.parent().unwrap_or_else(|| Path::new("."));
-    parent.join(avi_shared::staging_names::install_staging::name(
-        &format!("update-{version}"),
-        owner,
-    ))
+    parent.join(
+        evolutivex_voice_interconnector_shared::staging_names::install_staging::name(
+            &format!("update-{version}"),
+            owner,
+        ),
+    )
 }
 
 /// Descarga el archivo y el `SHA256SUMS.txt` de `request`, verifica la
@@ -194,7 +198,7 @@ async fn fetch_with_free(
     free: impl FnOnce(&Path) -> std::io::Result<u64>,
 ) -> Result<StagedBundle, LifecycleError> {
     let client = download_client()?;
-    let owner = avi_process::current_owner_token().map_err(|e| {
+    let owner = evolutivex_voice_interconnector_process::current_owner_token().map_err(|e| {
         LifecycleError::io_error(format!(
             "no se pudo identificar el proceso para nombrar el staging: {e}"
         ))
@@ -218,7 +222,7 @@ async fn fetch_with_free(
     let outcome = fetch_into_with_free(&client, request, &staging, free).await;
     if outcome.is_err() {
         if let Err(e) = std::fs::remove_dir_all(&staging) {
-            avi_term::line::warn(format!(
+            evolutivex_voice_interconnector_term::line::warn(format!(
                 "La descarga fallida {} quedó sin borrar: {e}",
                 staging.display()
             ));
@@ -329,7 +333,7 @@ fn validate_pe_image(bytes: &[u8], triple: &str) -> Result<(), String> {
 /// ejerzan con plazos cortos sin esperar el timeout real.
 fn boot_timeout_expired(staging: &Path, triple: &str, timeout: Duration) -> LifecycleError {
     if let Err(e) = std::fs::remove_dir_all(staging) {
-        avi_term::line::warn(format!(
+        evolutivex_voice_interconnector_term::line::warn(format!(
             "La descarga {} quedó sin retirar tras agotarse el tiempo de la verificación: {e}",
             staging.display()
         ));
@@ -421,7 +425,7 @@ pub async fn verify_boot(
         ))
     });
     if let Err(e) = std::fs::remove_file(&log_path) {
-        avi_term::line::warn(format!(
+        evolutivex_voice_interconnector_term::line::warn(format!(
             "El registro de la verificación {} quedó sin borrar: {e}",
             log_path.display()
         ));
@@ -509,7 +513,7 @@ pub fn verify_sums_bytes(
                  el release no publica su hash"
             ))
         })?;
-    let actual = avi_store::sha256_hex(asset_bytes);
+    let actual = evolutivex_voice_interconnector_store::sha256_hex(asset_bytes);
     if expected == actual {
         return Ok(());
     }
@@ -652,7 +656,7 @@ fn apply_permissions(triple: &str, staging: &Path) -> Result<(), LifecycleError>
             // verificado, pero un archivo ejecutable sin permiso queda
             // arrancable y la traza es lo único que lo delata.
             if let Err(e) = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)) {
-                avi_term::line::warn(format!(
+                evolutivex_voice_interconnector_term::line::warn(format!(
                     "No se pudo aplicar el modo {mode:o} a {}: {e}; \
                      puede quedar sin permiso de ejecución",
                     path.display()
@@ -706,7 +710,7 @@ fn restrict_staging(staging: &Path) {
         // motivo tiene que quedar escrito, porque nadie vuelve a mirar esa
         // ruta.
         if let Err(e) = std::fs::set_permissions(staging, std::fs::Permissions::from_mode(0o700)) {
-            avi_term::line::warn(format!(
+            evolutivex_voice_interconnector_term::line::warn(format!(
                 "No se pudo dejar la descarga {} accesible solo para tu usuario: {e}",
                 staging.display()
             ));
@@ -722,9 +726,9 @@ fn restrict_staging(staging: &Path) {
 mod tests {
     use super::*;
     use crate::test_support::{scratch, serve_responses, FakeResponse};
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
-    /// Serializa las pruebas que redefinen `AVI_DOWNLOAD_BASE_URL`: el entorno
+    /// Serializa las pruebas que redefinen `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL`: el entorno
     /// es global y dos pruebas que lo muten a la vez se contaminarían. Es un
     /// `Mutex` de `tokio` y no uno estándar, que es el que un test asíncrono no
     /// debe sostener a través de un `await`.
@@ -732,14 +736,17 @@ mod tests {
 
     /// Suma de mentira sobre unos bytes: el hash real de `b"contenido"`.
     fn sums_for(asset_name: &str, asset_bytes: &[u8]) -> String {
-        format!("{}  {asset_name}\n", avi_store::sha256_hex(asset_bytes))
+        format!(
+            "{}  {asset_name}\n",
+            evolutivex_voice_interconnector_store::sha256_hex(asset_bytes)
+        )
     }
 
     /// La entrada que coincide se acepta.
     #[test]
     fn update_fetch_verify_accepts_matching_entry() {
         let bytes = b"contenido del archivo";
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
         assert!(verify_sums_bytes(&sums_for(asset, bytes), asset, bytes).is_ok());
     }
 
@@ -747,8 +754,11 @@ mod tests {
     #[test]
     fn update_fetch_verify_accepts_uppercase_hash() {
         let bytes = b"contenido del archivo";
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
-        let sums = format!("{}  {asset}\n", avi_store::sha256_hex(bytes).to_uppercase());
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let sums = format!(
+            "{}  {asset}\n",
+            evolutivex_voice_interconnector_store::sha256_hex(bytes).to_uppercase()
+        );
         assert!(verify_sums_bytes(&sums, asset, bytes).is_ok());
     }
 
@@ -756,15 +766,18 @@ mod tests {
     #[test]
     fn update_fetch_verify_accepts_binary_mode_marker() {
         let bytes = b"contenido del archivo";
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
-        let sums = format!("{} *{asset}\n", avi_store::sha256_hex(bytes));
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let sums = format!(
+            "{} *{asset}\n",
+            evolutivex_voice_interconnector_store::sha256_hex(bytes)
+        );
         assert!(verify_sums_bytes(&sums, asset, bytes).is_ok());
     }
 
     /// Hash distinto: `checksum_mismatch`, salida 21.
     #[test]
     fn update_fetch_verify_rejects_tampered_hash() {
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
         let sums = format!("{}  {asset}\n", "0".repeat(64));
         let err = verify_sums_bytes(&sums, asset, b"contenido manipulado").unwrap_err();
         assert_eq!(err.reason, "checksum_mismatch");
@@ -774,7 +787,7 @@ mod tests {
     /// Entrada ausente: `checksum_mismatch`, y el staging se borra sin tocar lo demás.
     #[test]
     fn update_fetch_verify_rejects_missing_entry() {
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
         let sums = format!("{}  otro-archivo.tar.gz\n", "0".repeat(64));
         let err = verify_sums_bytes(&sums, asset, b"contenido").unwrap_err();
         assert_eq!(err.reason, "checksum_mismatch");
@@ -785,8 +798,11 @@ mod tests {
     #[test]
     fn update_fetch_verify_rejects_inexact_name() {
         let bytes = b"contenido del archivo";
-        let asset = "ai-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
-        let sums = format!("{}  {asset}.sig\n", avi_store::sha256_hex(bytes));
+        let asset = "evolutivex-voice-interconnector-0.24.0-x86_64-linux.tar.gz";
+        let sums = format!(
+            "{}  {asset}.sig\n",
+            evolutivex_voice_interconnector_store::sha256_hex(bytes)
+        );
         let err = verify_sums_bytes(&sums, asset, bytes).unwrap_err();
         assert_eq!(err.reason, "checksum_mismatch");
     }
@@ -794,12 +810,12 @@ mod tests {
     /// El staging es hermano del programa y lleva el token del propietario.
     #[test]
     fn update_fetch_staging_is_sibling() {
-        let program = Path::new("/home/ana/.local/opt/ai-voice-interconnector");
+        let program = Path::new("/home/ana/.local/opt/evolutivex-voice-interconnector");
         let owner = OwnerToken::new(4242, "abc123").unwrap();
         assert_eq!(
             staging_dir_for(program, "0.24.0", &owner),
             Path::new(
-                "/home/ana/.local/opt/.ai-voice-interconnector-staging-4242-abc123-update-0.24.0"
+                "/home/ana/.local/opt/.evolutivex-voice-interconnector-staging-4242-abc123-update-0.24.0"
             )
         );
     }
@@ -890,7 +906,7 @@ mod tests {
             .iter()
             .map(|name| {
                 let content = if *name == section.executable {
-                    format!("#!/bin/sh\necho \"ai-voice-interconnector {version}\"\n")
+                    format!("#!/bin/sh\necho \"evolutivex-voice-interconnector {version}\"\n")
                 } else {
                     format!("contenido de {name}\n")
                 };
@@ -963,7 +979,7 @@ mod tests {
         std::env::set_var(crate::update_resolve::DOWNLOAD_BASE_ENV, &base);
         let sandbox = scratch("fetch-no-space");
         let program = sandbox.join("programa");
-        let owner = avi_process::current_owner_token().unwrap();
+        let owner = evolutivex_voice_interconnector_process::current_owner_token().unwrap();
         let staging = staging_dir_for(&program, version, &owner);
         let request = FetchRequest {
             program_dir: program,
@@ -1040,7 +1056,7 @@ mod tests {
         };
         let sums = sums_for(&asset, &archive);
         let sandbox = scratch("fetch-ok");
-        let program_dir = sandbox.join("opt").join("ai-voice-interconnector");
+        let program_dir = sandbox.join("opt").join("evolutivex-voice-interconnector");
         std::fs::create_dir_all(&program_dir).expect("se crea el programa previo");
         let (base, seen, handle) = serve_responses(vec![
             FakeResponse::new(200, archive),
@@ -1057,7 +1073,7 @@ mod tests {
         std::env::remove_var(crate::update_resolve::DOWNLOAD_BASE_ENV);
         let staged = outcome.expect("la descarga local se verifica y extrae");
         assert_eq!(staged.asset_name, asset);
-        let owner = avi_process::current_owner_token().unwrap();
+        let owner = evolutivex_voice_interconnector_process::current_owner_token().unwrap();
         assert_eq!(
             staged.staging,
             staging_dir_for(&program_dir, version, &owner)
@@ -1124,7 +1140,7 @@ mod tests {
         };
         let sums = sums_for(&asset, b"bytes distintos a los servidos");
         let sandbox = scratch("fetch-tampered");
-        let program_dir = sandbox.join("opt").join("ai-voice-interconnector");
+        let program_dir = sandbox.join("opt").join("evolutivex-voice-interconnector");
         std::fs::create_dir_all(&program_dir).expect("se crea el programa previo");
         let marker = program_dir.join("kept.txt");
         std::fs::write(&marker, "instalación previa").expect("se escribe el marcador");
@@ -1148,7 +1164,7 @@ mod tests {
             !staging_dir_for(
                 &program_dir,
                 version,
-                &avi_process::current_owner_token().unwrap()
+                &evolutivex_voice_interconnector_process::current_owner_token().unwrap()
             )
             .exists(),
             "el staging se borra"
@@ -1203,8 +1219,11 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::write(&exe, "#!/bin/sh\necho \"ai-voice-interconnector 0.0.0\"\n")
-                .expect("se escribe el guion");
+            std::fs::write(
+                &exe,
+                "#!/bin/sh\necho \"evolutivex-voice-interconnector 0.0.0\"\n",
+            )
+            .expect("se escribe el guion");
             std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755))
                 .expect("se hace ejecutable");
             let err = verify_boot(&sandbox, triple, "0.24.0").await.unwrap_err();
@@ -1279,15 +1298,17 @@ mod tests {
         std::fs::write(staging.join("marcador.txt"), "previo").expect("se escribe el marcador");
         let (program, args) = hanging_command();
         let log = tempfile::tempfile().expect("debe crear el registro anónimo");
-        let mut child = avi_process::spawn_with_allowlist(avi_process::RestrictedSpawnRequest {
-            program,
-            args,
-            stdin: avi_process::StdinSpec::Null,
-            stderr_file: log.try_clone().expect("debe clonar el registro"),
-            stdout_file: log,
-            creation_flags: 0,
-            extra_allowed: Vec::new(),
-        })
+        let mut child = evolutivex_voice_interconnector_process::spawn_with_allowlist(
+            evolutivex_voice_interconnector_process::RestrictedSpawnRequest {
+                program,
+                args,
+                stdin: evolutivex_voice_interconnector_process::StdinSpec::Null,
+                stderr_file: log.try_clone().expect("debe clonar el registro"),
+                stdout_file: log,
+                creation_flags: 0,
+                extra_allowed: Vec::new(),
+            },
+        )
         .expect("se lanza al hijo colgado");
         let pid = child.id();
         let outcome = child
@@ -1308,7 +1329,7 @@ mod tests {
         );
         assert!(
             child.try_wait().expect("debe consultar al hijo").is_some()
-                && !avi_process::pid_alive_exact(pid),
+                && !evolutivex_voice_interconnector_process::pid_alive_exact(pid),
             "el hijo vencido debe estar muerto, sin huérfano"
         );
     }

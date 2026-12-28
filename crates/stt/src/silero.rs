@@ -19,7 +19,7 @@ use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
 use ort::value::Tensor;
 
-use avi_core::engine::{VadModel, VoiceActivityDetector};
+use evolutivex_voice_interconnector_core::engine::{VadModel, VoiceActivityDetector};
 
 /// Muestras de audio por ventana que consume el modelo a 16 kHz.
 const WINDOW_LEN: usize = 512;
@@ -41,7 +41,7 @@ pub struct SileroVadModel {
 impl SileroVadModel {
     /// Inicializa ONNX Runtime y comprueba que el modelo en `model_path` carga.
     pub fn new(model_path: impl AsRef<Path>) -> anyhow::Result<Self> {
-        avi_shared::onnx_runtime::ensure_onnx_runtime()?;
+        evolutivex_voice_interconnector_shared::onnx_runtime::ensure_onnx_runtime()?;
         let model_path = model_path.as_ref().to_path_buf();
         session(&model_path).context("fallo al cargar el modelo Silero VAD")?;
         Ok(Self { model_path })
@@ -134,9 +134,13 @@ mod tests {
 
     /// Carga el modelo desde la raíz de modelos que provisiona `setup`.
     fn load_model() -> SileroVadModel {
-        let dir = avi_store::test_support::require_model(avi_shared::paths::SILERO_VAD_MODEL);
-        SileroVadModel::new(dir.join(avi_shared::paths::SILERO_VAD_MODEL_FILE))
-            .expect("el modelo Silero VAD debe cargar")
+        let dir = evolutivex_voice_interconnector_store::test_support::require_model(
+            evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL,
+        );
+        SileroVadModel::new(
+            dir.join(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL_FILE),
+        )
+        .expect("el modelo Silero VAD debe cargar")
     }
 
     /// Probabilidades por ventana de 512 muestras de toda la señal.
@@ -166,7 +170,7 @@ mod tests {
     fn silero_separates_silence_from_speech_and_reset_is_deterministic() {
         let wav = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../denoise/tests/data/voz_clean.wav");
-        let pcm: Vec<f32> = avi_audio::load_wav_16k_mono_pcm(&wav)
+        let pcm: Vec<f32> = evolutivex_voice_interconnector_audio::load_wav_16k_mono_pcm(&wav)
             .expect("el WAV debe cargarse")
             .iter()
             .map(|&s| f32::from(s) / 32768.0)

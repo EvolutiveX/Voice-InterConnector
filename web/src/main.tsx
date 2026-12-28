@@ -19,7 +19,7 @@ import "./style.css";
 const configFromPage = (): ApiConfig => {
   const content = (name: string): string =>
     document.querySelector(`meta[name="${name}"]`)?.getAttribute("content") ?? "";
-  return { token: content("avi-token"), port: content("avi-port") };
+  return { token: content("token"), port: content("port") };
 };
 
 type Screen =
@@ -44,7 +44,7 @@ function Shell({ screen, children }: { screen: Screen["kind"]; children: Compone
             <path d="M0 5h18" stroke="var(--own)" stroke-width="5" />
             <path d="M10 15h18" stroke="var(--dub)" stroke-width="5" />
           </svg>
-          AI Voice-InterConnector
+          EvolutiveX Voice-InterConnector
         </div>
         <nav aria-label="Pasos de la sesión">
           <ol class="steps">

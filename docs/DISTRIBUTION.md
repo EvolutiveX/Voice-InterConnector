@@ -1,6 +1,6 @@
 # Canales de distribución
 
-`ai-voice-interconnector` se distribuye por un **único canal nativo**, publicado
+`evolutivex-voice-interconnector` se distribuye por un **único canal nativo**, publicado
 en cada tag `v*`: **archivos comprimidos** (`tar.gz`/`.zip`) que agrupan el
 binario Rust con el motor TTS, ONNX Runtime y los documentos de licencia
 (ver [docs/BUILD.md](BUILD.md)). La distribución es 100 % Rust.
@@ -24,16 +24,16 @@ binario Rust con el motor TTS, ONNX Runtime y los documentos de licencia
 | **Dependencias del sistema** | Ninguna instalación adicional: solo el sistema base. Windows: el archivo trae las cinco DLL del runtime de VC++. Linux: glibc ≥ 2.28 y las librerías de C y C++ que toda distribución con glibc trae; sin ALSA solo fallan las órdenes de audio. macOS: macOS 26 (Tahoe) o posterior. Detalle en [BUILD.md](BUILD.md#dependencias-de-runtime-por-plataforma) |
 | **SmartScreen / Gatekeeper** | Bloquea el primer arranque si el binario se descarga por navegador; el one-liner lo evita (ver más abajo) |
 | **Actualización** | Con el binario instalado: `self update --check` (informa sin modificar) o `self update`; el bootstrap no tiene `--check`; o `brew upgrade --cask` |
-| **Desinstalación** | `ai-voice-interconnector self uninstall` (todo, con `--yes` para no preguntar) o `ai-voice-interconnector cleanup --model` solo para los modelos; en Homebrew `brew uninstall --cask --zap` |
+| **Desinstalación** | `evolutivex-voice-interconnector self uninstall` (todo, con `--yes` para no preguntar) o `evolutivex-voice-interconnector cleanup --model` solo para los modelos; en Homebrew `brew uninstall --cask --zap` |
 | **Publicación en CI** | `publish-release` → GitHub Release; `publish-metadata` → Cask del tap |
 | **Reversibilidad de la publicación** | El Release es público al publicarse: revertir implica borrar un Release ya público |
 
-La interfaz gráfica local (`app`) requiere un navegador compatible ya instalado (Chrome o Edge 159 o superior), pero el canal nativo no instalará ni distribuirá un navegador. Ese requisito corresponde únicamente a la GUI; la CLI conserva su dependencia de sistema actual. El binario de distribución con la feature `app` lleva la interfaz compilada incrustada y la sirve el propio daemon en `/app/`; sin esa feature, el comando `app` sale con `app_unsupported`. Los vídeos que la interfaz exporta se guardan en la carpeta Vídeos del usuario (`AI Voice-InterConnector/<id de sesión>/`, desviable con `AVI_VIDEOS_DIR`) y no forman parte del artefacto: sobreviven a `cleanup` y a la desinstalación.
+La interfaz gráfica local (`app`) requiere un navegador compatible ya instalado (Chrome o Edge 159 o superior), pero el canal nativo no instalará ni distribuirá un navegador. Ese requisito corresponde únicamente a la GUI; la CLI conserva su dependencia de sistema actual. El binario de distribución con la feature `app` lleva la interfaz compilada incrustada y la sirve el propio daemon en `/app/`; sin esa feature, el comando `app` sale con `app_unsupported`. Los vídeos que la interfaz exporta se guardan en la carpeta Vídeos del usuario (`EvolutiveX Voice-InterConnector/<id de sesión>/`, desviable con `EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR`) y no forman parte del artefacto: sobreviven a `cleanup` y a la desinstalación.
 
 `setup` provisiona los modelos en la raíz de modelos **exclusiva de la
-aplicación** (`models_cache_dir()`: `%LOCALAPPDATA%\ai-voice-interconnector\cache\models`
-en Windows, `~/Library/Caches/ai-voice-interconnector/models` en macOS y
-`$XDG_CACHE_HOME/ai-voice-interconnector/models` en Linux): ningún modelo viaja
+aplicación** (`models_cache_dir()`: `%LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models`
+en Windows, `~/Library/Caches/evolutivex-voice-interconnector/models` en macOS y
+`$XDG_CACHE_HOME/evolutivex-voice-interconnector/models` en Linux): ningún modelo viaja
 dentro del archivo, se descargan en el primer `setup`.
 
 ## Formato de los artefactos
@@ -46,10 +46,10 @@ runtime de VC++ en Windows: `vcruntime140.dll`, `vcruntime140_1.dll`,
 
 | Target | Asset del release | Binario interno |
 |---|---|---|
-| `build-linux-x64` | `ai-voice-interconnector-<ver>-x86_64-linux.tar.gz` | `ai-voice-interconnector` |
-| `build-linux-arm64` | `ai-voice-interconnector-<ver>-arm64-linux.tar.gz` | `ai-voice-interconnector` |
-| `build-darwin-arm64` | `ai-voice-interconnector-<ver>-arm64-macos.tar.gz` | `ai-voice-interconnector` |
-| `build-windows-x64` | `ai-voice-interconnector-<ver>-x86_64-windows.zip` | `ai-voice-interconnector.exe` |
+| `build-linux-x64` | `evolutivex-voice-interconnector-<ver>-x86_64-linux.tar.gz` | `evolutivex-voice-interconnector` |
+| `build-linux-arm64` | `evolutivex-voice-interconnector-<ver>-arm64-linux.tar.gz` | `evolutivex-voice-interconnector` |
+| `build-darwin-arm64` | `evolutivex-voice-interconnector-<ver>-arm64-macos.tar.gz` | `evolutivex-voice-interconnector` |
+| `build-windows-x64` | `evolutivex-voice-interconnector-<ver>-x86_64-windows.zip` | `evolutivex-voice-interconnector.exe` |
 
 Los 5 documentos incluidos son `LICENSE`, `NOTICE`, `THIRD-PARTY-LICENSES.md`,
 `SOURCE-OFFER.md` (disponibilidad de la fuente, MPL-2.0 §3.2) y `README.md`. Al viajar dentro
@@ -74,14 +74,14 @@ mismo** y encadena `setup` (el `setup` solo provisiona modelos):
   diagnóstico de glibc ≥ 2.28 si el
   binario no arranca) y delega en
   `self install`, que crea el symlink
-  `~/.local/bin/ai-voice-interconnector` y encadena `setup`.
+  `~/.local/bin/evolutivex-voice-interconnector` y encadena `setup`.
 - **macOS** — el mismo `install.sh` (POSIX, `curl | sh`): descarga el `tar.gz`
   de arm64 (Apple Silicon; Mac Intel responde `unsupported_platform`),
   verifica el checksum, comprueba el arranque y delega en `self install`, que
   además limpia la cuarentena de Gatekeeper del programa instalado.
   **Vía complementaria** para usuarios de Homebrew: el Cask del tap propio
-  (`brew tap CristianRojas-SoftwareEngineer/ai-voice-interconnector && brew
-  install --cask ai-voice-interconnector`), que resuelve PATH y desinstalación
+  (`brew tap EvolutiveX/tap && brew
+  install --cask evolutivex-voice-interconnector`), que resuelve PATH y desinstalación
   (`--zap`) sin intervención manual, pero exige Homebrew, no provisiona los
   modelos y no quita la cuarentena: instala un binario sin notarizar, y
   Gatekeeper puede avisar en el primer arranque.
@@ -90,7 +90,7 @@ mismo** y encadena `setup` (el `setup` solo provisiona modelos):
   verifica su checksum, comprueba el arranque y delega en `self install`, que
   registra ese directorio en
   el PATH de usuario (HKCU, sin UAC) de forma idempotente y termina con
-  `ai-voice-interconnector setup`.
+  `evolutivex-voice-interconnector setup`.
 
 El porqué de que `install.ps1` no dispare SmartScreen (a diferencia de
 la descarga por navegador) está explicado en
@@ -126,14 +126,14 @@ retorno, y es lo que permite que un job posterior del mismo pipeline
 **Prerrequisitos del canal de Homebrew.** El Cask de macOS depende de dos recursos
 de una sola vez, ya creados:
 
-- El repositorio tap `homebrew-ai-voice-interconnector` (público), que aloja
-  `Casks/ai-voice-interconnector.rb`.
+- El repositorio tap `homebrew-evolutivex-voice-interconnector` (público), que aloja
+  `Casks/evolutivex-voice-interconnector.rb`.
 - El context de CircleCI `homebrew-tap`, con la variable `HOMEBREW_TAP_PAT` (un PAT
   fine-grained con permiso `Contents:RW` solo sobre el tap), que autoriza el push del
   Cask actualizado.
 
 El bootstrap de una línea no necesita ningún recurso previo. `publish-metadata` crea
-o reescribe `Casks/ai-voice-interconnector.rb` en el tap en cada release, y el único
+o reescribe `Casks/evolutivex-voice-interconnector.rb` en el tap en cada release, y el único
 prerrequisito es que el repositorio tap exista: regenerar y re-empujar produce el
 mismo resultado, así que el reintento es seguro en cualquier momento.
 

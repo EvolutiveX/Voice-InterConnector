@@ -19,18 +19,24 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use avi_core::engine::{InputLanguage, PassthroughDenoise, SttEngine, TranslationEngine};
-use avi_core::{
+use axum::body::Body;
+use axum::http::StatusCode;
+use evolutivex_voice_interconnector_core::engine::{
+    InputLanguage, PassthroughDenoise, SttEngine, TranslationEngine,
+};
+use evolutivex_voice_interconnector_core::{
     CleanAudio, DenoiseModel, NoiseCleaner, SpeechSynthesizer, SynthesisRequest, SynthesisStep,
     VadModel, VoiceActivityDetector,
 };
-use avi_daemon::DaemonState;
-use avi_session::events::AudioIn;
-use avi_session::export::{decode_video_audio, read_pcm, ALIGNMENT_EVENT};
-use avi_session::pipeline::SessionEngines;
-use avi_store::{SessionId, SessionMeta, SessionStatus, SessionVersion, SpeechStore, VoiceStore};
-use axum::body::Body;
-use axum::http::StatusCode;
+use evolutivex_voice_interconnector_daemon::DaemonState;
+use evolutivex_voice_interconnector_session::events::AudioIn;
+use evolutivex_voice_interconnector_session::export::{
+    decode_video_audio, read_pcm, ALIGNMENT_EVENT,
+};
+use evolutivex_voice_interconnector_session::pipeline::SessionEngines;
+use evolutivex_voice_interconnector_store::{
+    SessionId, SessionMeta, SessionStatus, SessionVersion, SpeechStore, VoiceStore,
+};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
 use tokio::net::TcpStream;
@@ -102,18 +108,22 @@ impl SttEngine for FixedStt {
         &self,
         audio_pcm: &[i16],
         _language: InputLanguage,
-    ) -> anyhow::Result<avi_core::engine::TranscriptWithWords> {
+    ) -> anyhow::Result<evolutivex_voice_interconnector_core::engine::TranscriptWithWords> {
         std::thread::sleep(self.0);
         let text = "hola".to_string();
         let start_sec = audio_pcm.len() as f64 / 16_000.0 - 0.001;
-        Ok(avi_core::engine::TranscriptWithWords {
-            words: vec![avi_core::engine::WordTimestamp {
-                word: text.clone(),
-                start_sec,
-                end_sec: start_sec + 0.0005,
-            }],
-            text,
-        })
+        Ok(
+            evolutivex_voice_interconnector_core::engine::TranscriptWithWords {
+                words: vec![
+                    evolutivex_voice_interconnector_core::engine::WordTimestamp {
+                        word: text.clone(),
+                        start_sec,
+                        end_sec: start_sec + 0.0005,
+                    },
+                ],
+                text,
+            },
+        )
     }
 }
 
@@ -257,7 +267,7 @@ async fn serve_harness(
         .expect("puerto local");
     let port = listener.local_addr().expect("dirección").port();
     state.set_graphic_port(port);
-    let app = avi_daemon::build_router_with_state(state.clone());
+    let app = evolutivex_voice_interconnector_daemon::build_router_with_state(state.clone());
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("servidor");
     });
@@ -713,7 +723,7 @@ impl Harness {
 }
 
 async fn send_chunk(client: &mut Client, seq: u32, bytes: &[u8]) {
-    let chunk = avi_session::events::VideoChunk {
+    let chunk = evolutivex_voice_interconnector_session::events::VideoChunk {
         seq,
         bytes: bytes.to_vec(),
     };
@@ -1430,12 +1440,15 @@ async fn review_request(
         .uri(uri)
         .header("host", format!("127.0.0.1:{REVIEW_PORT}"))
         .header("origin", format!("http://127.0.0.1:{REVIEW_PORT}"))
-        .header("x-avi-token", state.graphic_token().as_str());
+        .header(
+            "x-evolutivex-voice-interconnector-token",
+            state.graphic_token().as_str(),
+        );
     let text = body.map(|value| value.to_string()).unwrap_or_default();
     if !text.is_empty() {
         builder = builder.header("content-type", "application/json");
     }
-    let response = avi_daemon::build_router_with_state(state.clone())
+    let response = evolutivex_voice_interconnector_daemon::build_router_with_state(state.clone())
         .oneshot(builder.body(Body::from(text)).unwrap())
         .await
         .unwrap();
@@ -1859,7 +1872,10 @@ async fn generation_with_packaged_ffmpeg_abandons_and_preserves_outputs() {
         ffmpeg.clone(),
     );
     // El MP4 va al directorio temporal, no a los videos del usuario.
-    std::env::set_var("AVI_VIDEOS_DIR", harness.dir.path().join("videos"));
+    std::env::set_var(
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_VIDEOS_DIR",
+        harness.dir.path().join("videos"),
+    );
     let id = seed_review_session(&harness, "sesion-real", SessionStatus::Finalized);
     seed_real_media(&harness, &id, &ffmpeg);
 
@@ -1922,7 +1938,7 @@ async fn generation_with_packaged_ffmpeg_abandons_and_preserves_outputs() {
 #[test]
 #[ignore = "requiere el ffmpeg empaquetado"]
 fn render_with_positive_offset_keeps_the_corrected_frame() {
-    use avi_session::export::{render_mp4, TrackPlan};
+    use evolutivex_voice_interconnector_session::export::{render_mp4, TrackPlan};
     use std::sync::atomic::AtomicBool;
 
     let ffmpeg = packaged_ffmpeg();

@@ -21,7 +21,7 @@ Paquetes de release `0.53.2` de los cuatro targets (FFmpeg 9.0.2), tal como los 
 
 ## Precondiciones
 
-Tener los assets de un release (`ai-voice-interconnector-X.Y.Z-<target>.zip`/`.tar.gz`, `SOURCE-OFFER.md` y los assets de fuentes de FFmpeg).
+Tener los assets de un release (`evolutivex-voice-interconnector-X.Y.Z-<target>.zip`/`.tar.gz`, `SOURCE-OFFER.md` y los assets de fuentes de FFmpeg).
 
 ## Pasos para reproducir
 
@@ -76,7 +76,7 @@ La causa está confirmada.
 
 1. **Receta.** FFmpeg 9.0.2 con `--disable-autodetect`, `--disable-network`, sin `ffplay` ni `ffprobe`, y con solo `--enable-libmp3lame --enable-libopus --enable-libvorbis` además de los codificadores nativos. Las dependencias (`lame`, `opus`, `vorbis` y `ogg`) se fijan por URL y SHA-256. La licencia resultante es LGPL-2.1-or-later.
 2. **Pipeline en un repositorio aparte**, con el mismo patrón que `evolutivex-voice-engine`. Compila los cuatro binarios y, en el mismo job, el archivo de fuentes: FFmpeg, las cuatro dependencias, la receta y los registros de `configure`. Publica una release por pin.
-3. **Integración en AVI.**
+3. **Integración en Voice-InterConnector.**
    - `ffmpeg_download` apunta a esa release, y `packaging/pins.json` fija los hashes de los binarios y del archivo de fuentes.
    - Desaparecen `ffmpeg_build_scripts_published`, los assets de configuración de build por target y la oferta por solicitud.
    - `source-offer --check` y la verificación de los assets del Release exigen el archivo de fuentes.

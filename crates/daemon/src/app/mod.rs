@@ -24,7 +24,6 @@ pub(crate) use session_channel::SessionModels;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, MutexGuard, PoisonError};
 
-use avi_store::SessionId;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{WebSocket, WebSocketUpgrade};
 use axum::extract::{Request, State};
@@ -32,13 +31,14 @@ use axum::http::{header, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
+use evolutivex_voice_interconnector_store::SessionId;
 use serde_json::json;
 use tokio::sync::Notify;
 
 use crate::{with_sv, DaemonState};
 
 /// Cabecera que lleva el token de la interfaz gráfica.
-pub const TOKEN_HEADER: &str = "x-avi-token";
+pub const TOKEN_HEADER: &str = "x-evolutivex-voice-interconnector-token";
 
 /// Plazo para que llegue el primer mensaje, con el token, del canal de audio y
 /// control.
@@ -188,7 +188,7 @@ pub(crate) const TEST_PORT: u16 = 8765;
 /// pruebas de este módulo y las de los recursos incrustados.
 #[cfg(test)]
 pub(crate) fn contract_state() -> (tempfile::TempDir, Arc<DaemonState>) {
-    use avi_store::{SpeechStore, VoiceStore};
+    use evolutivex_voice_interconnector_store::{SpeechStore, VoiceStore};
 
     let dir = tempfile::tempdir().expect("directorio temporal");
     let state = DaemonState::for_contract_tests(

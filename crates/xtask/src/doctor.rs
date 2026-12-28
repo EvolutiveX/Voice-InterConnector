@@ -7,7 +7,7 @@
 //! `xtask doctor`: diagnóstico solo-lectura del entorno de desarrollo.
 //!
 //! La tabla de requisitos se declara una sola vez aquí: los pines (Rust, ONNX
-//! Runtime, FFmpeg, el motor TTS…) se leen de `packaging/pins.json` vía `avi-shared`, y de
+//! Runtime, FFmpeg, el motor TTS…) se leen de `packaging/pins.json` vía `evolutivex-voice-interconnector-shared`, y de
 //! ahí los consumen `doctor`, `bootstrap` y la CI. Por cada requisito informa
 //! si está correcto, falta o tiene una versión distinta de la fijada; cuando
 //! algo falta, da el comando exacto de instalación para el gestor detectado
@@ -17,7 +17,7 @@
 //! Admite `--json`. No modifica nada.
 
 use anyhow::Result;
-use avi_shared::pins::Pins;
+use evolutivex_voice_interconnector_shared::pins::Pins;
 use std::path::{Path, PathBuf};
 
 /// Filas de la tabla de requisitos, en su orden. `sccache` y
@@ -105,7 +105,7 @@ pub(crate) fn probe_command(program: impl AsRef<std::ffi::OsStr>) -> std::proces
     {
         use std::os::windows::process::CommandExt;
         let mut cmd = std::process::Command::new(program);
-        cmd.creation_flags(avi_process::CREATE_NO_WINDOW);
+        cmd.creation_flags(evolutivex_voice_interconnector_process::CREATE_NO_WINDOW);
         cmd
     }
     #[cfg(not(windows))]
@@ -775,23 +775,23 @@ fn probe_onnx_drift(root: &Path, pins: &Pins) -> Option<String> {
 }
 
 /// `true` si los modelos ya están provisionados según la integridad mínima
-/// que exige `avi_store::ModelStore`.
+/// que exige `evolutivex_voice_interconnector_store::ModelStore`.
 pub(crate) fn models_are_provisioned() -> bool {
     models_drift().is_empty()
 }
 
 /// Deriva de modelos obligatorios, validando snapshots y ficheros requeridos.
 fn models_drift() -> Vec<String> {
-    let models = match avi_shared::paths::models_cache_dir() {
+    let models = match evolutivex_voice_interconnector_shared::paths::models_cache_dir() {
         Ok(models) => models,
         Err(e) => return vec![format!("no se pudo resolver la caché de modelos: {e}")],
     };
-    let store = avi_store::ModelStore::at(models);
+    let store = evolutivex_voice_interconnector_store::ModelStore::at(models);
     model_drift_for_store(&store)
 }
 
-fn model_drift_for_store(store: &avi_store::ModelStore) -> Vec<String> {
-    avi_shared::paths::MODEL_REVISIONS
+fn model_drift_for_store(store: &evolutivex_voice_interconnector_store::ModelStore) -> Vec<String> {
+    evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS
         .iter()
         .filter_map(|pin| match store.provisioning_status(pin.name) {
             Ok(true) => None,
@@ -833,7 +833,8 @@ pub(crate) fn check(root: &Path, pins: &Pins) -> Report {
 
 /// Lee los pines desde la raíz del repositorio.
 pub(crate) fn load_pins(root: &Path) -> Result<Pins> {
-    avi_shared::pins::load_from_root(root).map_err(|e| anyhow::anyhow!("{e}"))
+    evolutivex_voice_interconnector_shared::pins::load_from_root(root)
+        .map_err(|e| anyhow::anyhow!("{e}"))
 }
 
 fn status_text(status: &Status) -> &'static str {
@@ -998,7 +999,7 @@ fn find_pending_resources(root: &Path) -> Result<Vec<String>> {
 }
 
 fn models_cache_root() -> Result<PathBuf> {
-    Ok(avi_shared::paths::models_cache_dir()?)
+    Ok(evolutivex_voice_interconnector_shared::paths::models_cache_dir()?)
 }
 
 fn find_incomplete_files(root: &Path) -> Result<Vec<String>> {
@@ -1164,7 +1165,8 @@ mod tests {
     #[test]
     fn pins_match_json_source() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-        let pins = avi_shared::pins::load_from_root(&root).expect("pins.json válido");
+        let pins = evolutivex_voice_interconnector_shared::pins::load_from_root(&root)
+            .expect("pins.json válido");
         for field in [
             &pins.rust,
             &pins.ort,
@@ -1497,10 +1499,11 @@ mod tests {
     #[test]
     fn model_drift_uses_store_integrity_contract() {
         let root = tempfile::tempdir().unwrap();
-        let store = avi_store::ModelStore::at(root.path().to_path_buf());
+        let store =
+            evolutivex_voice_interconnector_store::ModelStore::at(root.path().to_path_buf());
         assert_eq!(
             model_drift_for_store(&store).len(),
-            avi_shared::paths::MODEL_REVISIONS.len()
+            evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS.len()
         );
     }
 
@@ -1515,10 +1518,11 @@ mod tests {
             "x86_64-unknown-linux-gnu"
         };
         let pins = fixture_pins();
-        let models = avi_store::ModelStore::at(root.path().to_path_buf());
+        let models =
+            evolutivex_voice_interconnector_store::ModelStore::at(root.path().to_path_buf());
         assert_eq!(
             model_drift_for_store(&models).len(),
-            avi_shared::paths::MODEL_REVISIONS.len()
+            evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS.len()
         );
 
         let ort = root.path().join("ort");

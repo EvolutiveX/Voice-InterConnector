@@ -60,7 +60,7 @@ function installProbe() {
         return true;
       }
     }
-    registerProcessor("avi-monitor", Monitor);`;
+    registerProcessor("monitor", Monitor);`;
 
   // La rama de medición recibe la ganancia de escucha y devuelve ceros.
   // El micrófono y el grafo original conservan sus conexiones.
@@ -70,7 +70,7 @@ function installProbe() {
       context = this;
       const url = URL.createObjectURL(new Blob([processor], { type: "application/javascript" }));
       ready = this.audioWorklet.addModule(url).then(() => {
-        tap = new AudioWorkletNode(this, "avi-monitor", { outputChannelCount: [1] });
+        tap = new AudioWorkletNode(this, "monitor", { outputChannelCount: [1] });
         tap.connect(this.destination);
         tap.port.onmessage = ({ data }) => {
           if (!data || (!sessionId && !window.isControl)) return;
@@ -248,7 +248,7 @@ function installProbe() {
     }
     window.received = original;
     return { sessionId, rate, first, blocks, gaps, missing, muted, changes, incidents,
-      played: window.__aviPlayedLog };
+      played: window.__playedLog };
   };
 }
 
@@ -290,7 +290,7 @@ const browser = await chromium.launch({
 });
 let timer;
 const cpu = [];
-const dir = mkdtempSync(join(tmpdir(), "avi-playback-"));
+const dir = mkdtempSync(join(tmpdir(), "evolutivex-voice-interconnector-playback-"));
 const raw = join(dir, "rendered.f32");
 const journal = join(dir, "events.jsonl");
 console.log("Directorio de medición:", dir);
@@ -316,7 +316,7 @@ try {
   const page = await browser.newPage();
   await page.exposeFunction("saveEvidence", persist);
   await page.addInitScript(installProbe);
-  const port = Number(process.env.AVI_DAEMON_PORT || 8765);
+  const port = Number(process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT || 8765);
   await page.goto(`http://127.0.0.1:${port}/app/`, { waitUntil: "networkidle" });
   if (control) {
     await page.evaluate(() => window.control());
@@ -333,7 +333,7 @@ try {
       last = now;
     }, 1000);
     if (synthetic) {
-      await page.waitForFunction(() => window.__aviPlayedLog?.length >= 3, null, { timeout: 60000 });
+      await page.waitForFunction(() => window.__playedLog?.length >= 3, null, { timeout: 60000 });
       await page.getByTestId("stop-session").click();
     }
     await page.waitForFunction(() => window.probeClosing, null, { timeout: synthetic ? 50000 : 0 });
@@ -356,8 +356,8 @@ try {
   const received = Buffer.concat(receivedBytes.map(part => Buffer.from(part, "base64")));
   saveWave(dir, "received", 24000, Float32Array.from(
     new Int16Array(received.buffer, received.byteOffset, received.length / 2), x => x / 32768));
-  const root = process.env.AVI_DATA_DIR ?? (process.platform === "win32"
-    ? join(process.env.LOCALAPPDATA, "ai-voice-interconnector", "data") : null);
+  const root = process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR ?? (process.platform === "win32"
+    ? join(process.env.LOCALAPPDATA, "evolutivex-voice-interconnector", "data") : null);
   if (!control && root && /^[a-z0-9-]+$/.test(report.sessionId ?? "")) {
     const folder = join(root, "sessions", report.sessionId);
     try {

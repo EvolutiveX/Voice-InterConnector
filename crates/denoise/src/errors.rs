@@ -11,7 +11,7 @@
 //! fija aquí: sale siempre de la tabla común a partir del `reason`, también
 //! en lote.
 
-use avi_core::exit_codes::{CliError, ExitCode};
+use evolutivex_voice_interconnector_core::exit_codes::{CliError, ExitCode};
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -32,7 +32,7 @@ pub enum E {
     EModelMissing(String),
     /// Al procesador le faltan instrucciones exigidas.
     #[error("{0}")]
-    EUnsupportedCpu(#[from] avi_shared::cpu::UnsupportedCpu),
+    EUnsupportedCpu(#[from] evolutivex_voice_interconnector_shared::cpu::UnsupportedCpu),
     #[error("{0}")]
     EFfmpegFailed(String),
     /// El texto del error del sistema no sale en el mensaje: va al detalle.
@@ -85,14 +85,14 @@ impl E {
 #[cfg(test)]
 mod tests {
     use super::E;
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
     /// Tabla de mapeo de cada variante a su `reason`; el código de su
     /// `CliError` es siempre el que la tabla común asigna a ese `reason`.
     #[test]
     fn every_variant_maps_to_its_reason_and_exit_code() {
         let io = || E::EIo(std::io::Error::other("fallo"));
-        let old_cpu = avi_shared::cpu::UnsupportedCpu {
+        let old_cpu = evolutivex_voice_interconnector_shared::cpu::UnsupportedCpu {
             missing: vec!["AVX2"],
         };
         let table: Vec<(E, &str, i32)> = vec![

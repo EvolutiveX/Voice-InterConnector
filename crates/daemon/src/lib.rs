@@ -31,14 +31,16 @@ pub mod reservation;
 pub mod spawn;
 /// Familia de los logs por arranque del daemon (`daemon_<pid>_<ms>.log`).
 pub const DAEMON_LOG_FAMILY: &str = "daemon";
-use avi_core::exit_codes::{CliError, ExitCode};
-use avi_core::json_emitter;
-use avi_store::{ModelStore, SessionStore, SpeechStore, VoiceName, VoiceStore};
+use evolutivex_voice_interconnector_core::exit_codes::{CliError, ExitCode};
+use evolutivex_voice_interconnector_core::json_emitter;
+use evolutivex_voice_interconnector_store::{
+    ModelStore, SessionStore, SpeechStore, VoiceName, VoiceStore,
+};
 #[cfg(feature = "native-stt")]
-use avi_stt::ParakeetEngine;
+use evolutivex_voice_interconnector_stt::ParakeetEngine;
 #[cfg(feature = "native-translation")]
-use avi_translation::Ct2TranslationEngine;
-use avi_tts::{GenerationOptions, Qwen3TtsEngine, VoiceProfile};
+use evolutivex_voice_interconnector_translation::Ct2TranslationEngine;
+use evolutivex_voice_interconnector_tts::{GenerationOptions, Qwen3TtsEngine, VoiceProfile};
 pub use spawn::{kill_tree_by_pid, pid_alive, spawn_background, wait_for_pid_death};
 // `Engine` trait requerido por el API no-deprecation de base64 0.22.
 // El daemon y el cliente raíz de la CLI intercambian el audio en base64 con
@@ -139,8 +141,8 @@ pub struct DaemonState {
 /// Motores, detector y `ffmpeg` que sustituyen a los nativos solo en las
 /// pruebas de generación.
 pub(crate) struct GenerationDoubles {
-    engines: avi_session::pipeline::SessionEngines,
-    vad: Arc<dyn avi_core::VadModel>,
+    engines: evolutivex_voice_interconnector_session::pipeline::SessionEngines,
+    vad: Arc<dyn evolutivex_voice_interconnector_core::VadModel>,
     ffmpeg: PathBuf,
 }
 
@@ -176,7 +178,7 @@ impl std::error::Error for MissingModel {}
 /// `startup_optional` no cuentan: sus operaciones fallan si faltan y el resto
 /// del servicio sigue disponible.
 fn first_missing_required_model(model_store: &ModelStore) -> Option<&'static str> {
-    avi_shared::paths::MODEL_REVISIONS
+    evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS
         .iter()
         .filter(|pin| !pin.startup_optional)
         .find(|pin| !model_store.is_provisioned(pin.name))
@@ -191,7 +193,7 @@ struct InferenceEngines {
     /// modelo está provisionado; sin él los caminos de archivo completo
     /// conservan el audio tal cual.
     #[cfg(feature = "native-stt")]
-    vad_model: Option<Arc<dyn avi_core::VadModel>>,
+    vad_model: Option<Arc<dyn evolutivex_voice_interconnector_core::VadModel>>,
     #[cfg(feature = "native-translation")]
     ct2_engines: [Ct2TranslationEngine; 2],
 }
@@ -231,16 +233,17 @@ impl DaemonState {
             return Err(MissingModel(name).into());
         }
         #[cfg(feature = "native-stt")]
-        let vad_model = avi_stt::SileroVadModel::new(
+        let vad_model = evolutivex_voice_interconnector_stt::SileroVadModel::new(
             model_store
-                .model_dir(avi_shared::paths::SILERO_VAD_MODEL)
-                .join(avi_shared::paths::SILERO_VAD_MODEL_FILE),
+                .model_dir(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL)
+                .join(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL_FILE),
         )
         .ok()
-        .map(|model| Arc::new(model) as Arc<dyn avi_core::VadModel>);
+        .map(|model| Arc::new(model) as Arc<dyn evolutivex_voice_interconnector_core::VadModel>);
         #[cfg(feature = "native-stt")]
         let stt_engine = {
-            let stt_dir = model_store.model_dir(avi_shared::paths::TRANSCRIPTION_MODEL);
+            let stt_dir = model_store
+                .model_dir(evolutivex_voice_interconnector_shared::paths::TRANSCRIPTION_MODEL);
             // El daemon vive hasta cerrar el servidor; carga Parakeet directamente.
             ParakeetEngine::new(&stt_dir).map_err(|e| {
                 anyhow::anyhow!("fallo al cargar el modelo STT {}: {e}", stt_dir.display())
@@ -248,7 +251,9 @@ impl DaemonState {
         };
         #[cfg(feature = "native-translation")]
         let load_ct2 = |pair| {
-            let dir = model_store.model_dir(&avi_shared::paths::translation_model_name(pair));
+            let dir = model_store.model_dir(
+                &evolutivex_voice_interconnector_shared::paths::translation_model_name(pair),
+            );
             Ct2TranslationEngine::new(&dir).map_err(|e| {
                 anyhow::anyhow!(
                     "fallo al cargar el modelo de traducción {}: {e}",
@@ -258,7 +263,9 @@ impl DaemonState {
         };
         #[cfg(feature = "native-translation")]
         let ct2_engines = [load_ct2("es-en")?, load_ct2("en-es")?];
-        let registry = Arc::new(registry::DaemonRegistry::new(avi_shared::paths::data_dir()?));
+        let registry = Arc::new(registry::DaemonRegistry::new(
+            evolutivex_voice_interconnector_shared::paths::data_dir()?,
+        ));
         let tts_engine = Qwen3TtsEngine::new(Some(registry.clone()))?;
         Ok(DaemonEngines {
             tts_engine,
@@ -318,9 +325,9 @@ impl DaemonState {
     #[doc(hidden)]
     pub fn with_session_doubles(
         mut self,
-        engines: avi_session::pipeline::SessionEngines,
-        denoise: Arc<dyn avi_core::DenoiseModel>,
-        vad: Arc<dyn avi_core::VadModel>,
+        engines: evolutivex_voice_interconnector_session::pipeline::SessionEngines,
+        denoise: Arc<dyn evolutivex_voice_interconnector_core::DenoiseModel>,
+        vad: Arc<dyn evolutivex_voice_interconnector_core::VadModel>,
     ) -> Self {
         self.session_doubles = Some(app::SessionModels {
             engines,
@@ -335,8 +342,8 @@ impl DaemonState {
     #[doc(hidden)]
     pub fn with_generation_doubles(
         mut self,
-        engines: avi_session::pipeline::SessionEngines,
-        vad: Arc<dyn avi_core::VadModel>,
+        engines: evolutivex_voice_interconnector_session::pipeline::SessionEngines,
+        vad: Arc<dyn evolutivex_voice_interconnector_core::VadModel>,
         ffmpeg: PathBuf,
     ) -> Self {
         self.generation_doubles = Some(GenerationDoubles {
@@ -435,7 +442,7 @@ type SharedState = Arc<DaemonState>;
 /// devuelven JSON directamente.
 ///
 /// **El protocolo del daemon tiene su propia versión**, `DAEMON_SCHEMA_VERSION`: el
-/// emisor compartido de `avi-core` lo comparte con el envelope `--json` de la CLI,
+/// emisor compartido de `evolutivex-voice-interconnector-core` lo comparte con el envelope `--json` de la CLI,
 /// pero los dos son contratos independientes y sus versiones se gobiernan por
 /// separado. Por eso la versión se pasa explícitamente en vez de leerse de una
 /// constante única: subir la de la CLI no puede arrastrar a esta. Un valor que no
@@ -504,7 +511,7 @@ fn synthesize_to_events(
         },
         &mut |step| {
             signal.loading_voice.store(
-                step == avi_core::engine::SynthesisStep::LoadingVoice,
+                step == evolutivex_voice_interconnector_core::engine::SynthesisStep::LoadingVoice,
                 std::sync::atomic::Ordering::SeqCst,
             );
             signal.changed.notify_one();
@@ -732,13 +739,23 @@ where
     let result = match outcome {
         Some(Ok(res)) => res,
         Some(Err(join_err)) => Err(anyhow::anyhow!("El hilo de síntesis falló: {}", join_err)),
-        None => Err(anyhow::Error::new(avi_tts::SynthesisTimeout { budget })),
+        None => Err(anyhow::Error::new(
+            evolutivex_voice_interconnector_tts::SynthesisTimeout { budget },
+        )),
     };
     match &result {
         Ok(_) => state.set_warm(),
         // Solo ocurre cuando la fase ya se abandonó: no hay nada que entregar.
-        Err(e) if e.downcast_ref::<avi_tts::SynthesisCancelled>().is_some() => return None,
-        Err(e) if e.downcast_ref::<avi_tts::SynthesisTimeout>().is_some() => {
+        Err(e)
+            if e.downcast_ref::<evolutivex_voice_interconnector_tts::SynthesisCancelled>()
+                .is_some() =>
+        {
+            return None
+        }
+        Err(e)
+            if e.downcast_ref::<evolutivex_voice_interconnector_tts::SynthesisTimeout>()
+                .is_some() =>
+        {
             emit_ndjson(
                 tx,
                 json!({
@@ -763,15 +780,21 @@ where
 /// está provisionado, y una voz sin `reference.qvoice` es `voice_not_found`.
 /// Cualquier otro error se devuelve sin cambios. El mensaje se conserva.
 fn typed_synthesis_error(e: anyhow::Error) -> anyhow::Error {
-    let reason = if e.downcast_ref::<avi_tts::ModelMissing>().is_some() {
+    let reason = if e
+        .downcast_ref::<evolutivex_voice_interconnector_tts::ModelMissing>()
+        .is_some()
+    {
         "model_missing"
-    } else if e.downcast_ref::<avi_tts::VoiceNotFound>().is_some() {
+    } else if e
+        .downcast_ref::<evolutivex_voice_interconnector_tts::VoiceNotFound>()
+        .is_some()
+    {
         "voice_not_found"
     } else {
         return e;
     };
-    avi_core::exit_codes::CliError::new(
-        avi_core::exit_codes::ExitCode::from_reason(reason),
+    evolutivex_voice_interconnector_core::exit_codes::CliError::new(
+        evolutivex_voice_interconnector_core::exit_codes::ExitCode::from_reason(reason),
         reason,
         e.to_string(),
     )
@@ -780,11 +803,11 @@ fn typed_synthesis_error(e: anyhow::Error) -> anyhow::Error {
 
 /// Idioma de entrada que corresponde a un token ya validado (`es` o `en`).
 #[cfg(any(feature = "native-stt", feature = "native-translation"))]
-fn input_language(token: &str) -> avi_session::events::InputLanguage {
+fn input_language(token: &str) -> evolutivex_voice_interconnector_session::events::InputLanguage {
     if token == "es" {
-        avi_session::events::InputLanguage::Es
+        evolutivex_voice_interconnector_session::events::InputLanguage::Es
     } else {
-        avi_session::events::InputLanguage::En
+        evolutivex_voice_interconnector_session::events::InputLanguage::En
     }
 }
 
@@ -869,7 +892,7 @@ async fn synthesize_handler(
 
     // Validación de texto (vacío o demasiado largo): se evalúa antes del motor y
     // devuelve un 400 con cuerpo JSON plano (no stream).
-    if let Err(e) = avi_core::validate_synthesis_text(&text) {
+    if let Err(e) = evolutivex_voice_interconnector_core::validate_synthesis_text(&text) {
         return (
             StatusCode::BAD_REQUEST,
             Json(with_sv(json!({
@@ -988,7 +1011,9 @@ async fn synthesize_handler(
             #[cfg(feature = "native-translation")]
             {
                 // Ambos idiomas son `es` o `en` y distintos: el par queda determinado.
-                let pair = avi_session::pipeline::translation_pair_for(input_language(&source_iso));
+                let pair = evolutivex_voice_interconnector_session::pipeline::translation_pair_for(
+                    input_language(&source_iso),
+                );
                 let worker_state = state.clone();
                 let worker_text = text_owned.clone();
                 let handle = tokio::task::spawn_blocking(move || {
@@ -1070,7 +1095,8 @@ async fn synthesize_handler(
         // que realmente se sintetiza (ya traducido). Al vencer o irse el
         // cliente, la fase cancela el trabajo: el motor aborta y queda caliente
         // para la siguiente petición.
-        let budget = avi_core::synthesis_budget(text_final.chars().count());
+        let budget =
+            evolutivex_voice_interconnector_core::synthesis_budget(text_final.chars().count());
         let state_synth = state.clone();
         let tx_synth = tx.clone();
         let job = move |cancel: Arc<std::sync::atomic::AtomicBool>, signal: Arc<StepSignal>| {
@@ -1110,7 +1136,7 @@ async fn synthesize_handler(
                     &tx,
                     json!({
                         "event": "error",
-                        "reason": avi_session::pipeline::synthesis_failure_reason(&e),
+                        "reason": evolutivex_voice_interconnector_session::pipeline::synthesis_failure_reason(&e),
                         "message": e.to_string(),
                     }),
                 )
@@ -1212,13 +1238,17 @@ async fn transcribe_handler(
                 .as_ref()
                 .and_then(|vad| vad.detector().ok());
             #[cfg(not(feature = "native-stt"))]
-            let mut detector: Option<Box<dyn avi_core::VoiceActivityDetector>> = None;
-            Some(avi_core::engine::transcribe_complete(
-                &engines.stt_engine,
-                detector.as_deref_mut(),
-                pcm,
-                language,
-            ))
+            let mut detector: Option<
+                Box<dyn evolutivex_voice_interconnector_core::VoiceActivityDetector>,
+            > = None;
+            Some(
+                evolutivex_voice_interconnector_core::engine::transcribe_complete(
+                    &engines.stt_engine,
+                    detector.as_deref_mut(),
+                    pcm,
+                    language,
+                ),
+            )
         });
         match with_heartbeats(&tx, "transcribe", stt_work).await {
             None => {}
@@ -1233,7 +1263,7 @@ async fn transcribe_handler(
                         outcome
                             .words
                             .iter()
-                            .map(avi_core::engine::WordTimestamp::to_json)
+                            .map(evolutivex_voice_interconnector_core::engine::WordTimestamp::to_json)
                             .collect(),
                     );
                 }
@@ -1436,12 +1466,12 @@ fn optional_seed(body: &Value) -> Result<Option<u64>, InputError> {
         None => Ok(None),
         Some(v) => v
             .as_u64()
-            .filter(|s| *s <= avi_tts::MAX_ENGINE_SEED)
+            .filter(|s| *s <= evolutivex_voice_interconnector_tts::MAX_ENGINE_SEED)
             .map(Some)
             .ok_or_else(|| {
                 InputError::usage(format!(
                     "El campo 'seed' debe ser un entero entre 0 y {}.",
-                    avi_tts::MAX_ENGINE_SEED
+                    evolutivex_voice_interconnector_tts::MAX_ENGINE_SEED
                 ))
             }),
     }
@@ -1483,14 +1513,16 @@ pub fn validate_transcribe_input(body: &Value) -> Result<Vec<i16>, InputError> {
         });
     }
 
-    let rate = avi_core::CLEANER_SAMPLE_RATE as usize;
-    if audio_bytes.len() / 2 > avi_core::MAX_TRANSCRIBE_AUDIO_SECS as usize * rate {
+    let rate = evolutivex_voice_interconnector_core::CLEANER_SAMPLE_RATE as usize;
+    if audio_bytes.len() / 2
+        > evolutivex_voice_interconnector_core::MAX_TRANSCRIBE_AUDIO_SECS as usize * rate
+    {
         return Err(InputError {
             reason: "audio_too_long",
             message: format!(
                 "El audio de la transcripción dura {} s y el máximo es {} s.",
                 (audio_bytes.len() / 2).div_ceil(rate),
-                avi_core::MAX_TRANSCRIBE_AUDIO_SECS
+                evolutivex_voice_interconnector_core::MAX_TRANSCRIBE_AUDIO_SECS
             ),
         });
     }
@@ -1539,9 +1571,11 @@ fn translate_resident_continuation(
 fn with_translator(
     state: &DaemonState,
     pair: &str,
-    translate: impl FnOnce(&dyn avi_core::engine::TranslationEngine) -> anyhow::Result<String>,
+    translate: impl FnOnce(
+        &dyn evolutivex_voice_interconnector_core::engine::TranslationEngine,
+    ) -> anyhow::Result<String>,
 ) -> Result<String, InputError> {
-    let model_name = avi_shared::paths::translation_model_name(pair);
+    let model_name = evolutivex_voice_interconnector_shared::paths::translation_model_name(pair);
     // El snapshot puede borrarse tras cargar el residente; se informa la
     // pérdida del recurso sin reconstruir el motor bajo demanda.
     if !state.model_store.is_provisioned(&model_name) {
@@ -1619,7 +1653,9 @@ async fn translate_handler(
         Ok(TranslateInput::Pair { source, target }) => (source, target),
     };
     let text = payload["text"].as_str().unwrap_or_default().to_string();
-    let pair = avi_session::pipeline::translation_pair_for(input_language(&source));
+    let pair = evolutivex_voice_interconnector_session::pipeline::translation_pair_for(
+        input_language(&source),
+    );
     // La inferencia es bloqueante: corre fuera del runtime async para no
     // detener a los demás handlers mientras traduce.
     let worker_state = state.clone();
@@ -1743,7 +1779,7 @@ fn clone_voice_response(
         }
     };
     // Una voz de fábrica es el asset embebido: no se clona encima.
-    if avi_store::is_factory_name(name.as_str()) {
+    if evolutivex_voice_interconnector_store::is_factory_name(name.as_str()) {
         return (
             StatusCode::BAD_REQUEST,
             Json(with_sv(json!({
@@ -1805,22 +1841,25 @@ fn clone_voice_response(
     // y que su duración no supera el tope, ANTES de crear el directorio
     // temporal ni tocar el modelo. Lo que el motor rechazaría se rechaza aquí
     // con `invalid_audio` en lugar de fallar tarde en el clonado.
-    let reference_secs = match avi_audio::reference::decode_reference(&audio_bytes) {
-        Ok(decoded) => decoded.duration_secs(),
-        Err(e @ avi_audio::reference::ReferenceError::Invalid(_)) => {
-            return input_error_response("invalid_audio", e.to_string());
-        }
-        Err(e @ avi_audio::reference::ReferenceError::Io(_)) => {
-            return input_error_response("io_error", e.to_string());
-        }
-    };
-    if reference_secs > avi_core::MAX_CLONE_REFERENCE_SECS as f64 {
+    let reference_secs =
+        match evolutivex_voice_interconnector_audio::reference::decode_reference(&audio_bytes) {
+            Ok(decoded) => decoded.duration_secs(),
+            Err(
+                e @ evolutivex_voice_interconnector_audio::reference::ReferenceError::Invalid(_),
+            ) => {
+                return input_error_response("invalid_audio", e.to_string());
+            }
+            Err(e @ evolutivex_voice_interconnector_audio::reference::ReferenceError::Io(_)) => {
+                return input_error_response("io_error", e.to_string());
+            }
+        };
+    if reference_secs > evolutivex_voice_interconnector_core::MAX_CLONE_REFERENCE_SECS as f64 {
         return input_error_response(
             "audio_too_long",
             format!(
                 "La referencia de clonado dura {} s y el máximo es {} s.",
                 reference_secs.ceil() as u64,
-                avi_core::MAX_CLONE_REFERENCE_SECS
+                evolutivex_voice_interconnector_core::MAX_CLONE_REFERENCE_SECS
             ),
         );
     }
@@ -1841,7 +1880,9 @@ fn clone_voice_response(
     // Directorio de trabajo con dueño: contiene la referencia de audio y el
     // `.qvoice` parcial, y se borra al soltarse por cualquier camino de salida.
     // Cuelga del scratch del daemon, cuyo barrido recoge el residuo si el proceso muere.
-    let work_dir = match avi_process::scratch::tempdir("avi_daemon_clone_") {
+    let work_dir = match evolutivex_voice_interconnector_process::scratch::tempdir(
+        "evolutivex_voice_interconnector_daemon_clone_",
+    ) {
         Ok(dir) => dir,
         Err(_) => {
             return (
@@ -1896,7 +1937,12 @@ fn clone_voice_response(
             return;
         };
         let clone_work = tokio::task::spawn_blocking(move || {
-            avi_tts::clone_voice(&base_model_dir, &source, &clone_qvoice).map(|()| (work_dir, name))
+            evolutivex_voice_interconnector_tts::clone_voice(
+                &base_model_dir,
+                &source,
+                &clone_qvoice,
+            )
+            .map(|()| (work_dir, name))
         });
         // `_work_dir` mantiene vivo el directorio hasta el final de la tarea.
         let (_work_dir, name) = match with_heartbeats(&tx, "clone", clone_work).await {
@@ -1941,7 +1987,7 @@ fn clone_voice_response(
         // Reemplaza la voz y sus locuciones: las del contenido anterior se
         // borran antes de publicar el nuevo, de modo que ninguna locución queda
         // grabada con un timbre que la voz ya no tiene.
-        let replaced = match avi_store::replace_voice(
+        let replaced = match evolutivex_voice_interconnector_store::replace_voice(
             &state.voice_store,
             &state.speech_store,
             &name,
@@ -2108,7 +2154,10 @@ async fn dub_handler(State(state): State<SharedState>, Json(payload): Json<Value
     // Duración máxima del audio (PCM 48 kHz mono): se rechaza antes de arrancar
     // cualquier trabajo pesado.
     #[cfg(feature = "native-stt")]
-    if pcm.len() as u64 > avi_core::MAX_DUB_AUDIO_SECS * u64::from(avi_core::CLEANER_SAMPLE_RATE) {
+    if pcm.len() as u64
+        > evolutivex_voice_interconnector_core::MAX_DUB_AUDIO_SECS
+            * u64::from(evolutivex_voice_interconnector_core::CLEANER_SAMPLE_RATE)
+    {
         return (
             StatusCode::BAD_REQUEST,
             Json(with_sv(json!({
@@ -2116,8 +2165,8 @@ async fn dub_handler(State(state): State<SharedState>, Json(payload): Json<Value
                 "reason": "audio_too_long",
                 "message": format!(
                     "El audio del doblaje dura {} s y el máximo es {} s.",
-                    (pcm.len() as u64).div_ceil(u64::from(avi_core::CLEANER_SAMPLE_RATE)),
-                    avi_core::MAX_DUB_AUDIO_SECS
+                    (pcm.len() as u64).div_ceil(u64::from(evolutivex_voice_interconnector_core::CLEANER_SAMPLE_RATE)),
+                    evolutivex_voice_interconnector_core::MAX_DUB_AUDIO_SECS
                 ),
             }))),
         )
@@ -2128,11 +2177,15 @@ async fn dub_handler(State(state): State<SharedState>, Json(payload): Json<Value
     #[cfg(feature = "native-stt")]
     let needs_translation = source_iso != target_iso;
     #[cfg(feature = "native-stt")]
-    let translation_pair: Option<&'static str> = needs_translation
-        .then(|| avi_session::pipeline::translation_pair_for(input_language(&source_iso)));
+    let translation_pair: Option<&'static str> = needs_translation.then(|| {
+        evolutivex_voice_interconnector_session::pipeline::translation_pair_for(input_language(
+            &source_iso,
+        ))
+    });
     #[cfg(feature = "native-stt")]
     if let Some(pair) = translation_pair {
-        let model_name = avi_shared::paths::translation_model_name(pair);
+        let model_name =
+            evolutivex_voice_interconnector_shared::paths::translation_model_name(pair);
         // El snapshot puede borrarse después del arranque; la comprobación
         // informa `model_missing` sin intentar cargar motores bajo demanda.
         if !state.model_store.is_provisioned(&model_name) {
@@ -2242,34 +2295,35 @@ async fn dub_handler(State(state): State<SharedState>, Json(payload): Json<Value
             ));
             // La referencia de la voz se resuelve al sintetizar, con la
             // temperatura de la petición: aquí solo viaja el nombre.
-            let config = avi_session::pipeline::PipelineConfig {
+            let config = evolutivex_voice_interconnector_session::pipeline::PipelineConfig {
                 input_language: input_language(&source_iso),
-                voice: avi_core::VoiceSelection {
+                voice: evolutivex_voice_interconnector_core::VoiceSelection {
                     name: voice.to_string(),
                     reference: None,
                 },
-                translation_mode: avi_session::pipeline::TranslationMode::BySentences,
+                translation_mode:
+                    evolutivex_voice_interconnector_session::pipeline::TranslationMode::BySentences,
                 natural_rate: false,
             };
             let mode = if target_iso == "es" {
-                avi_session::events::OutputMode::Es
+                evolutivex_voice_interconnector_session::events::OutputMode::Es
             } else {
-                avi_session::events::OutputMode::En
+                evolutivex_voice_interconnector_session::events::OutputMode::En
             };
             // El original del control de tempo es el audio de entrada
             // completo, PCM mono a 16 kHz, igual que en la vía local.
             let own_secs = pcm.len() as f64 / 16_000.0;
-            let pipeline = avi_session::pipeline::SegmentPipeline::start(
+            let pipeline = evolutivex_voice_interconnector_session::pipeline::SegmentPipeline::start(
                 config,
                 session_engines,
-                std::sync::Arc::new(avi_session::timeline::NoQueue),
+                std::sync::Arc::new(evolutivex_voice_interconnector_session::timeline::NoQueue),
                 sink,
             )
             .and_then(|pipeline| {
-                pipeline.submit(avi_session::pipeline::SegmentJob {
+                pipeline.submit(evolutivex_voice_interconnector_session::pipeline::SegmentJob {
                     segment_id: 0,
                     mode,
-                    input: avi_session::pipeline::SegmentInput::Audio(pcm),
+                    input: evolutivex_voice_interconnector_session::pipeline::SegmentInput::Audio(pcm),
                     own_secs,
                     own_end_secs: own_secs,
                     context_only: false,
@@ -2394,7 +2448,8 @@ const CLONE_REFERENCE_BYTES_PER_SEC: u64 = 96_000 * 2 * 4;
 
 /// Bytes por segundo del audio de `/transcribe` y `/dub`: PCM mono de 16 bits a
 /// la frecuencia a la que se limpia.
-const INPUT_AUDIO_BYTES_PER_SEC: u64 = avi_core::CLEANER_SAMPLE_RATE as u64 * 2;
+const INPUT_AUDIO_BYTES_PER_SEC: u64 =
+    evolutivex_voice_interconnector_core::CLEANER_SAMPLE_RATE as u64 * 2;
 
 /// Construye el `Router` de Axum a partir de un `Arc<DaemonState>` ya construido
 /// externamente. Lo comparten el arranque (`prepare_server`, con el estado de
@@ -2405,17 +2460,21 @@ pub fn build_router_with_state(state: Arc<DaemonState>) -> Router {
         .route("/health", get(health_handler))
         .route(
             "/voices/clone",
-            post(voices_clone_handler).layer(DefaultBodyLimit::max(avi_core::body_limit_for(
-                avi_core::MAX_CLONE_REFERENCE_SECS,
-                CLONE_REFERENCE_BYTES_PER_SEC,
-            ))),
+            post(voices_clone_handler).layer(DefaultBodyLimit::max(
+                evolutivex_voice_interconnector_core::body_limit_for(
+                    evolutivex_voice_interconnector_core::MAX_CLONE_REFERENCE_SECS,
+                    CLONE_REFERENCE_BYTES_PER_SEC,
+                ),
+            )),
         )
         .route(
             "/dub",
-            post(dub_handler).layer(DefaultBodyLimit::max(avi_core::body_limit_for(
-                avi_core::MAX_DUB_AUDIO_SECS,
-                INPUT_AUDIO_BYTES_PER_SEC,
-            ))),
+            post(dub_handler).layer(DefaultBodyLimit::max(
+                evolutivex_voice_interconnector_core::body_limit_for(
+                    evolutivex_voice_interconnector_core::MAX_DUB_AUDIO_SECS,
+                    INPUT_AUDIO_BYTES_PER_SEC,
+                ),
+            )),
         )
         .route("/synthesize", post(synthesize_handler))
         .route("/shutdown", post(shutdown_handler));
@@ -2426,10 +2485,12 @@ pub fn build_router_with_state(state: Arc<DaemonState>) -> Router {
     #[cfg(feature = "native-stt")]
     let router = router.route(
         "/transcribe",
-        post(transcribe_handler).layer(DefaultBodyLimit::max(avi_core::body_limit_for(
-            avi_core::MAX_TRANSCRIBE_AUDIO_SECS,
-            INPUT_AUDIO_BYTES_PER_SEC,
-        ))),
+        post(transcribe_handler).layer(DefaultBodyLimit::max(
+            evolutivex_voice_interconnector_core::body_limit_for(
+                evolutivex_voice_interconnector_core::MAX_TRANSCRIBE_AUDIO_SECS,
+                INPUT_AUDIO_BYTES_PER_SEC,
+            ),
+        )),
     );
     #[cfg(feature = "native-translation")]
     let router = router.route("/translate", post(translate_handler));
@@ -2525,7 +2586,7 @@ async fn reject_foreign_origin(
 /// Añade a la respuesta la cabecera `x-schema-version` con la versión del protocolo.
 async fn stamp_schema_version(mut response: Response) -> Response {
     response.headers_mut().insert(
-        avi_shared::paths::DAEMON_SCHEMA_HEADER,
+        evolutivex_voice_interconnector_shared::paths::DAEMON_SCHEMA_HEADER,
         axum::http::HeaderValue::from_static(json_emitter::DAEMON_SCHEMA_VERSION),
     );
     response
@@ -2603,7 +2664,7 @@ pub fn warm_voice_engine(state: &DaemonState, voice: &VoiceName) -> anyhow::Resu
 /// del proceso `serve`: el flag `--ready-file` la fija el manejador del binario y
 /// `run_daemon_server` la consume. No es contrato público:
 /// el padre solo conoce el flag y el fichero resultante.
-pub const READY_FILE_ENV: &str = "AVI_READY_FILE";
+pub const READY_FILE_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_READY_FILE";
 
 /// Fallo del arranque ocurrido antes de que el daemon esté listo (antes de
 /// publicar el registro de éxito). Clasifica la causa para que el llamante la
@@ -2627,7 +2688,7 @@ impl std::fmt::Display for StartupError {
         match self {
             StartupError::PortInUse { port } => write!(
                 f,
-                "El puerto {} está en uso o reservado por otro proceso: libéralo o arranca el daemon en otro puerto con AVI_DAEMON_PORT=<puerto> (0 = efímero).",
+                "El puerto {} está en uso o reservado por otro proceso: libéralo o arranca el daemon en otro puerto con EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT=<puerto> (0 = efímero).",
                 port
             ),
             StartupError::WarmVoiceMissing { voice } => write!(
@@ -2652,7 +2713,7 @@ pub enum ReadySignal {
         addr: String,
         pid: Option<u32>,
         /// Identidad del proceso del daemon publicada en el fichero, si la trae.
-        identity: Option<avi_process::ProcessIdentity>,
+        identity: Option<evolutivex_voice_interconnector_process::ProcessIdentity>,
     },
     Failed(StartupError),
 }
@@ -2667,12 +2728,14 @@ pub enum ReadySignal {
 /// nunca ve un registro a medias. Un fallo se devuelve con la ruta: sin fichero
 /// ready el padre no puede saber que el daemon está listo.
 fn publish_ready_record(path: &std::path::Path, content: &str) -> anyhow::Result<()> {
-    avi_process::write_atomically(path, content.as_bytes()).map_err(|e| {
-        anyhow::anyhow!(
-            "no se pudo publicar el fichero ready {}: {e}",
-            path.display()
-        )
-    })
+    evolutivex_voice_interconnector_process::write_atomically(path, content.as_bytes()).map_err(
+        |e| {
+            anyhow::anyhow!(
+                "no se pudo publicar el fichero ready {}: {e}",
+                path.display()
+            )
+        },
+    )
 }
 
 /// Contenido del registro de éxito: `addr` + `warm` + el PID propio + la
@@ -2686,7 +2749,7 @@ fn publish_ready_record(path: &std::path::Path, content: &str) -> anyhow::Result
 fn ready_success_content(
     addr: &SocketAddr,
     warm: &str,
-    identity: Option<avi_process::ProcessIdentity>,
+    identity: Option<evolutivex_voice_interconnector_process::ProcessIdentity>,
 ) -> anyhow::Result<String> {
     let identity = identity.ok_or_else(|| {
         anyhow::anyhow!(
@@ -2706,7 +2769,7 @@ fn ready_success_content(
 
 /// Publica el registro de éxito de este proceso.
 fn write_ready_file(path: &std::path::Path, addr: &SocketAddr, warm: &str) -> anyhow::Result<()> {
-    let identity = avi_process::process_identity(std::process::id());
+    let identity = evolutivex_voice_interconnector_process::process_identity(std::process::id());
     publish_ready_record(path, &ready_success_content(addr, warm, identity)?)
 }
 
@@ -2738,7 +2801,8 @@ fn write_ready_failure(path: &std::path::Path, err: &StartupError) -> anyhow::Re
 /// mensaje. Un `pid=` ausente, ilegible o `0` da `pid: None`.
 pub fn read_ready_signal(path: &std::path::Path) -> Option<ReadySignal> {
     let content = std::fs::read_to_string(path).ok()?;
-    let field = |key: &str| avi_process::registry::ready_field(&content, key);
+    let field =
+        |key: &str| evolutivex_voice_interconnector_process::registry::ready_field(&content, key);
     if let Some(class) = field("error") {
         let malformed = |what: &str| StartupError::Failed {
             message: format!("el registro de fallo del daemon es inválido: error={class} {what}"),
@@ -2769,7 +2833,7 @@ pub fn read_ready_signal(path: &std::path::Path) -> Option<ReadySignal> {
         };
         return Some(ReadySignal::Failed(err));
     }
-    let record = avi_process::registry::parse_ready_record(&content)?;
+    let record = evolutivex_voice_interconnector_process::registry::parse_ready_record(&content)?;
     Some(ReadySignal::Ready {
         addr: record.addr,
         pid: record.pid,
@@ -2789,16 +2853,16 @@ async fn prepare_server(
 ) -> Result<(TcpListener, SocketAddr, Arc<DaemonState>), StartupError> {
     // Habilitador: materializar las voces de fábrica en la instancia
     // (idempotente, desde el asset embebido). Sin esto, un `data_dir` virgen
-    // (sandbox de estado por instancia vía `AVI_DATA_DIR`) rechazaría
+    // (sandbox de estado por instancia vía `EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR`) rechazaría
     // `--warm-voice default` porque `default` aún no existe en disco. Tras
     // esto, una voz inexistente se rechaza igual (no es de fábrica).
-    avi_shared::diag_trace::mark("child.prepare_server.enter");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.prepare_server.enter");
     voices
         .ensure_initialized()
         .map_err(|e| StartupError::Failed {
             message: format!("No se pudo inicializar el almacén de voces: {}", e),
         })?;
-    avi_shared::diag_trace::mark("child.voices_initialized");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.voices_initialized");
 
     // Guarda de arranque: una `--warm-voice` inexistente aborta el arranque antes de
     // enlazar y de cargar modelos, sin degradar en silencio ni caer a `default`.
@@ -2809,12 +2873,12 @@ async fn prepare_server(
             message: format!("No se pudo inicializar el almacén de voces: {}", e),
         })?;
     if !warm_exists {
-        avi_shared::diag_trace::mark("child.warm_voice_missing");
+        evolutivex_voice_interconnector_shared::diag_trace::mark("child.warm_voice_missing");
         return Err(StartupError::WarmVoiceMissing {
             voice: warm_voice.to_string(),
         });
     }
-    avi_shared::diag_trace::mark("child.warm_voice_validated");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.warm_voice_validated");
 
     // El puerto se enlaza antes de cargar los modelos: un puerto ocupado falla
     // sin iniciar la carga y el puerto queda reservado durante ella. Mientras
@@ -2824,41 +2888,43 @@ async fn prepare_server(
     // en un rango reservado: el remedio es el mismo que el de un puerto en uso.
     // Sin reclamo aquí; el reclamo del árbol propio previo entre reintentos
     // vive solo en `run_supervised`.
-    avi_shared::diag_trace::mark("child.bind_enter");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.bind_enter");
     let listener = TcpListener::bind(addr).await.map_err(|e| {
         let reserved = cfg!(windows) && e.raw_os_error() == Some(10013);
         if e.kind() == std::io::ErrorKind::AddrInUse || reserved {
-            avi_shared::diag_trace::mark("child.bind_failed_port_in_use");
+            evolutivex_voice_interconnector_shared::diag_trace::mark(
+                "child.bind_failed_port_in_use",
+            );
             StartupError::PortInUse { port: addr.port() }
         } else {
-            avi_shared::diag_trace::mark("child.bind_failed_other");
+            evolutivex_voice_interconnector_shared::diag_trace::mark("child.bind_failed_other");
             StartupError::Failed {
                 message: format!("No se pudo enlazar {}: {}", addr, e),
             }
         }
     })?;
-    avi_shared::diag_trace::mark("child.port_bound");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.port_bound");
     // Puerto efímero por instancia: publicar la dirección REALMENTE enlazada
     // (con `:0` el SO asigna, nunca el literal pedido).
     let bound = listener.local_addr().map_err(|e| StartupError::Failed {
         message: format!("No se pudo leer la dirección enlazada: {}", e),
     })?;
 
-    avi_shared::diag_trace::mark("child.state_enter");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.state_enter");
     let state = DaemonState::with_stores(voices, speech).map_err(|e| {
         if e.downcast_ref::<MissingModel>().is_some() {
-            avi_shared::diag_trace::mark("child.state_model_missing");
+            evolutivex_voice_interconnector_shared::diag_trace::mark("child.state_model_missing");
             StartupError::ModelMissing {
                 message: e.to_string(),
             }
         } else {
-            avi_shared::diag_trace::mark("child.state_failed");
+            evolutivex_voice_interconnector_shared::diag_trace::mark("child.state_failed");
             StartupError::Failed {
                 message: format!("No se pudo inicializar el estado del daemon: {}", e),
             }
         }
     })?;
-    avi_shared::diag_trace::mark("child.state_built");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.state_built");
     // Las sesiones que quedaron sin finalizar tras un cierre inesperado pasan a
     // recuperables. La que no se pueda reparar no impide servir: queda en el log.
     state.session_store.recover_unfinished();
@@ -2889,7 +2955,7 @@ pub async fn run_daemon_server(
     let (listener, bound, state) = prepare_server(addr, &warm_voice, voices, speech)
         .await
         .map_err(anyhow::Error::new)?;
-    avi_shared::diag_trace::mark("child.prepare_server.done");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.prepare_server.done");
     #[cfg(unix)]
     let (mut sigterm, mut sighup, mut sigint) = {
         use tokio::signal::unix::{signal, SignalKind};
@@ -2918,7 +2984,9 @@ pub async fn run_daemon_server(
     drop(guard);
     state.set_graphic_port(bound.port());
     let app = build_router_with_state(state.clone());
-    avi_term::line::write_out_line(&format!("Daemon nativo escuchando en http://{bound}"));
+    evolutivex_voice_interconnector_term::line::write_out_line(&format!(
+        "Daemon nativo escuchando en http://{bound}"
+    ));
 
     // Transporte flag+fichero: si el padre designó fichero ready
     // (`--ready-file`), publicar la `addr` real tras enlazar y cargar el
@@ -2943,7 +3011,7 @@ pub async fn run_daemon_server(
     // Readiness por señal: el arranque emite el evento "ligado + warm"
     // (puerto real + estado) tras bind y warmup. El fichero ready (arriba) es
     // el transporte que consumen los llamantes con espera acotada; la línea
-    // `avi-daemon-ready warm=<estado> addr=<real>` en stderr es diagnóstico
+    // `evolutivex-voice-interconnector-daemon-ready warm=<estado> addr=<real>` en stderr es diagnóstico
     // redundante (stdout queda reservado al anuncio de ligado).
     let warm_state = state.clone();
     let ready_ok = ready_file.clone();
@@ -2952,7 +3020,10 @@ pub async fn run_daemon_server(
             Ok(()) => "warm",
             Err(_) => "warm_failed",
         };
-        eprintln!("avi-daemon-ready warm={} addr={}", warm, bound);
+        eprintln!(
+            "evolutivex-voice-interconnector-daemon-ready warm={} addr={}",
+            warm, bound
+        );
         if let Some(path) = ready_ok.as_ref() {
             // El daemon ya está listo y sirviendo: un fallo al actualizar el
             // estado `warm` no tumba el arranque, pero queda escrito.
@@ -3020,7 +3091,7 @@ pub async fn run_daemon_server(
     closing_state.tts_engine.close();
     // Con el motor muerto nadie usa ya el scratch: se libera aquí y no al
     // terminar el proceso, porque el supervisor puede reiniciar `serve` en proceso.
-    avi_process::scratch::release();
+    evolutivex_voice_interconnector_process::scratch::release();
     served?;
     Ok(())
 }
@@ -3046,7 +3117,7 @@ fn publish_startup_failure(err: &anyhow::Error) {
             eprintln!("aviso: {e}");
         }
     }
-    avi_shared::diag_trace::mark("child.failure_handled");
+    evolutivex_voice_interconnector_shared::diag_trace::mark("child.failure_handled");
 }
 
 /// Ejecuta el daemon con supervisión configurable de reinicios.
@@ -3203,20 +3274,22 @@ mod tests {
     fn startup_does_not_require_the_optional_silero_model() {
         let dir = tempfile::tempdir().unwrap();
         let store = ModelStore::at(dir.path().to_path_buf());
-        for pin in avi_shared::paths::MODEL_REVISIONS
+        for pin in evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS
             .iter()
             .filter(|pin| !pin.startup_optional)
         {
-            avi_store::test_support::seed_model(dir.path(), pin.name);
+            evolutivex_voice_interconnector_store::test_support::seed_model(dir.path(), pin.name);
         }
-        assert!(!store.is_provisioned(avi_shared::paths::SILERO_VAD_MODEL));
+        assert!(
+            !store.is_provisioned(evolutivex_voice_interconnector_shared::paths::SILERO_VAD_MODEL)
+        );
         assert_eq!(first_missing_required_model(&store), None);
 
         let empty = tempfile::tempdir().unwrap();
         let empty_store = ModelStore::at(empty.path().to_path_buf());
         assert_eq!(
             first_missing_required_model(&empty_store),
-            Some(avi_shared::paths::MODEL_REVISIONS[0].name)
+            Some(evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS[0].name)
         );
     }
 
@@ -3273,9 +3346,9 @@ mod tests {
     /// `read_ready_signal` lo devuelve tal cual.
     #[test]
     fn ready_success_content_round_trips_identity() {
-        let identity = avi_process::ProcessIdentity {
+        let identity = evolutivex_voice_interconnector_process::ProcessIdentity {
             start: "123".to_string(),
-            image: "ai-voice-interconnector.exe".to_string(),
+            image: "evolutivex-voice-interconnector.exe".to_string(),
         };
         let content =
             ready_success_content(&bound_addr(), "warming", Some(identity.clone())).unwrap();
@@ -3370,7 +3443,7 @@ mod tests {
     /// se borra al soltarse.
     fn test_state() -> (DaemonState, tempfile::TempDir) {
         let tmp = tempfile::Builder::new()
-            .prefix("avi_daemon_test_state_")
+            .prefix("evolutivex_voice_interconnector_daemon_test_state_")
             .tempdir()
             .expect("directorio temporal del estado");
         let state = DaemonState::for_contract_tests(
@@ -3410,9 +3483,9 @@ mod tests {
                 .expect_err("sin snapshot no se puede traducir");
         assert_eq!(missing.reason, "model_missing");
 
-        avi_store::test_support::seed_model(
+        evolutivex_voice_interconnector_store::test_support::seed_model(
             &models,
-            &avi_shared::paths::translation_model_name("es-en"),
+            &evolutivex_voice_interconnector_shared::paths::translation_model_name("es-en"),
         );
         let store = ModelStore::at(models);
         let no_engines = translate_resident(&state_with(store), "es-en", "hola")
@@ -3921,9 +3994,11 @@ mod tests {
             std::time::Duration::from_secs(1),
             move |cancel, _signal| {
                 *job_cancel_seen.lock().unwrap() = Some(cancel);
-                Err::<(), _>(anyhow::Error::new(avi_tts::SynthesisTimeout {
-                    budget: std::time::Duration::from_secs(5),
-                }))
+                Err::<(), _>(anyhow::Error::new(
+                    evolutivex_voice_interconnector_tts::SynthesisTimeout {
+                        budget: std::time::Duration::from_secs(5),
+                    },
+                ))
             },
         )
         .await;
@@ -4206,8 +4281,10 @@ mod tests {
     /// la identidad ni la dirección del daemon del pidfile.
     #[test]
     fn engine_and_state_share_daemon_registry() {
-        use avi_process::registry::{observe_pid_file, PidFileObservation};
-        use avi_tts::ResidentRegistry;
+        use evolutivex_voice_interconnector_process::registry::{
+            observe_pid_file, PidFileObservation,
+        };
+        use evolutivex_voice_interconnector_tts::ResidentRegistry;
 
         let dir = tempfile::tempdir().unwrap();
         let registry = Arc::new(registry::DaemonRegistry::new(dir.path().to_path_buf()));
@@ -4230,7 +4307,7 @@ mod tests {
             .registry
             .register_daemon(&"127.0.0.1:7001".parse().unwrap())
             .unwrap();
-        let resident = avi_process::ProcessIdentity {
+        let resident = evolutivex_voice_interconnector_process::ProcessIdentity {
             start: "1".to_string(),
             image: "evolutivex-voice-engine.exe".to_string(),
         };
@@ -4322,7 +4399,7 @@ mod tests {
         let status = resp.status();
         let version = resp
             .headers()
-            .get(avi_shared::paths::DAEMON_SCHEMA_HEADER)
+            .get(evolutivex_voice_interconnector_shared::paths::DAEMON_SCHEMA_HEADER)
             .and_then(|v| v.to_str().ok())
             .map(str::to_string);
         let bytes = resp.into_body().collect().await.unwrap().to_bytes();
@@ -4535,7 +4612,7 @@ mod tests {
                     }
                     found += 1;
                     assert!(
-                        avi_core::exit_codes::ExitCode::is_declared_reason(&reason),
+                        evolutivex_voice_interconnector_core::exit_codes::ExitCode::is_declared_reason(&reason),
                         "el reason {reason} que emite el daemon no está en la tabla"
                     );
                 }
@@ -4590,7 +4667,8 @@ mod tests {
         let path = dir.path().join("daemon.ready");
         let addr: SocketAddr = "127.0.0.1:8765".parse().unwrap();
         write_ready_file(&path, &addr, "ok").unwrap();
-        let own = avi_process::process_identity(std::process::id()).expect("identidad propia");
+        let own = evolutivex_voice_interconnector_process::process_identity(std::process::id())
+            .expect("identidad propia");
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(
             content.contains(&format!("start={}", own.start)),
@@ -4701,7 +4779,8 @@ mod tests {
     #[tokio::test]
     async fn dub_accepts_audio_at_the_duration_limit() {
         use base64::Engine;
-        let pcm = vec![0u8; avi_core::MAX_DUB_AUDIO_SECS as usize * 96_000];
+        let pcm =
+            vec![0u8; evolutivex_voice_interconnector_core::MAX_DUB_AUDIO_SECS as usize * 96_000];
         let audio_b64 = base64::engine::general_purpose::STANDARD.encode(&pcm);
         let (status, _) = post_json(
             "/dub",
@@ -4884,7 +4963,7 @@ mod tests {
     fn clone_reference_validation_within_header_deadline() {
         let wav = silence_wav(30, 48_000, 2);
         let started = std::time::Instant::now();
-        let decoded = avi_audio::reference::decode_reference(&wav)
+        let decoded = evolutivex_voice_interconnector_audio::reference::decode_reference(&wav)
             .expect("la referencia de 30 s debe decodificarse");
         let elapsed = started.elapsed();
         assert!(

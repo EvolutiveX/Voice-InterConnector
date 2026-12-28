@@ -34,7 +34,7 @@ function backgroundLevel(ffmpeg: string, video: string): number {
 }
 
 test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
-  const base = process.env.AVI_E2E_BASE_URL ?? page.url();
+  const base = process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_BASE_URL ?? page.url();
   await page.goto(`${base.replace(/\/$/, "")}/app/`);
 
   await expect(page.getByTestId("prepare-start")).toBeEnabled();
@@ -77,9 +77,9 @@ test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
 
   // El vídeo revisado lleva la voz limpia y no queda ningún archivo con el sonido
   // del micrófono, cuyo ruido tiene un RMS de 173.
-  const ffmpeg = process.env.AVI_E2E_FFMPEG;
-  expect(ffmpeg, "globalSetup debe publicar AVI_E2E_FFMPEG").toBeTruthy();
-  const sessions = join(process.env.AVI_E2E_DATA_DIR!, "sessions");
+  const ffmpeg = process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_FFMPEG;
+  expect(ffmpeg, "globalSetup debe publicar EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_FFMPEG").toBeTruthy();
+  const sessions = join(process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_DATA_DIR!, "sessions");
   const session = join(sessions, readdirSync(sessions).sort().at(-1)!);
   expect(readdirSync(session).sort()).toEqual([
     "events.jsonl",
@@ -139,7 +139,7 @@ test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
   const bodyText = await page.locator("body").innerText();
   const paths = [...new Set(bodyText.match(/[A-Za-z]:\\[^\r\n]*?\.mp4/g) ?? [])];
   expect(paths).toHaveLength(4);
-  const videosDir = process.env.AVI_E2E_VIDEOS_DIR;
+  const videosDir = process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_VIDEOS_DIR;
   for (const mp4 of paths) {
     if (videosDir) {
       expect(mp4.toLowerCase()).toContain(videosDir.toLowerCase());

@@ -48,7 +48,7 @@ pub struct Pins {
     /// se distribuye junto al ejecutable.
     pub voice_engine: String,
     /// SHA-256 (hexadecimal en minúsculas) del paquete publicado del motor de la
-    /// versión `voice_engine`, indexado por triple de Rust de AVI. Una
+    /// versión `voice_engine`, indexado por triple de Rust de Voice-InterConnector. Una
     /// descarga cuyo hash no coincide, o un triple sin entrada, es un error.
     pub voice_engine_sha256: BTreeMap<String, String>,
     pub sccache: String,

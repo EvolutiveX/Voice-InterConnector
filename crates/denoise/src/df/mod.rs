@@ -20,7 +20,7 @@ pub(crate) use simd::Kernel;
 use crate::df::net::DpdfNet;
 use crate::df::stft::StreamingStft;
 use crate::models::DpdfModel;
-use avi_core::{CleanAudio, DenoiseModel, NoiseCleaner};
+use evolutivex_voice_interconnector_core::{CleanAudio, DenoiseModel, NoiseCleaner};
 
 /// Parte del original que lleva la señal para el reconocedor. Con ruidos reales,
 /// la limpia pura sube las palabras erróneas 2,1 puntos (16 personas) y esta

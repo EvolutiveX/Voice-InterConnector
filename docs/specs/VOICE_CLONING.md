@@ -1,9 +1,9 @@
 # Especificación funcional y de diseño: clonación de voz desde archivo y micrófono en vivo
 
-> **Estado**: implementada · **Repositorio**: `AI-Voice-InterConnector`
+> **Estado**: implementada · **Repositorio**: `Voice-InterConnector`
 
 Este documento especifica funcional y técnicamente la extensión del comando
-`voice clone` en el motor **AI Voice-InterConnector** para admitir captura de audio
+`voice clone` en el motor **EvolutiveX Voice-InterConnector** para admitir captura de audio
 en vivo desde el micrófono (`--mic`), completando la simetría con los comandos
 `speech transcribe` y `speech dub`. Define los requisitos, el análisis de
 alternativas, la arquitectura de ejecución, el manejo de errores y los criterios
@@ -30,7 +30,7 @@ de aceptación de la funcionalidad.
 ## 1. Propósito
 
 Habilitar la **clonación de voz directamente desde el micrófono del usuario**
-mediante la CLI de `ai-voice-interconnector`, eliminando la fricción de requerir
+mediante la CLI de `evolutivex-voice-interconnector`, eliminando la fricción de requerir
 un archivo de audio pregrabado: se aceptan WAV de cualquier formato, FLAC,
 MP3, Ogg Vorbis y M4A, validados decodificándolos con el mismo decodificador
 de referencias que usa el motor. La clonación solo debe usarse con voces de
@@ -39,7 +39,7 @@ las que se tiene permiso: ver el [aviso de uso ético y responsable](../../READM
 La solución debe:
 
 - reutilizar la infraestructura existente de captura de audio multiplataforma
-  (`avi-audio` con `cpal`);
+  (`evolutivex-voice-interconnector-audio` con `cpal`);
 - mantener la estricta simetría de flags ya establecida en `speech transcribe` y
   `speech dub`: `[--speech-reference <archivo> | --mic]`;
 - preservar la arquitectura del daemon y el protocolo IPC sin cambios en
@@ -58,13 +58,13 @@ La solución debe:
 - Soportar el flag `--duration <segs>` (1..30 s), exclusivo de `--mic`.
 - Soportar captura *push-to-talk* (Enter para finalizar) en terminal interactiva
   (TTY) cuando no se pase `--duration`, acotada por `MAX_CLONE_REFERENCE_SECS`
-  (30 s); un `AVI_PUSH_TO_TALK_MAX_SECS` superior a 30 se rechaza.
+  (30 s); un `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS` superior a 30 se rechaza.
 - Rechazar `--mic` sin `--duration` en entornos no interactivos (no-TTY) con
   código de salida `2` (`InvalidInput`, `usage_error`).
 - Enviar el audio capturado por micrófono a la ruta daemon (`POST /voices/clone`)
   codificado en base64 (`audio_b64`), sin mutar el protocolo IPC del daemon.
 - Procesar el audio capturado por micrófono en la ruta local (`--no-daemon`)
-  mediante `avi_tts::clone_voice` sobre un archivo temporal en scratch.
+  mediante `evolutivex_voice_interconnector_tts::clone_voice` sobre un archivo temporal en scratch.
 - Limpiar siempre el ruido de la referencia, venga del micrófono o de un
   archivo, antes de extraer el timbre, sin opción para pedirlo ni para evitarlo.
 - Mantener la invariante de almacenamiento: el motor solo persiste la huella de
@@ -106,7 +106,7 @@ La simetría permite que los consumidores externos y los usuarios finales utilic
 
 El motor ya cuenta con los componentes necesarios:
 
-1. **`avi-audio` (`AudioService`)**:
+1. **`evolutivex-voice-interconnector-audio` (`AudioService`)**:
    - `capture_mono_pcm(target_rate, secs, observer)`: captura una cantidad exacta de segundos a `target_rate` Hz (16, 24 o 48 kHz) mono int16.
    - `capture_mono_pcm_until_enter(target_rate, max_secs, observer)`: captura interactiva
      push-to-talk hasta pulsar Enter, con tope failsafe en segundos. `capture_mic_pcm`
@@ -114,10 +114,10 @@ El motor ya cuenta con los componentes necesarios:
 2. **`capture_mic_pcm()` en `src/main.rs`**:
    - Unifica la captura de micrófono y traduce fallos de hardware/dispositivo a
      `ExitCode::TranscriptionFailed` (10) o `ExitCode::InvalidInput` (2). En
-     clonado, la ruta de archivo conserva el audio original: AVI lo decodifica
+     clonado, la ruta de archivo conserva el audio original: Voice-InterConnector lo decodifica
      para validar su formato, medir su duración y quitarle el ruido, y entrega
      al motor la copia limpia.
-3. **`POST /voices/clone` en `avi-daemon`**:
+3. **`POST /voices/clone` en `evolutivex-voice-interconnector-daemon`**:
    - Recibe `{ "name": String, "audio_b64": String, "force": bool }`.
    - Ya opera sobre bytes codificados en base64; no depende de rutas locales del
      cliente.
@@ -136,9 +136,9 @@ El motor ya cuenta con los componentes necesarios:
 | **`speech_reference`** | Archivo WAV de entrada, cuya ruta se conserva en CLI al clonar. |
 | **Push-to-talk** | Modo de grabación interactiva donde el sistema graba desde el micrófono hasta que el usuario pulsa Enter en la terminal. |
 | **`MAX_CLONE_REFERENCE_SECS`** | Límite superior estricto para el audio de referencia de clonación (constante: 30 segundos). |
-| **`AVI_PUSH_TO_TALK_MAX_SECS`** | Techo configurable. Si falta, clonado usa 30 s; otras capturas conservan el default general de 300 s. En clonado, un valor explícito mayor de 30 produce `audio_too_long` antes de abrir el dispositivo. |
+| **`EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`** | Techo configurable. Si falta, clonado usa 30 s; otras capturas conservan el default general de 300 s. En clonado, un valor explícito mayor de 30 produce `audio_too_long` antes de abrir el dispositivo. |
 | **`warm-on-clone`** | Proceso en segundo plano del daemon que precarga el modelo TTS con la voz recién clonada para eliminar la latencia de la primera síntesis: sintetiza un texto de calentamiento por la entrega en streaming y descarta el audio. |
-| **`cpal`** | Backend de audio multiplataforma en Rust usado por `avi-audio` para interactuar con CoreAudio, ALSA o WASAPI. |
+| **`cpal`** | Backend de audio multiplataforma en Rust usado por `evolutivex-voice-interconnector-audio` para interactuar con CoreAudio, ALSA o WASAPI. |
 
 ---
 
@@ -152,22 +152,22 @@ El motor ya cuenta con los componentes necesarios:
 | **Entrada ausente o duplicada** | Omitir tanto `--speech-reference` como `--mic`, o suministrar ambos simultáneamente, debe fallar con `ExitCode::InvalidInput` (2, `usage_error`). |
 | **Flag `--duration`** | El flag `--duration <segs>` debe ser opcional y aceptarse únicamente junto a `--mic` (`conflicts_with = "speech_reference"`). Usarlo con `--speech-reference` debe fallar con exit 2 (`usage_error`). |
 | **Rango de `--duration`** | `--duration=0` falla con exit 2 (`usage_error`); valores `> 30` fallan con exit 2 (`audio_too_long`). La duración es un objetivo de captura, no una cantidad exacta de muestras. Una grabación del micrófono de más de 30 s, a 48 kHz, se recorta; una captura más corta no se rellena. |
-| **Grabación push-to-talk** | En terminal interactiva (TTY), `--mic` sin `--duration` debe iniciar grabación push-to-talk (hasta pulsar Enter o el menor techo entre 30 s y `AVI_PUSH_TO_TALK_MAX_SECS`). El techo de entorno se valida antes de abrir el dispositivo. |
+| **Grabación push-to-talk** | En terminal interactiva (TTY), `--mic` sin `--duration` debe iniciar grabación push-to-talk (hasta pulsar Enter o el menor techo entre 30 s y `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`). El techo de entorno se valida antes de abrir el dispositivo. |
 | **Micrófono sin terminal** | En entorno no interactivo (no-TTY), `--mic` sin `--duration` debe abortar antes de resolver destino o abrir el micrófono con exit 2 (`usage_error`). |
 | **Etapa de captura** | Al iniciar la grabación de micrófono, se debe mostrar por `stderr` la etapa `capturing` (con terminal, `● Grabando…  <t> · máximo m:ss · <medidor>` con el `●` en rojo; sin ella, `● Grabando… · máximo m:ss`), nunca permanecer en espera silenciosa. Si la grabación no contiene voz (el tramo de 100 ms más fuerte no supera −43 dBFS), se avisa sin interrumpir el comando. |
 | **Captura vacía** | Si la captura de micrófono entrega cero muestras, debe salir con exit 2 (`empty_audio`); no se detecta ni rechaza silencio. |
 | **Dispositivo de entrada** | Si el sistema no tiene dispositivo de entrada predeterminado, debe salir con exit 3 (`no_input_device`); si no tiene backend de audio, con exit 3 (`audio_backend_unavailable`); si el dispositivo de entrada falla por otra causa (sin permisos, error de backend `cpal` al abrir o durante la captura), con exit 10 (`transcription_failed`). |
 | **Ruta daemon** | En la ruta daemon, archivo envía sus bytes originales (WAV, FLAC, MP3, Ogg Vorbis o M4A) y mic envía un WAV mono/int16 a 48 kHz codificado una vez desde PCM; ambos usan `audio_b64` en el `POST /voices/clone` existente. |
-| **Ruta local** | En la ruta local, mic se escribe una vez a un `avi_process::scratch::temp_wav("avi_clone_mic_")` con guard RAII retenido durante clonado; archivo conserva la ruta original. En los dos casos el motor recibe la muestra limpia, en un temporal propio. |
+| **Ruta local** | En la ruta local, mic se escribe una vez a un `evolutivex_voice_interconnector_process::scratch::temp_wav("evolutivex_voice_interconnector_clone_mic_")` con guard RAII retenido durante clonado; archivo conserva la ruta original. En los dos casos el motor recibe la muestra limpia, en un temporal propio. |
 | **Limpieza de la referencia** | La referencia se limpia siempre, una sola vez y a 48 kHz: en la CLI con destino local y en el servidor con destino daemon. El timbre se extrae de la señal limpia, a 24 kHz y sin nada de la original, porque el motor toma el ruido de la muestra por parte del timbre y lo repite en cada frase. Si la grabación suena apagada, la señal limpia recupera antes la claridad del habla media, porque el motor también copia eso; una muestra clara no cambia. Sin el modelo de limpieza sale con exit 4 (`model_missing`) y sin la feature `native-denoise` con exit 1 (`denoise_unsupported`), sin clonar con la muestra sin limpiar. |
-| **Colisión de nombre y `--force`** | Se valida el nombre antes de capturar. Sin `--force`, `VoiceStore::exists` detecta la colisión antes de capturar o leer la referencia, en las dos rutas, porque la CLI y el daemon comparten el directorio de datos; el daemon conserva su comprobación como defensa. Con `--force`, re-clonar reemplaza la voz y sus audios sintetizados: si la voz tiene audios sintetizados, la CLI pide la confirmación destructiva antes de capturar, en las dos rutas, y sin terminal exige `--yes` (si falta, exit 2 `confirmation_required` sin cambiar nada). El reemplazo lo hace `avi_store::replace_voice`, que borra `speech/<voz>/` antes de publicar la referencia nueva. Una voz de fábrica (`default`) no se clona, con o sin `--force`: la CLI la rechaza tras validar el nombre con exit 2 `cannot_clone_default`, antes de abrir el micrófono o leer la referencia, y el daemon con `400` `cannot_clone_default`, porque su contenido es el asset embebido que la inicialización del almacén restituye. |
+| **Colisión de nombre y `--force`** | Se valida el nombre antes de capturar. Sin `--force`, `VoiceStore::exists` detecta la colisión antes de capturar o leer la referencia, en las dos rutas, porque la CLI y el daemon comparten el directorio de datos; el daemon conserva su comprobación como defensa. Con `--force`, re-clonar reemplaza la voz y sus audios sintetizados: si la voz tiene audios sintetizados, la CLI pide la confirmación destructiva antes de capturar, en las dos rutas, y sin terminal exige `--yes` (si falta, exit 2 `confirmation_required` sin cambiar nada). El reemplazo lo hace `evolutivex_voice_interconnector_store::replace_voice`, que borra `speech/<voz>/` antes de publicar la referencia nueva. Una voz de fábrica (`default`) no se clona, con o sin `--force`: la CLI la rechaza tras validar el nombre con exit 2 `cannot_clone_default`, antes de abrir el micrófono o leer la referencia, y el daemon con `400` `cannot_clone_default`, porque su contenido es el asset embebido que la inicialización del almacén restituye. |
 | **Envelope `--json`** | La salida JSON global (`--json`) debe mantener el envelope CLI `{"status": "cloned", "name": "<nombre>", "speech": "<ruta_qvoice>", "precomputed": bool, "removed_speech": ["<etiqueta>", ...], "context": {...}, "total_ms": N, "stages": [...], "warnings": [...], "schema_version": "7"}`. `precomputed` es obligatorio; `speech` puede pertenecer al filesystem del proceso que clonó. Este envelope no es el JSON protocolario del endpoint daemon. |
 
 ### 5.2 Requisitos no funcionales
 
 | Requisito | Descripción |
 | --- | --- |
-| **Cero dependencias externas adicionales** | Reutilizar `avi-audio` y `cpal` existentes sin añadir crates nuevos. |
+| **Cero dependencias externas adicionales** | Reutilizar `evolutivex-voice-interconnector-audio` y `cpal` existentes sin añadir crates nuevos. |
 | **Estabilidad del protocolo IPC** | El clonado no altera el protocolo IPC del daemon ni su versión de esquema. El endpoint `POST /voices/clone` recibe `audio_b64`, que es audio de **entrada**; `/synthesize` y `/dub` entregan el audio de **salida** en eventos `audio`. |
 | **Limpieza del WAV scratch** | El WAV scratch local se limpia por RAII en salidas controladas. Una terminación forzosa o un fallo del filesystem puede dejar residuos para el barrido posterior; el WAV no se guarda en `VoiceStore`. |
 | **Lugar de la captura** | La captura ocurre en CLI; en destino daemon, el WAV se transmite al daemon mediante `POST /voices/clone`. No se conserva el WAV en `VoiceStore`; `reference.qvoice` sí es un dato derivado persistente. |
@@ -180,7 +180,7 @@ El motor ya cuenta con los componentes necesarios:
 
 ### 6.1 Captura de micrófono en el cliente
 
-La captura reside en el proceso CLI (`avi-audio` con `cpal`) para acceder a la TTY del usuario y al contexto del dispositivo, enviando el audio codificado al daemon cuando aplica. Esto permite que el daemon funcione de forma desacoplada o headless sin abrir dispositivos de captura directamente.
+La captura reside en el proceso CLI (`evolutivex-voice-interconnector-audio` con `cpal`) para acceder a la TTY del usuario y al contexto del dispositivo, enviando el audio codificado al daemon cuando aplica. Esto permite que el daemon funcione de forma desacoplada o headless sin abrir dispositivos de captura directamente.
 
 ### 6.2 Formato de paso al daemon
 
@@ -280,9 +280,9 @@ voice clone --name <nombre> [--speech-reference <wav> | --mic [--duration <N>]]
   ├─ 3. No-TTY sin duration → usage_error antes del probe. Resolver destino una vez; en las dos rutas, colisión si !force (voice_exists) y, con force y audios sintetizados guardados, confirmación destructiva (confirmation_required sin terminal ni --yes)
   ├─ 4. Capturar mic a 48 kHz, recortar >30 s y codificar una vez; archivo intacto
   ├─ 5. Destino daemon: capturar antes de POST; el servidor conserva su comprobación de colisión como defensa y reemplaza con replace_voice; sin fallback a local
-  ├─ 6. Clonado local: mic se escribe en avi_process::scratch::temp_wav; archivo usa su ruta original
+  ├─ 6. Clonado local: mic se escribe en evolutivex_voice_interconnector_process::scratch::temp_wav; archivo usa su ruta original
   ├─ 7. Denoise único: CLI en ruta local; daemon con denoise:true para ejecución del servidor
-  ├─ 8. avi_tts::clone_voice y avi_store::replace_voice (referencia nueva y borrado de los audios sintetizados anteriores); JSON CLI con status "cloned", name, speech, precomputed, removed_speech, las claves comunes (context, total_ms, stages, warnings) y schema_version
+  ├─ 8. evolutivex_voice_interconnector_tts::clone_voice y evolutivex_voice_interconnector_store::replace_voice (referencia nueva y borrado de los audios sintetizados anteriores); JSON CLI con status "cloned", name, speech, precomputed, removed_speech, las claves comunes (context, total_ms, stages, warnings) y schema_version
   │
   └─ 8. Cierre y Emisión:
         ├─ Salida humana: cierre "✓ Voz <nombre> clonada en N s" tras las etapas Lectura (o Grabación), Clonación y Guardado
@@ -297,7 +297,7 @@ La preparación de micrófono reutiliza `capture_mic_pcm` en `src/main.rs`; el a
 
 ```rust
 // Nombre validado antes de preparar la fuente.
-// Para micrófono: validar duration y AVI_PUSH_TO_TALK_MAX_SECS; en no-TTY sin duration, usage_error precede al probe y a la captura.
+// Para micrófono: validar duration y EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS; en no-TTY sin duration, usage_error precede al probe y a la captura.
 let use_daemon = route_to_daemon(routing.mode(), &client).await?;
 
 if !force {
@@ -308,13 +308,13 @@ if !force {
 
 let (speech_path, daemon_audio, mic_scratch) = if mic {
     let capture_rate: u32 = if denoise { 48_000 } else { 24_000 };
-    let mut pcm = capture_mic_pcm(capture_rate, duration, avi_core::MAX_CLONE_REFERENCE_SECS, observer).await?;
+    let mut pcm = capture_mic_pcm(capture_rate, duration, evolutivex_voice_interconnector_core::MAX_CLONE_REFERENCE_SECS, observer).await?;
     truncate_clone_pcm(&mut pcm, capture_rate); // Máximo 30 s, sin rellenar capturas cortas.
-    let wav = avi_audio::encode_pcm_mono_wav(&pcm, capture_rate)?;
+    let wav = evolutivex_voice_interconnector_audio::encode_pcm_mono_wav(&pcm, capture_rate)?;
     if use_daemon {
         (None, Some(wav), None) // El daemon recibe bytes desde memoria.
     } else {
-        let guard = avi_process::scratch::temp_wav("avi_clone_mic_")?;
+        let guard = evolutivex_voice_interconnector_process::scratch::temp_wav("evolutivex_voice_interconnector_clone_mic_")?;
         std::fs::write(guard.path(), wav)?;
         (Some(guard.path().clone()), None, Some(guard)) // El guard vive hasta terminar el clonado.
     }
@@ -405,7 +405,7 @@ async fn clone_via_daemon(
 ## 8. Invariantes y reglas transversales
 
 1. **Mutua exclusión estricta**: `--speech-reference` y `--mic` nunca pueden coexistir en la misma invocación (garantizado por el grupo `clap::ArgGroup`).
-2. **Límites del micrófono**: `--duration` > 30 falla con exit 2 (`audio_too_long`). Push-to-talk queda limitado por el menor entre 30 s y `AVI_PUSH_TO_TALK_MAX_SECS`; el PCM por encima de `30 * capture_rate` muestras (30 s) se recorta y las capturas cortas no se rellenan.
+2. **Límites del micrófono**: `--duration` > 30 falla con exit 2 (`audio_too_long`). Push-to-talk queda limitado por el menor entre 30 s y `EVOLUTIVEX_VOICE_INTERCONNECTOR_PUSH_TO_TALK_MAX_SECS`; el PCM por encima de `30 * capture_rate` muestras (30 s) se recorta y las capturas cortas no se rellenan.
 3. **No-TTY seguro**: Ejecutar `--mic` sin `--duration` en entornos desatendidos (CI, tuberías, cron) falla inmediatamente en fase de validación con exit 2 sin bloquear ni abrir el micrófono.
 4. **Almacenamiento**: El audio de referencia no se almacena en `VoiceStore`; solo persiste `reference.qvoice`. En local, el WAV scratch del micrófono se elimina mediante RAII en salidas controladas. Una terminación forzosa o fallo del filesystem puede dejar residuos.
 5. **Compatibilidad total del Daemon**: El endpoint `POST /voices/clone` sigue validando la duración máxima decodificando la referencia recibida y aplicando el tope de cuerpo por el peor caso sin comprimir de un formato admitido.
@@ -425,11 +425,11 @@ async fn clone_via_daemon(
 | Nombre de voz ilegal | Validación | `2` | `invalid_voice_name` | «Nombre de voz inválido: ...» |
 | Voz ya existe sin `--force` | `VoiceStore` | `6` | `voice_exists` | «La voz '...' ya existe (usa `--force` para sobrescribirla).» |
 | Archivo `--speech-reference` ausente | Filesystem | `3` | `audio_not_found` | «El audio de referencia '...' no existe.» |
-| Sin dispositivo de entrada predeterminado | `avi-audio` | `3` | `no_input_device` | «No hay dispositivo de entrada predeterminado» |
-| Sin backend de audio (en Linux, falta ALSA) | `avi-audio` | `3` | `audio_backend_unavailable` | «No hay audio en este sistema: falta la librería ...» |
-| Otro fallo de hardware / mic cerrado | `avi-audio` | `10` | `transcription_failed` | «Fallo de captura de audio: ...» |
-| Captura vacía (0 muestras) | `avi-audio` | `2` | `empty_audio` | «No se capturaron muestras de audio; el micrófono no entregó datos» |
-| Modelo Base no provisionado | `avi-tts` | `4` | `model_missing` | «El modelo Base de clonado TTS no está provisionado. Ejecuta 'setup'.» |
+| Sin dispositivo de entrada predeterminado | `evolutivex-voice-interconnector-audio` | `3` | `no_input_device` | «No hay dispositivo de entrada predeterminado» |
+| Sin backend de audio (en Linux, falta ALSA) | `evolutivex-voice-interconnector-audio` | `3` | `audio_backend_unavailable` | «No hay audio en este sistema: falta la librería ...» |
+| Otro fallo de hardware / mic cerrado | `evolutivex-voice-interconnector-audio` | `10` | `transcription_failed` | «Fallo de captura de audio: ...» |
+| Captura vacía (0 muestras) | `evolutivex-voice-interconnector-audio` | `2` | `empty_audio` | «No se capturaron muestras de audio; el micrófono no entregó datos» |
+| Modelo Base no provisionado | `evolutivex-voice-interconnector-tts` | `4` | `model_missing` | «El modelo Base de clonado TTS no está provisionado. Ejecuta 'setup'.» |
 | Daemon inalcanzable (vía daemon) | IPC client | `5` | `daemon_unreachable` | «El daemon no responde.» |
 | Error interno de clonado | `evolutivex-voice-engine` | `1` | `voice_clone_failed` | «Fallo al clonar la voz: ...» |
 
@@ -468,7 +468,7 @@ La matriz se ejecuta en cada host y plataforma accesibles con micrófono, modelo
 
 | Criterio | Dado | Cuando | Entonces |
 | --- | --- | --- | --- |
-| **Ayuda del grupo de entrada** | La CLI `ai-voice-interconnector` | Se ejecuta `voice clone --help` | La ayuda documenta el grupo `[--speech-reference <archivo> \| --mic]` y `--duration`. |
+| **Ayuda del grupo de entrada** | La CLI `evolutivex-voice-interconnector` | Se ejecuta `voice clone --help` | La ayuda documenta el grupo `[--speech-reference <archivo> \| --mic]` y `--duration`. |
 | **Micrófono sin terminal ni duración** | Un entorno no-TTY (CI / pipe) | Se ejecuta `voice clone --name v1 --mic` sin `--duration` | Sale con exit `2` (`usage_error`) antes de abrir el micrófono. |
 | **Duración excesiva** | Una invocación con duración excesiva | Se ejecuta `voice clone --name v1 --mic --duration 31` | Sale con exit `2` (`audio_too_long`) sin capturar audio. |
 | **Ambas fuentes** | Ambas fuentes suministradas | Se ejecuta `voice clone --name v1 -s ref.wav --mic` | Sale con exit `2` (`usage_error`) por exclusión mutua. |
@@ -477,7 +477,7 @@ La matriz se ejecuta en cada host y plataforma accesibles con micrófono, modelo
 | **Captura de duración fija** | Una captura fija de 5 s | Se ejecuta `voice clone --name v1 --mic --duration 5` | La duración es objetivo; el PCM resultante se limita a 30 s (`30 * capture_rate` muestras), no se rellena y alimenta el flujo convergente de clonado. |
 | **Voz existente sin `--force`** | Una voz existente en el store | Se clona con `--mic` sin `--force`, por cualquier ruta | Sale con exit `6` (`voice_exists`) antes de grabar. |
 | **Re-clonado con audios sintetizados** | Una voz ya existente con audios sintetizados guardados | Se clona con `--mic --force --yes` por daemon | Sobrescribe la voz, borra sus audios sintetizados (`removed_speech` los nombra) e inicia warm-on-clone (exit 0); la siguiente síntesis de la voz recarga el residente. Sin terminal y sin `--yes` sale con exit `2` (`confirmation_required`) sin grabar ni cambiar nada. La ruta local no mantiene un residente que precalentar. |
-| **Salida `--json`** | El flag global `--json` | Se ejecuta `ai-voice-interconnector --json voice clone --name v1 --mic --duration 5` | Stdout contiene únicamente el envelope CLI `{ status: "cloned", name, speech, precomputed, removed_speech, context, total_ms, stages, warnings, schema_version }`; `speech` puede apuntar al filesystem del proceso que clonó. |
+| **Salida `--json`** | El flag global `--json` | Se ejecuta `evolutivex-voice-interconnector --json voice clone --name v1 --mic --duration 5` | Stdout contiene únicamente el envelope CLI `{ status: "cloned", name, speech, precomputed, removed_speech, context, total_ms, stages, warnings, schema_version }`; `speech` puede apuntar al filesystem del proceso que clonó. |
 | **Ruta local explícita** | La ruta local explícita | Se ejecuta `voice clone --name v1 --mic --duration 5 --no-daemon` | Genera `reference.qvoice`, elimina temporales de scratch y emite `precomputed: false`. |
 | **Limpieza de la referencia** | El modelo de limpieza provisionado | Se clona desde un archivo o con `--mic` | La muestra se procesa con DPDFNet y, si suena apagada, recupera su claridad antes de la extracción de x-vector. |
 | **Dispositivo de entrada ausente o inaccesible** | Un sistema sin dispositivo de entrada predeterminado, o con uno inaccesible | Se ejecuta `--mic` | Sin dispositivo sale con exit `3` (`no_input_device`); con uno inaccesible, con exit `10` (`transcription_failed`); en ambos casos con mensaje descriptivo. |
@@ -499,10 +499,10 @@ La matriz se ejecuta en cada host y plataforma accesibles con micrófono, modelo
 
 ## 13. Referencias
 
-- `AI-Voice-InterConnector/docs/CLI/CONTRACT.md` §3 (Grupo speech y voice) y §12 (Contratos externos).
-- `AI-Voice-InterConnector/docs/CLI/commands/VOICE.md` — Comando `voice clone`.
-- `AI-Voice-InterConnector/docs/CLI/commands/SPEECH.md` — Implementación de `--mic` en `transcribe` y `dub`.
-- `AI-Voice-InterConnector/crates/audio/src/lib.rs` — Servicio de captura `AudioService`.
-- `EvolutiveX-Agents/docs/specs/VOICE_CLONING.md` — Especificación contraparte desde la perspectiva del plugin.
+- `Voice-InterConnector/docs/CLI/CONTRACT.md` §3 (Grupo speech y voice) y §12 (Contratos externos).
+- `Voice-InterConnector/docs/CLI/commands/VOICE.md` — Comando `voice clone`.
+- `Voice-InterConnector/docs/CLI/commands/SPEECH.md` — Implementación de `--mic` en `transcribe` y `dub`.
+- `Voice-InterConnector/crates/audio/src/lib.rs` — Servicio de captura `AudioService`.
+- `Agentic-System/docs/specs/VOICE_CLONING.md` — Especificación contraparte desde la perspectiva del plugin.
 - [Qwen3-TTS (QwenLM)](https://github.com/QwenLM/Qwen3-TTS) — Modo `x_vector_only_mode` y clonación «de 3 segundos».
 - [Alibaba Cloud Model Studio: voice cloning](https://www.alibabacloud.com/help/en/model-studio/qwen-tts-voice-cloning) — Requisitos del audio de referencia: 10-20 s recomendados, máximo 60 s y al menos 5 s de lectura continua.

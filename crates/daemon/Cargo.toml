@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "avi-daemon"
+name = "evolutivex-voice-interconnector-daemon"
 version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
@@ -19,16 +19,16 @@ tokio = { version = "1.35", features = ["full"] }
 tokio-stream = "0.1"
 axum = { version = "0.7", features = ["ws"] }
 getrandom = "0.3"
-avi-audio = { path = "../audio" }
-avi-core = { path = "../core" }
-avi-process = { path = "../process" }
-avi-session = { path = "../session" }
-avi-shared = { path = "../shared" }
-avi-term = { path = "../term" }
-avi-store = { path = "../store" }
-avi-stt = { path = "../stt" }
-avi-tts = { path = "../tts" }
-avi-translation = { path = "../translation", optional = true }
+evolutivex-voice-interconnector-audio = { path = "../audio" }
+evolutivex-voice-interconnector-core = { path = "../core" }
+evolutivex-voice-interconnector-process = { path = "../process" }
+evolutivex-voice-interconnector-session = { path = "../session" }
+evolutivex-voice-interconnector-shared = { path = "../shared" }
+evolutivex-voice-interconnector-term = { path = "../term" }
+evolutivex-voice-interconnector-store = { path = "../store" }
+evolutivex-voice-interconnector-stt = { path = "../stt" }
+evolutivex-voice-interconnector-tts = { path = "../tts" }
+evolutivex-voice-interconnector-translation = { path = "../translation", optional = true }
 # Limpieza de ruido DPDFNet de todo audio que entra. Sin el feature, las
 # operaciones que la necesitan responden `denoise_unsupported` y nunca siguen con
 # el audio sin limpiar.
@@ -44,11 +44,11 @@ rust-embed = { version = "8.14", optional = true, features = ["debug-embed"] }
 libc = "0.2"
 
 [features]
-# Activa la superficie STT del daemon; encadena el motor Parakeet de avi-stt y la
+# Activa la superficie STT del daemon; encadena el motor Parakeet de evolutivex-voice-interconnector-stt y la
 # limpieza de ruido, porque todo audio se limpia antes de reconocerlo.
-native-stt = ["avi-stt/native-stt", "native-denoise"]
-# Activa la superficie de traducción CT2 residente; encadena el motor Ct2 de avi-translation.
-native-translation = ["avi-translation/native-translation"]
+native-stt = ["evolutivex-voice-interconnector-stt/native-stt", "native-denoise"]
+# Activa la superficie de traducción CT2 residente; encadena el motor Ct2 de evolutivex-voice-interconnector-translation.
+native-translation = ["evolutivex-voice-interconnector-translation/native-translation"]
 # Activa la limpieza de ruido DPDFNet del daemon; encadena el crate `denoise`. Sin
 # ella no se puede clonar, porque la muestra de voz se limpia siempre.
 native-denoise = ["denoise"]
@@ -65,6 +65,6 @@ http-body-util = "0.1"
 tokio-tungstenite = "0.24"
 # Sembrador de modelos con la estructura real del almacén, para la prueba del
 # arranque con un modelo opcional ausente.
-avi-store = { path = "../store", features = ["test-support"] }
+evolutivex-voice-interconnector-store = { path = "../store", features = ["test-support"] }
 # Limpiador que devuelve el audio sin cambios, para las sesiones de prueba.
-avi-core = { path = "../core", features = ["test-support"] }
+evolutivex-voice-interconnector-core = { path = "../core", features = ["test-support"] }

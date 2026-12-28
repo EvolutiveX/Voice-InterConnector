@@ -65,7 +65,7 @@ impl std::fmt::Display for Channel {
 /// `true` si `exe` está bajo el prefijo de Homebrew.
 ///
 /// Se busca `Caskroom` como **componente** de la ruta, no como subcadena: una
-/// instalación en `/opt/homebrew/bin/ai-voice-interconnector` no es un Cask del
+/// instalación en `/opt/homebrew/bin/evolutivex-voice-interconnector` no es un Cask del
 /// proyecto y no debe quedar marcada como `homebrew`.
 pub fn is_homebrew_path(exe: &Path) -> bool {
     exe.components().any(|component| {
@@ -101,7 +101,7 @@ pub fn registered_install_dir(receipt: Option<&InstallReceipt>) -> std::io::Resu
 }
 
 /// Directorio de programa registrado ahora mismo: el del recibo que hay en el
-/// directorio de la convención de rutas (que `AVI_INSTALL_DIR` puede desviar) y,
+/// directorio de la convención de rutas (que `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` puede desviar) y,
 /// si ahí no hay recibo, el del recibo que viaja junto al ejecutable. Es la única
 /// forma de resolverlo desde el entorno, y de ella salen la ruta del bloqueo de
 /// ciclo de vida y la de todas las operaciones, para que ninguna tome el bloqueo
@@ -109,7 +109,7 @@ pub fn registered_install_dir(receipt: Option<&InstallReceipt>) -> std::io::Resu
 ///
 /// El orden es estable: la convención y la variable mandan sobre el directorio
 /// del ejecutable. Así una instalación reubicada se reconoce aunque se ejecute
-/// sin `AVI_INSTALL_DIR`, sin necesidad de recordar la variable en ningún sitio.
+/// sin `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`, sin necesidad de recordar la variable en ningún sitio.
 ///
 /// Un recibo presente pero ilegible es un error que nombra el fichero: no se
 /// confunde con la ausencia de recibo.
@@ -118,7 +118,7 @@ pub fn registered_program_dir() -> anyhow::Result<PathBuf> {
     if let Some(receipt) = crate::receipt::read_from(&conventional)? {
         return Ok(registered_install_dir(Some(&receipt))?);
     }
-    if let Ok(exe_dir) = avi_shared::paths::program_dir() {
+    if let Ok(exe_dir) = evolutivex_voice_interconnector_shared::paths::program_dir() {
         if exe_dir != conventional {
             if let Some(receipt) = crate::receipt::read_from(&exe_dir)? {
                 return Ok(registered_install_dir(Some(&receipt))?);
@@ -139,7 +139,7 @@ mod tests {
             "x86_64-unknown-linux-gnu",
             channel,
             Path::new(install_dir),
-            vec!["ai-voice-interconnector".to_string()],
+            vec!["evolutivex-voice-interconnector".to_string()],
             PathIntegration::none(),
             crate::receipt::Roots {
                 data_dir: PathBuf::from("/home/ana/data"),
@@ -155,13 +155,13 @@ mod tests {
     fn channel_detection_covers_all_three() {
         let script = receipt(
             Channel::Script,
-            "/home/ana/.local/opt/ai-voice-interconnector",
+            "/home/ana/.local/opt/evolutivex-voice-interconnector",
         );
 
         // 1. `script`: recibo y ejecutable fuera de Homebrew.
         assert_eq!(
             detect(
-                Path::new("/home/ana/.local/opt/ai-voice-interconnector/ai-voice-interconnector"),
+                Path::new("/home/ana/.local/opt/evolutivex-voice-interconnector/evolutivex-voice-interconnector"),
                 Some(&script)
             ),
             Channel::Script
@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(
             detect(
                 Path::new(
-                    "/opt/homebrew/Caskroom/ai-voice-interconnector/0.24.0/ai-voice-interconnector"
+                    "/opt/homebrew/Caskroom/evolutivex-voice-interconnector/0.24.0/evolutivex-voice-interconnector"
                 ),
                 Some(&script)
             ),
@@ -181,7 +181,7 @@ mod tests {
         );
         assert_eq!(
             detect(
-                Path::new("/usr/local/Caskroom/ai-voice-interconnector/ai-voice-interconnector"),
+                Path::new("/usr/local/Caskroom/evolutivex-voice-interconnector/evolutivex-voice-interconnector"),
                 None
             ),
             Channel::Homebrew
@@ -189,7 +189,7 @@ mod tests {
         // Un prefijo de Homebrew que no es un Cask del proyecto no es un Cask.
         assert_eq!(
             detect(
-                Path::new("/opt/homebrew/bin/ai-voice-interconnector"),
+                Path::new("/opt/homebrew/bin/evolutivex-voice-interconnector"),
                 Some(&script)
             ),
             Channel::Script,
@@ -200,7 +200,7 @@ mod tests {
         assert_eq!(
             detect(
                 Path::new(
-                    "/home/ana/src/AI-Voice-InterConnector/target/release/ai-voice-interconnector"
+                    "/home/ana/src/Voice-InterConnector/target/release/evolutivex-voice-interconnector"
                 ),
                 None
             ),
@@ -208,7 +208,7 @@ mod tests {
         );
         assert_eq!(
             detect(
-                Path::new("C:\\src\\target\\debug\\ai-voice-interconnector.exe"),
+                Path::new("C:\\src\\target\\debug\\evolutivex-voice-interconnector.exe"),
                 None
             ),
             Channel::Unmanaged
@@ -224,7 +224,7 @@ mod tests {
         // sigue operando sobre la instalación que declara el recibo.
         assert_eq!(
             registered_install_dir(Some(&script)).unwrap(),
-            PathBuf::from("/home/ana/.local/opt/ai-voice-interconnector")
+            PathBuf::from("/home/ana/.local/opt/evolutivex-voice-interconnector")
         );
         assert_eq!(
             registered_install_dir(None).unwrap(),

@@ -39,9 +39,11 @@ pub(crate) fn patron_de(rel_path: &str) -> &'static str {
     match rel_path {
         "src/main.rs" => r#"(const VERSION:\s*&str\s*=\s*")([^"]+)(")"#,
         "Cargo.toml" => {
-            r#"(name\s*=\s*"ai-voice-interconnector"\s*\n[^\[]*?version\s*=\s*")([^"]+)(")"#
+            r#"(name\s*=\s*"evolutivex-voice-interconnector"\s*\n[^\[]*?version\s*=\s*")([^"]+)(")"#
         }
-        "Cargo.lock" => r#"(name\s*=\s*"ai-voice-interconnector"\s*\nversion\s*=\s*")([^"]+)(")"#,
+        "Cargo.lock" => {
+            r#"(name\s*=\s*"evolutivex-voice-interconnector"\s*\nversion\s*=\s*")([^"]+)(")"#
+        }
         "tests/golden/cli_version.json" => r#"("version":\s*")([^"]+)(")"#,
         _ => "",
     }
@@ -287,7 +289,7 @@ pub(crate) fn validate_plan(plan: &CutPlan) -> Result<()> {
 /// modo que sobreviva a `clean` y no aparezca nunca en `git status`.
 fn registry_dir() -> Result<PathBuf> {
     let dir = git(Path::new("."), &["rev-parse", "--absolute-git-dir"])?;
-    Ok(PathBuf::from(dir.trim()).join("avi-cut"))
+    Ok(PathBuf::from(dir.trim()).join("evolutivex-voice-interconnector-cut"))
 }
 
 /// Clave estable para guardar las copias dentro del registro: la ruta
@@ -318,8 +320,8 @@ fn save_registry(reg: &Path, plan: &CutPlan) -> Result<()> {
         entries.push(serde_json::json!({
             "path": rel_path,
             "key": storage_key(&rel_path),
-            "original_sha256": avi_store::sha256_hex(f.original.as_bytes()),
-            "expected_sha256": avi_store::sha256_hex(f.expected.as_bytes()),
+            "original_sha256": evolutivex_voice_interconnector_store::sha256_hex(f.original.as_bytes()),
+            "expected_sha256": evolutivex_voice_interconnector_store::sha256_hex(f.expected.as_bytes()),
             "estado": "pendiente",
         }));
     }
@@ -423,7 +425,7 @@ pub(crate) fn recover_at(reg: &Path) -> Result<ResumeOutcome> {
             .as_str()
             .ok_or_else(|| anyhow!("registro de corte con entrada sin ruta"))?;
         let sha_actual = match std::fs::read_to_string(rel_path) {
-            Ok(text) => avi_store::sha256_hex(text.as_bytes()),
+            Ok(text) => evolutivex_voice_interconnector_store::sha256_hex(text.as_bytes()),
             Err(_) => {
                 ajenos.push(rel_path.to_string());
                 continue;
@@ -454,7 +456,9 @@ pub(crate) fn recover_at(reg: &Path) -> Result<ResumeOutcome> {
     }
     for entry in files {
         let rel_path = entry["path"].as_str().unwrap_or_default();
-        let sha_actual = avi_store::sha256_hex(std::fs::read_to_string(rel_path)?.as_bytes());
+        let sha_actual = evolutivex_voice_interconnector_store::sha256_hex(
+            std::fs::read_to_string(rel_path)?.as_bytes(),
+        );
         if sha_actual == entry["expected_sha256"].as_str().unwrap_or_default() {
             continue;
         }
@@ -597,7 +601,7 @@ mod tests {
             "",
             "- release previa ya publicada.",
             "",
-            "[0.50.0]: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector/compare/v0.49.0...v0.50.0",
+            "[0.50.0]: https://github.com/EvolutiveX/Voice-InterConnector/compare/v0.49.0...v0.50.0",
             "",
         ]
         .join("\n")
@@ -644,10 +648,10 @@ mod tests {
                     "const VERSION: &str = \"{probe}\";\n"
                 ),
                 "Cargo.toml" => format!(
-                    "[package]\nname = \"ai-voice-interconnector\"\nversion = \"{probe}\"\n\n[workspace]\n\n[features]\nfull = []\n"
+                    "[package]\nname = \"evolutivex-voice-interconnector\"\nversion = \"{probe}\"\n\n[workspace]\n\n[features]\nfull = []\n"
                 ),
                 "Cargo.lock" => format!(
-                    "[[package]]\nname = \"ai-voice-interconnector\"\nversion = \"{probe}\"\n"
+                    "[[package]]\nname = \"evolutivex-voice-interconnector\"\nversion = \"{probe}\"\n"
                 ),
                 "tests/golden/cli_version.json" => {
                     format!("{{\"version\": \"{probe}\"}}\n")
@@ -674,8 +678,13 @@ mod tests {
     }
 
     fn temp_dir(name: &str) -> PathBuf {
-        let base = avi_shared::paths::system_temp_dir().expect("temporal del sistema");
-        let dir = base.join(format!("avi-cut-{}-{}", name, std::process::id()));
+        let base = evolutivex_voice_interconnector_shared::paths::system_temp_dir()
+            .expect("temporal del sistema");
+        let dir = base.join(format!(
+            "evolutivex-voice-interconnector-cut-{}-{}",
+            name,
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

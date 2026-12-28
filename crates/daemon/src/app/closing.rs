@@ -18,8 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use avi_session::export::{replace_sound, ALIGNMENT_EVENT};
-use avi_store::{SessionId, SessionStatus};
+use evolutivex_voice_interconnector_session::export::{replace_sound, ALIGNMENT_EVENT};
+use evolutivex_voice_interconnector_store::{SessionId, SessionStatus};
 use serde_json::json;
 
 use super::ClosingGuard;
@@ -29,7 +29,7 @@ use crate::DaemonState;
 /// hasta que termina.
 pub(super) fn spawn(guard: ClosingGuard) {
     let spawned = std::thread::Builder::new()
-        .name("avi-session-closing".into())
+        .name("evolutivex-voice-interconnector-session-closing".into())
         .spawn(move || {
             if let Err(e) = run(&guard) {
                 eprintln!("aviso: no se pudo cerrar la sesión {}: {e:#}", guard.id);

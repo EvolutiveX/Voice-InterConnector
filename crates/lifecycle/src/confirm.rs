@@ -63,10 +63,14 @@ impl Kind {
     /// Cierre que pinta el llamador detrás del separador al cancelar: una
     /// operación destructiva aclara que no se ha borrado nada; la que no borra
     /// dice solo `Cancelado.`.
-    pub fn cancelled_closing(self) -> avi_term::line::SpecialClosing {
+    pub fn cancelled_closing(self) -> evolutivex_voice_interconnector_term::line::SpecialClosing {
         match self {
-            Self::NonDestructive => avi_term::line::SpecialClosing::CancelledNonDestructive,
-            Self::Destructive => avi_term::line::SpecialClosing::Cancelled,
+            Self::NonDestructive => {
+                evolutivex_voice_interconnector_term::line::SpecialClosing::CancelledNonDestructive
+            }
+            Self::Destructive => {
+                evolutivex_voice_interconnector_term::line::SpecialClosing::Cancelled
+            }
         }
     }
 }
@@ -158,9 +162,12 @@ fn ask_with<R: BufRead>(
     input: &mut R,
     out: &mut dyn Write,
 ) -> anyhow::Result<Decision> {
-    avi_term::report::begin_question();
+    evolutivex_voice_interconnector_term::report::begin_question();
     let decision = confirm(request, input, out);
-    avi_term::report::end_question(matches!(decision, Ok(Decision::Proceed)));
+    evolutivex_voice_interconnector_term::report::end_question(matches!(
+        decision,
+        Ok(Decision::Proceed)
+    ));
     decision
 }
 
@@ -225,7 +232,7 @@ fn affirmative(line: &str, kind: Kind) -> bool {
 fn print_plan(request: &Confirmation<'_>, out: &mut dyn Write) -> anyhow::Result<()> {
     let mut text = String::new();
     for line in request.summary {
-        text.push_str(&avi_term::line::fit_summary_line(line));
+        text.push_str(&evolutivex_voice_interconnector_term::line::fit_summary_line(line));
         text.push('\n');
     }
     for entry in request.entries {
@@ -233,18 +240,18 @@ fn print_plan(request: &Confirmation<'_>, out: &mut dyn Write) -> anyhow::Result
             Some(size) => format!(
                 "  {} ({})",
                 entry.path.display(),
-                avi_term::fmt::bytes(size)
+                evolutivex_voice_interconnector_term::fmt::bytes(size)
             ),
             None => format!("  {}", entry.path.display()),
         };
-        text.push_str(&avi_term::line::fit_summary_line(&line));
+        text.push_str(&evolutivex_voice_interconnector_term::line::fit_summary_line(&line));
         text.push('\n');
     }
     if text.is_empty() {
         return Ok(());
     }
     write!(out, "{text}")?;
-    avi_term::line::note_written(&text);
+    evolutivex_voice_interconnector_term::line::note_written(&text);
     Ok(())
 }
 
@@ -252,7 +259,7 @@ fn print_plan(request: &Confirmation<'_>, out: &mut dyn Write) -> anyhow::Result
 mod tests {
     use super::*;
     use crate::test_support::{scratch, snapshot, write_file};
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
     use std::io::Cursor;
 
     fn request<'a>(
@@ -307,7 +314,7 @@ mod tests {
     /// no escribe el texto de cancelación.
     #[test]
     fn ask_closes_the_question_and_does_not_announce_cancellation() {
-        let _guard = avi_term::report::test_guard();
+        let _guard = evolutivex_voice_interconnector_term::report::test_guard();
         let summary: Vec<String> = Vec::new();
         for (answer, expected) in [("s\n", Decision::Proceed), ("n\n", Decision::Cancelled)] {
             let mut out = Vec::new();
@@ -319,7 +326,7 @@ mod tests {
             .unwrap();
             assert_eq!(decision, expected);
             assert!(
-                !avi_term::report::snapshot().question_active,
+                !evolutivex_voice_interconnector_term::report::snapshot().question_active,
                 "la pausa de la pregunta sigue abierta tras {answer:?}"
             );
             let out = String::from_utf8(out).unwrap();
@@ -330,7 +337,7 @@ mod tests {
     /// El cierre de cancelación depende de si la operación borra algo.
     #[test]
     fn cancelled_closing_maps_each_kind() {
-        use avi_term::line::SpecialClosing;
+        use evolutivex_voice_interconnector_term::line::SpecialClosing;
         assert_eq!(
             Kind::Destructive.cancelled_closing(),
             SpecialClosing::Cancelled
@@ -346,10 +353,10 @@ mod tests {
     #[test]
     fn confirmation_matrix_covers_four_cells() {
         let dir = scratch("confirm-matrix");
-        let dest = dir.join("ai-voice-interconnector");
+        let dest = dir.join("evolutivex-voice-interconnector");
         write_file(&dest, "contenido");
         let entries = vec![PlanEntry::of(&dest)];
-        let summary = vec!["Se instalará ai-voice-interconnector 0.24.0".to_string()];
+        let summary = vec!["Se instalará evolutivex-voice-interconnector 0.24.0".to_string()];
 
         // Columna "con terminal", fila no destructiva: se pregunta con `[S/n]` y
         // `Enter` acepta.

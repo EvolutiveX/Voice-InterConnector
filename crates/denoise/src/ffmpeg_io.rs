@@ -26,10 +26,10 @@ pub struct ProbeResult {
 }
 
 /// Resuelve el FFmpeg integrado en el mismo directorio que el ejecutable de
-/// AVI. No consulta `PATH` ni acepta una ruta alternativa: si falta, la
+/// Voice-InterConnector. No consulta `PATH` ni acepta una ruta alternativa: si falta, la
 /// capacidad de archivos no está disponible y hay que reinstalar.
 pub fn find_bundled_ffmpeg() -> Result<PathBuf, E> {
-    let dir = avi_shared::paths::program_dir().map_err(|e| {
+    let dir = evolutivex_voice_interconnector_shared::paths::program_dir().map_err(|e| {
         E::EFfmpegNotFound(format!(
             "No se pudo determinar el directorio del programa para localizar FFmpeg: {e}"
         ))
@@ -44,7 +44,7 @@ pub fn find_bundled_ffmpeg() -> Result<PathBuf, E> {
         Ok(path)
     } else {
         Err(E::EFfmpegNotFound(format!(
-            "FFmpeg integrado no encontrado en {}. Reinstala ai-voice-interconnector para recuperar el paquete completo.",
+            "FFmpeg integrado no encontrado en {}. Reinstala evolutivex-voice-interconnector para recuperar el paquete completo.",
             path.display()
         )))
     }
@@ -102,11 +102,11 @@ pub fn verify_ffmpeg(ffmpeg: &Path) -> Result<String, E> {
     match version_major(first_line) {
         Some(major) if major >= MIN_FFMPEG_MAJOR => Ok(first_line.to_string()),
         Some(major) => Err(E::EFfmpegNotFound(format!(
-            "ffmpeg versión {} no soportada (se requiere versión 6+). Reinstala ai-voice-interconnector para recuperar el FFmpeg verificado del paquete.",
+            "ffmpeg versión {} no soportada (se requiere versión 6+). Reinstala evolutivex-voice-interconnector para recuperar el FFmpeg verificado del paquete.",
             major
         ))),
         None => Err(E::EFfmpegNotFound(format!(
-            "No se pudo determinar versión de ffmpeg (se requiere 6+): {}. Reinstala ai-voice-interconnector para recuperar el FFmpeg verificado del paquete.",
+            "No se pudo determinar versión de ffmpeg (se requiere 6+): {}. Reinstala evolutivex-voice-interconnector para recuperar el FFmpeg verificado del paquete.",
             first_line
         ))),
     }

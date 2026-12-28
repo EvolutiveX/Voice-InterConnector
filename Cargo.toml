@@ -5,14 +5,14 @@
 # SPDX-License-Identifier: MPL-2.0
 
 [package]
-name = "ai-voice-interconnector"
+name = "evolutivex-voice-interconnector"
 version = "0.54.0"
 edition = "2021"
 license = "MPL-2.0"
 publish = false
 description = "Voz con IA 100% local: transcripción, clonación de voz y traducción de voz a voz"
 # `cargo run` sin --bin: el binario canónico es el CLI (xtask es tooling).
-default-run = "ai-voice-interconnector"
+default-run = "evolutivex-voice-interconnector"
 
 [workspace]
 members = ["crates/*"]
@@ -29,24 +29,24 @@ tracing = "0.1"
 # `termination` añade SIGTERM y SIGHUP a Ctrl+C: el handler del CLI sale con
 # contrato ante cualquier señal de terminación, no solo ante Ctrl+C.
 ctrlc = { version = "3.4", features = ["termination"] }
-avi-core = { path = "crates/core" }
-avi-audio = { path = "crates/audio" }
-avi-tts = { path = "crates/tts" }
-avi-store = { path = "crates/store" }
-avi-daemon = { path = "crates/daemon" }
-avi-process = { path = "crates/process" }
-avi-stt = { path = "crates/stt" }
-avi-translation = { path = "crates/translation" }
-avi-session = { path = "crates/session" }
+evolutivex-voice-interconnector-core = { path = "crates/core" }
+evolutivex-voice-interconnector-audio = { path = "crates/audio" }
+evolutivex-voice-interconnector-tts = { path = "crates/tts" }
+evolutivex-voice-interconnector-store = { path = "crates/store" }
+evolutivex-voice-interconnector-daemon = { path = "crates/daemon" }
+evolutivex-voice-interconnector-process = { path = "crates/process" }
+evolutivex-voice-interconnector-stt = { path = "crates/stt" }
+evolutivex-voice-interconnector-translation = { path = "crates/translation" }
+evolutivex-voice-interconnector-session = { path = "crates/session" }
 # Motor del ciclo de vida del usuario: `self install`, `self uninstall`,
 # `cleanup` y la sección de ciclo de vida de `doctor`. **Sin el feature `faults`**,
 # que solo se activa en los builds de prueba de más abajo, de modo que el binario
 # distribuido no contiene el punto de inyección de fallo.
-avi-lifecycle = { path = "crates/lifecycle" }
-avi-shared = { path = "crates/shared" }
+evolutivex-voice-interconnector-lifecycle = { path = "crates/lifecycle" }
+evolutivex-voice-interconnector-shared = { path = "crates/shared" }
 # Núcleo de presentación en terminal: arranque de consola (secuencias ANSI) y ayuda de
 # la CLI en español, compartidos con `xtask`, color, formatos y etapas.
-avi-term = { path = "crates/term", features = ["cli"] }
+evolutivex-voice-interconnector-term = { path = "crates/term", features = ["cli"] }
 # Limpieza de ruido DPDFNet de todo audio que entra y subcomando `speech
 # denoise`. Solo existen con `native-denoise`, que el paquete de producto activa
 # mediante `full`.
@@ -64,13 +64,13 @@ anyhow = "1.0"
 # de cada crate. `cargo test`/`cargo llvm-cov` corren lisos (sin C++); los builds
 # de distribución activan `full` para conservar STT + traducción.
 # `native-stt` arrastra también el módulo compartido de carga de ONNX Runtime
-# (`avi_shared::onnx_runtime`), que el chequeo `onnx_runtime` de `doctor` usa, y la
+# (`evolutivex_voice_interconnector_shared::onnx_runtime`), que el chequeo `onnx_runtime` de `doctor` usa, y la
 # limpieza de ruido, porque todo audio se limpia antes de reconocerlo.
-native-stt = ["avi-stt/native-stt", "avi-daemon/native-stt", "avi-shared/native-ort", "native-denoise"]
-native-translation = ["avi-translation/native-translation", "avi-daemon/native-translation"]
-native-denoise = ["dep:denoise", "avi-daemon/native-denoise"]
+native-stt = ["evolutivex-voice-interconnector-stt/native-stt", "evolutivex-voice-interconnector-daemon/native-stt", "evolutivex-voice-interconnector-shared/native-ort", "native-denoise"]
+native-translation = ["evolutivex-voice-interconnector-translation/native-translation", "evolutivex-voice-interconnector-daemon/native-translation"]
+native-denoise = ["dep:denoise", "evolutivex-voice-interconnector-daemon/native-denoise"]
 # Incrusta la interfaz gráfica compilada con `cargo xtask ui` dentro del binario.
-app = ["avi-daemon/app"]
+app = ["evolutivex-voice-interconnector-daemon/app"]
 full = ["native-stt", "native-translation", "native-denoise", "app"]
 
 [target.'cfg(unix)'.dependencies]
@@ -89,17 +89,17 @@ tar = "0.4"
 flate2 = "1.0"
 zip = { version = "2.4", default-features = false, features = ["deflate-flate2", "flate2"] }
 # Solo para los tests: expone el generador de WAV de frecuencia nula.
-avi-audio = { path = "crates/audio", features = ["test-support"] }
+evolutivex-voice-interconnector-audio = { path = "crates/audio", features = ["test-support"] }
 # Solo para los tests: expone la guarda que serializa las pruebas que comparten
 # el registro de ejecución.
-avi-term = { path = "crates/term", features = ["test-support"] }
+evolutivex-voice-interconnector-term = { path = "crates/term", features = ["test-support"] }
 # Solo para los tests: expone el sembrador de ficheros de modelo con la
 # estructura real de la caché HF.
-avi-store = { path = "crates/store", features = ["test-support"] }
+evolutivex-voice-interconnector-store = { path = "crates/store", features = ["test-support"] }
 # Solo para los tests: habilita el feature `faults` del motor, de modo que
 # `cargo test --all` disponga del punto de inyección de fallo sin que
 # `cargo build --release` lo lleve.
-avi-lifecycle = { path = "crates/lifecycle", features = ["faults"] }
+evolutivex-voice-interconnector-lifecycle = { path = "crates/lifecycle", features = ["faults"] }
 # Solo para los tests: `start_paused` detiene el reloj de tokio, de modo que
 # las pruebas de temporización no dependen de la carga de la máquina.
 tokio = { version = "1.35", features = ["test-util"] }

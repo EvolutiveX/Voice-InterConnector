@@ -31,7 +31,7 @@
 //!
 //! La misma puerta compara los literales de la CI que espejan valores del
 //! código: la limpieza anterior a guardar `target/` debe cubrir todos los
-//! prefijos de prueba declarados en `avi-shared`, además de los temporales por
+//! prefijos de prueba declarados en `evolutivex-voice-interconnector-shared`, además de los temporales por
 //! defecto y la raíz del daemon.
 //! Además, cada executor de Windows debe tomar la versión de su imagen del
 //! parámetro `windows_image_pin`.
@@ -39,7 +39,7 @@
 //! Sin dependencias nuevas: basta con leer ficheros y comparar cadenas.
 
 use anyhow::{anyhow, Result};
-use avi_shared::{
+use evolutivex_voice_interconnector_shared::{
     paths,
     pins::{self, Pins},
 };
@@ -54,7 +54,7 @@ const TOOLCHAIN_REL: &str = "rust-toolchain.toml";
 /// Inicio del comando que retira temporales antes de guardar la caché de `target/`.
 const CACHE_CLEANUP_MARKER: &str = "          command: >-\n            rm -rf -- ";
 
-/// Targets de AVI a los que se les exige un SHA-256 del paquete del motor.
+/// Targets de Voice-InterConnector a los que se les exige un SHA-256 del paquete del motor.
 const ENGINE_TRIPLES: [&str; 4] = [
     "x86_64-pc-windows-msvc",
     "x86_64-unknown-linux-gnu",
@@ -344,9 +344,9 @@ fn ci_tool_errors(pins: &Pins) -> Vec<String> {
     errors
 }
 
-/// Errores del pin del motor TTS: una versión vacía, un target de AVI sin
+/// Errores del pin del motor TTS: una versión vacía, un target de Voice-InterConnector sin
 /// hash, un hash que no son 64 dígitos hexadecimales en minúsculas, o una
-/// tabla con un target que AVI no usa. El aprovisionamiento verifica el hash
+/// tabla con un target que Voice-InterConnector no usa. El aprovisionamiento verifica el hash
 /// del paquete, así que aquí se comprueba que la tabla esté completa y bien
 /// formada antes de intentar ninguna descarga.
 fn engine_pin_errors(pins: &Pins) -> Vec<String> {
@@ -368,7 +368,7 @@ fn engine_pin_errors(pins: &Pins) -> Vec<String> {
     for triple in pins.voice_engine_sha256.keys() {
         if !ENGINE_TRIPLES.contains(&triple.as_str()) {
             errors.push(format!(
-                "voice_engine_sha256 fija un target que AVI no soporta: {triple}"
+                "voice_engine_sha256 fija un target que Voice-InterConnector no soporta: {triple}"
             ));
         }
     }
@@ -565,7 +565,7 @@ mod tests {
         render_toolchain(&fixture_pins())
     }
 
-    /// Tabla de hashes del motor de fixture: los cuatro targets de AVI, cada
+    /// Tabla de hashes del motor de fixture: los cuatro targets de Voice-InterConnector, cada
     /// uno con un hash bien formado.
     fn engine_fixture_hashes() -> serde_json::Value {
         let hash = "a".repeat(64);
@@ -591,7 +591,7 @@ mod tests {
         assert!(check_text(&fixture_pins(), &fixture_config(), &fixture_toolchain()).is_empty());
     }
 
-    /// Un target de AVI sin hash del motor se rechaza: el aprovisionamiento no
+    /// Un target de Voice-InterConnector sin hash del motor se rechaza: el aprovisionamiento no
     /// puede verificar una descarga que no tiene hash fijado.
     #[test]
     fn engine_pin_without_a_target_hash_is_rejected() {
@@ -622,7 +622,7 @@ mod tests {
         );
     }
 
-    /// La tabla solo admite los cuatro targets de AVI: una entrada de otro
+    /// La tabla solo admite los cuatro targets de Voice-InterConnector: una entrada de otro
     /// target no se verifica en ninguna descarga y se rechaza.
     #[test]
     fn engine_pin_with_unsupported_target_is_rejected() {
@@ -713,9 +713,9 @@ mod tests {
     fn stale_cache_cleanup_is_rejected() {
         let cfg = fixture_config();
         for pattern in [
-            "target/ai-voice-interconnector-menu-*",
+            "target/evolutivex-voice-interconnector-menu-*",
             "target/.tmp*",
-            "target/golden-avi-daemon",
+            "target/golden-daemon",
         ] {
             let stale = cfg.replace(pattern, "");
             let errors = cache_cleanup_errors(&stale);

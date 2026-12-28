@@ -424,62 +424,65 @@ fn production_sources() -> Vec<(PathBuf, String)> {
 /// Guía de uso, cuya sección de variables de entorno lista las que ajusta el usuario.
 const USAGE_DOC: &str = "USAGE.md";
 
-/// Variables `AVI_*` que el código lee o escribe sin que el usuario deba
+/// Variables `EVOLUTIVEX_VOICE_INTERCONNECTOR_*` que el código lee o escribe sin que el usuario deba
 /// ajustarlas, con el motivo de que no lleguen a la guía.
 const INTERNAL_ENV_VARS: [(&str, &str); 12] = [
     (
-        "AVI_BROWSER_COMMAND",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_BROWSER_COMMAND",
         "abridor de URL que sustituyen las pruebas del comando `app`",
     ),
     (
-        "AVI_DIAG_TRACE_FILE",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_FILE",
         "traza de diagnóstico que activan las pruebas",
     ),
     (
-        "AVI_DIAG_TRACE_TAG",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_TAG",
         "etiqueta de la traza de diagnóstico de las pruebas",
     ),
     (
-        "AVI_HANDOVER_HEARTBEAT_FILE",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_HEARTBEAT_FILE",
         "latido entre el proceso viejo y el nuevo en el traspaso de `self update`",
     ),
     (
-        "AVI_HANDOVER_PARENT_PID",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID",
         "PID del proceso que cede el traspaso de `self update`",
     ),
     (
-        "AVI_READY_FILE",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_READY_FILE",
         "fichero de listo que `daemon start` pasa al daemon que lanza",
     ),
     (
-        "AVI_REMOVAL_PID",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_PID",
         "PID que espera el borrado diferido del ciclo de vida",
     ),
     (
-        "AVI_REMOVAL_START",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_START",
         "identidad del proceso que espera el borrado diferido",
     ),
-    ("AVI_REMOVAL_TARGET", "ruta que borra el borrado diferido"),
     (
-        "AVI_SETUP_HEARTBEAT",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_REMOVAL_TARGET",
+        "ruta que borra el borrado diferido",
+    ),
+    (
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_HEARTBEAT",
         "línea de latido de `setup` hacia su watchdog, no una variable",
     ),
     (
-        "AVI_SETUP_WATCHDOG",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_SETUP_WATCHDOG",
         "activa los latidos de `setup` cuando lo vigila un watchdog",
     ),
     (
-        "AVI_TARGET_TRIPLE",
+        "EVOLUTIVEX_VOICE_INTERCONNECTOR_TARGET_TRIPLE",
         "triple de compilación que fija el script de build",
     ),
 ];
 
-/// Variables de la tabla «Variables de entorno (`AVI_*`)» de la guía de uso.
+/// Variables de la tabla «Variables de entorno (`EVOLUTIVEX_VOICE_INTERCONNECTOR_*`)» de la guía de uso.
 fn usage_env_table() -> std::collections::BTreeSet<String> {
     let text = std::fs::read_to_string(repo_root().join(USAGE_DOC))
         .unwrap_or_else(|e| panic!("no se pudo leer {USAGE_DOC}: {e}"));
     let section = text
-        .split("\n## Variables de entorno (`AVI_*`)")
+        .split("\n## Variables de entorno (`EVOLUTIVEX_VOICE_INTERCONNECTOR_*`)")
         .nth(1)
         .unwrap_or_else(|| panic!("{USAGE_DOC} no tiene la sección de variables de entorno"));
     let section = section.split("\n## ").next().unwrap_or_default();
@@ -487,12 +490,12 @@ fn usage_env_table() -> std::collections::BTreeSet<String> {
         .lines()
         .filter_map(|line| line.strip_prefix("| `"))
         .filter_map(|rest| rest.split('`').next())
-        .filter(|name| name.starts_with("AVI_"))
+        .filter(|name| name.starts_with("EVOLUTIVEX_VOICE_INTERCONNECTOR_"))
         .map(str::to_string)
         .collect()
 }
 
-/// Toda variable `AVI_*` citada como literal en el código de producción está en la
+/// Toda variable `EVOLUTIVEX_VOICE_INTERCONNECTOR_*` citada como literal en el código de producción está en la
 /// tabla de la guía de uso o en la lista explícita de variables internas: una
 /// variable nueva que ajusta el usuario no puede quedarse sin documentar.
 #[test]
@@ -502,7 +505,7 @@ fn every_production_env_var_is_documented_or_internal() {
         INTERNAL_ENV_VARS.iter().map(|(name, _)| *name).collect();
     let mut missing = std::collections::BTreeSet::new();
     for (path, text) in production_sources() {
-        for (i, _) in text.match_indices("\"AVI_") {
+        for (i, _) in text.match_indices("\"EVOLUTIVEX_VOICE_INTERCONNECTOR_") {
             let name: String = text[i + 1..]
                 .chars()
                 .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
@@ -598,7 +601,9 @@ fn every_emitted_reason_is_in_exit_code_table() {
     );
     let undeclared: Vec<String> = emitted
         .iter()
-        .filter(|(reason, _)| !avi_core::exit_codes::ExitCode::is_declared_reason(reason))
+        .filter(|(reason, _)| {
+            !evolutivex_voice_interconnector_core::exit_codes::ExitCode::is_declared_reason(reason)
+        })
         .map(|(reason, file)| format!("{reason} ({file})"))
         .collect();
     assert!(
@@ -613,7 +618,7 @@ fn every_emitted_reason_is_in_exit_code_table() {
 #[test]
 fn every_table_reason_is_emitted_somewhere() {
     let sources = production_sources();
-    let missing: Vec<&str> = avi_core::exit_codes::REASON_CODES
+    let missing: Vec<&str> = evolutivex_voice_interconnector_core::exit_codes::REASON_CODES
         .iter()
         .map(|(reason, _)| *reason)
         .filter(|reason| {
@@ -637,7 +642,7 @@ fn contract_names_every_table_reason() {
     let path = repo_root().join(CONTRACT_DOC);
     let contract = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("no se pudo leer {CONTRACT_DOC}: {e}"));
-    let missing: Vec<&str> = avi_core::exit_codes::REASON_CODES
+    let missing: Vec<&str> = evolutivex_voice_interconnector_core::exit_codes::REASON_CODES
         .iter()
         .map(|(reason, _)| *reason)
         .filter(|reason| !contract.contains(&format!("`{reason}`")))

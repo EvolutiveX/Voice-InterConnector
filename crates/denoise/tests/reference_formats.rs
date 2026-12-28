@@ -25,7 +25,10 @@ fn voice_sample_accepts_flac() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/assets/reference-formats/sample.flac"
     ));
-    let output = std::env::temp_dir().join(format!("avi-clean-flac-{}.wav", std::process::id()));
+    let output = std::env::temp_dir().join(format!(
+        "evolutivex-voice-interconnector-clean-flac-{}.wav",
+        std::process::id()
+    ));
     clean_voice_sample(sample, &output).expect("limpiar la muestra FLAC");
 
     let reader = hound::WavReader::open(&output).expect("abrir el WAV limpio");
@@ -59,9 +62,18 @@ fn voice_sample_keeps_no_background_noise() {
     let sample = [&noise[..48_000], &noisy].concat();
 
     let dir = std::env::temp_dir();
-    let input = dir.join(format!("avi-noisy-sample-{}.wav", std::process::id()));
-    let output = dir.join(format!("avi-noisy-clean-{}.wav", std::process::id()));
-    let wav = avi_audio::encode_pcm_mono_wav(&avi_audio::f32_to_i16(&sample), 48_000);
+    let input = dir.join(format!(
+        "evolutivex-voice-interconnector-noisy-sample-{}.wav",
+        std::process::id()
+    ));
+    let output = dir.join(format!(
+        "evolutivex-voice-interconnector-noisy-clean-{}.wav",
+        std::process::id()
+    ));
+    let wav = evolutivex_voice_interconnector_audio::encode_pcm_mono_wav(
+        &evolutivex_voice_interconnector_audio::f32_to_i16(&sample),
+        48_000,
+    );
     std::fs::write(&input, wav.expect("codificar la muestra")).expect("escribir la muestra");
     clean_voice_sample(&input, &output).expect("limpiar la muestra ruidosa");
     let mut reader = hound::WavReader::open(&output).expect("abrir el WAV limpio");

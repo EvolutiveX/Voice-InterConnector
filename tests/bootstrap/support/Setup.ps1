@@ -8,18 +8,18 @@
 #
 # El servidor falso (support/Serve.ps1, HTTP en 127.0.0.1 con puerto efimero)
 # sirve el asset de Windows y un SHA256SUMS.txt coherente o corrupto. La base
-# se fija con AVI_DOWNLOAD_BASE_URL y las cuatro raices se reubican a
+# se fija con EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL y las cuatro raices se reubican a
 # temporales. La version de prueba es 9.9.9: lo inexistente (8.8.8) falla con
 # error de red, lo que demuestra que resolucion se eligio.
 #
-# El falso ai-voice-interconnector.exe (doble de `self install`, compilado una
-# vez por ejecucion con csc.exe) registra sus argumentos en AVI_FAKE_LOG,
-# con AVI_FAKE_MODE=noexec no arranca (binario incompatible) y, cuando se le
-# pide con AVI_FAKE_PATH_SUBKEY, emula el contrato PATH de `self install`
+# El falso evolutivex-voice-interconnector.exe (doble de `self install`, compilado una
+# vez por ejecucion con csc.exe) registra sus argumentos en EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG,
+# con EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE=noexec no arranca (binario incompatible) y, cuando se le
+# pide con EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_PATH_SUBKEY, emula el contrato PATH de `self install`
 # contra esa subclave de prueba: sin --no-modify-path anade el directorio de
 # programa al valor Path, con --no-modify-path no toca el registro. Como el
 # real, escribe su resumen final en stdout (RESUMEN-FINAL-SELF-INSTALL) y sale
-# con el codigo de AVI_FAKE_EXIT (0 si no esta definida).
+# con el codigo de EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXIT (0 si no esta definida).
 
 $script:HarnessVersion = "9.9.9"
 $script:SavedEnv = @{}
@@ -92,27 +92,27 @@ function New-FakeExe {
     param([string]$Path)
     $source = @'
 using System;
-public static class AviFakeBootstrap {
+public static class FakeBootstrap {
     public static int Main(string[] args) {
-        string mode = System.Environment.GetEnvironmentVariable("AVI_FAKE_MODE") ?? "ok";
+        string mode = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE") ?? "ok";
         if (args.Length == 1 && args[0] == "--version") {
             if (mode == "noexec") return 3;
-            System.Console.Out.WriteLine("ai-voice-interconnector 9.9.9");
+            System.Console.Out.WriteLine("evolutivex-voice-interconnector 9.9.9");
             return 0;
         }
         if (mode == "noexec") return 3;
-        string log = System.Environment.GetEnvironmentVariable("AVI_FAKE_LOG");
+        string log = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG");
         if (!string.IsNullOrEmpty(log)) {
             System.IO.File.AppendAllText(log, string.Join(" ", args) + System.Environment.NewLine);
         }
         // Donde corre y que hay junto al programa en este momento (para comprobar
         // que el bootstrap no crea nada junto a el).
-        string exeLog = System.Environment.GetEnvironmentVariable("AVI_FAKE_EXE_LOG");
+        string exeLog = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXE_LOG");
         if (!string.IsNullOrEmpty(exeLog)) {
             System.IO.File.WriteAllText(exeLog, System.Reflection.Assembly.GetExecutingAssembly().Location);
         }
-        string siblingsLog = System.Environment.GetEnvironmentVariable("AVI_FAKE_SIBLINGS_LOG");
-        string installDir = System.Environment.GetEnvironmentVariable("AVI_INSTALL_DIR") ?? "";
+        string siblingsLog = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_SIBLINGS_LOG");
+        string installDir = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR") ?? "";
         if (!string.IsNullOrEmpty(siblingsLog) && installDir.Length > 0) {
             string parent = System.IO.Path.GetDirectoryName(installDir.TrimEnd(new char[] { '\\' }));
             if (System.IO.Directory.Exists(parent)) {
@@ -121,9 +121,9 @@ public static class AviFakeBootstrap {
                 System.IO.File.WriteAllText(siblingsLog, "PARENT_ABSENT");
             }
         }
-        // Con AVI_FAKE_LOCK_DIR deja un proceso vivo con ese directorio como
+        // Con EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOCK_DIR deja un proceso vivo con ese directorio como
         // directorio de trabajo: Windows no deja borrar un directorio en uso.
-        string lockDir = System.Environment.GetEnvironmentVariable("AVI_FAKE_LOCK_DIR");
+        string lockDir = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOCK_DIR");
         if (!string.IsNullOrEmpty(lockDir)) {
             System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 6 127.0.0.1 > nul");
             psi.WorkingDirectory = System.IO.Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
@@ -133,10 +133,10 @@ public static class AviFakeBootstrap {
             psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
             System.Diagnostics.Process.Start(psi);
         }
-        string subkey = System.Environment.GetEnvironmentVariable("AVI_FAKE_PATH_SUBKEY");
+        string subkey = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_PATH_SUBKEY");
         bool noModify = System.Array.Exists(args, delegate(string a) { return a == "--no-modify-path"; });
         if (!string.IsNullOrEmpty(subkey) && !noModify) {
-            string programDir = System.Environment.GetEnvironmentVariable("AVI_INSTALL_DIR") ?? "";
+            string programDir = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR") ?? "";
             using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(subkey)) {
                 string current = (key.GetValue("Path") as string) ?? "";
                 string[] parts = current.Split(new char[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries);
@@ -146,9 +146,9 @@ public static class AviFakeBootstrap {
             }
         }
         // Como el `self install` real: el resumen final va a stdout y el codigo
-        // de salida es el de la operacion (AVI_FAKE_EXIT, 0 por defecto).
+        // de salida es el de la operacion (EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXIT, 0 por defecto).
         System.Console.Out.WriteLine("RESUMEN-FINAL-SELF-INSTALL");
-        string exit = System.Environment.GetEnvironmentVariable("AVI_FAKE_EXIT");
+        string exit = System.Environment.GetEnvironmentVariable("EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXIT");
         return string.IsNullOrEmpty(exit) ? 0 : int.Parse(exit);
     }
 }
@@ -171,8 +171,8 @@ function New-HarnessAsset {
     $stage = Join-Path $Dir "stage-win"
     if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
     New-Item -ItemType Directory -Force -Path $stage | Out-Null
-    Copy-Item $FakeExe (Join-Path $stage "ai-voice-interconnector.exe")
-    $zip = Join-Path $vdir "ai-voice-interconnector-$version-x86_64-windows.zip"
+    Copy-Item $FakeExe (Join-Path $stage "evolutivex-voice-interconnector.exe")
+    $zip = Join-Path $vdir "evolutivex-voice-interconnector-$version-x86_64-windows.zip"
     if (Test-Path $zip) { Remove-Item -Force $zip }
     Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
     Remove-Item -Recurse -Force $stage
@@ -184,7 +184,7 @@ function Write-HarnessChecksum {
     param([string]$Dir, [string]$Mode = "ok")
     $version = $script:HarnessVersion
     $vdir = Join-Path $Dir "v$version"
-    $zipName = "ai-voice-interconnector-$version-x86_64-windows.zip"
+    $zipName = "evolutivex-voice-interconnector-$version-x86_64-windows.zip"
     $zip = Join-Path $vdir $zipName
     $sums = Join-Path $vdir "SHA256SUMS.txt"
     if ($Mode -eq "missing") {
@@ -265,7 +265,7 @@ function Invoke-ChildBootstrap {
     Enter-HarnessEnv $ExtraEnv
     try {
         $viaStdin = $PSBoundParameters.ContainsKey("StdinText")
-        $ioDir = Join-Path ([IO.Path]::GetTempPath()) ("avi-io-" + [guid]::NewGuid().ToString("N"))
+        $ioDir = Join-Path ([IO.Path]::GetTempPath()) ("evolutivex-voice-interconnector-io-" + [guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Force -Path $ioDir | Out-Null
         try {
             $stdoutFile = Join-Path $ioDir "stdout.txt"

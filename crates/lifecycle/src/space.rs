@@ -66,8 +66,8 @@ pub fn insufficient_space_message(volume: &Path, needed: u64, available: u64) ->
         "no hay espacio suficiente en el volumen de '{}': hacen falta {} y hay {} libres; \
          libera espacio y repite la operación",
         volume.display(),
-        avi_term::fmt::bytes(needed),
-        avi_term::fmt::bytes(available)
+        evolutivex_voice_interconnector_term::fmt::bytes(needed),
+        evolutivex_voice_interconnector_term::fmt::bytes(available)
     )
 }
 
@@ -160,11 +160,15 @@ mod tests {
             insufficient_space_message(Path::new("/datos/programa"), 3_000_000_000, 1_000_000_000);
         assert!(message.contains("/datos/programa"), "{message}");
         assert!(
-            message.contains(&avi_term::fmt::bytes(3_000_000_000)),
+            message.contains(&evolutivex_voice_interconnector_term::fmt::bytes(
+                3_000_000_000
+            )),
             "{message}"
         );
         assert!(
-            message.contains(&avi_term::fmt::bytes(1_000_000_000)),
+            message.contains(&evolutivex_voice_interconnector_term::fmt::bytes(
+                1_000_000_000
+            )),
             "{message}"
         );
         assert!(message.contains("libera espacio"), "{message}");

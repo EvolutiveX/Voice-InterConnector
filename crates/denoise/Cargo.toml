@@ -22,17 +22,17 @@ path = "src/lib.rs"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-avi-shared = { path = "../shared" }
+evolutivex-voice-interconnector-shared = { path = "../shared" }
 # Caché y verificación únicas del artefacto provisionado por `setup`: el crate
 # no descarga ni mantiene un directorio de modelos propio.
-avi-store = { path = "../store" }
+evolutivex-voice-interconnector-store = { path = "../store" }
 # Autoridad antialias de conversión PCM interna (16/24/48 kHz) para el
 # adaptador de servicio; DPDFNet exige 48 kHz y STT 16 kHz.
-avi-audio = { path = "../audio" }
+evolutivex-voice-interconnector-audio = { path = "../audio" }
 # Errores de la CLI (`CliError` y sus códigos) y presentación en terminal
 # (etapas, duraciones y líneas de aviso) compartidos con el resto de la CLI.
-avi-core = { path = "../core" }
-avi-term = { path = "../term" }
+evolutivex-voice-interconnector-core = { path = "../core" }
+evolutivex-voice-interconnector-term = { path = "../term" }
 anyhow = "1"
 rustfft = "6"
 hound = "3"
@@ -44,7 +44,7 @@ regex = "1"
 [dev-dependencies]
 # Expone la guarda que serializa las pruebas que comparten el registro de
 # ejecución.
-avi-term = { path = "../term", features = ["test-support"] }
+evolutivex-voice-interconnector-term = { path = "../term", features = ["test-support"] }
 sha2 = "0.10"
 # Localiza en el `PATH` el FFmpeg fijado del repositorio.
 which = "4"

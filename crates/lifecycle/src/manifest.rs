@@ -10,9 +10,9 @@
 //! La lista vive en `packaging/bundle-manifest.json`, un archivo de datos del
 //! repositorio, y se embebe aquí con `include_str!`: empaquetado e instalación
 //! leen la misma fuente, que es lo que impide que diverjan. Los tipos y el
-//! parseo viven en `avi-shared` (crate puro, sin TLS), que es lo que permite
+//! parseo viven en `evolutivex-voice-interconnector-shared` (crate puro, sin TLS), que es lo que permite
 //! que `cargo xtask package` los reutilice sin arrastrar el árbol TLS de
-//! `avi-store`.
+//! `evolutivex-voice-interconnector-store`.
 //!
 //! Este módulo **no descarga, no extrae y no verifica checksums**: son
 //! responsabilidades de `self update` y del bootstrap.
@@ -20,7 +20,9 @@
 
 use crate::target;
 use crate::LifecycleError;
-use avi_shared::manifest::{parse_manifest_text, relative_path, BundleTarget};
+use evolutivex_voice_interconnector_shared::manifest::{
+    parse_manifest_text, relative_path, BundleTarget,
+};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -65,7 +67,11 @@ pub fn validate_bundle(triple: &str, dir: &Path) -> Result<Vec<String>, Lifecycl
             "falta 1 archivo obligatorio".to_string()
         } else {
             format!("faltan {} obligatorios", {
-                avi_term::fmt::count(missing.len() as u64, "archivo", "archivos")
+                evolutivex_voice_interconnector_term::fmt::count(
+                    missing.len() as u64,
+                    "archivo",
+                    "archivos",
+                )
             })
         };
         return Err(LifecycleError::bundle_invalid(format!(
@@ -81,7 +87,7 @@ pub fn validate_bundle(triple: &str, dir: &Path) -> Result<Vec<String>, Lifecycl
 mod tests {
     use super::*;
     use crate::test_support::{scratch, write_file};
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
     /// Monta un bundle completo del target pedido y devuelve su raíz.
     fn complete_bundle(tag: &str, triple: &str) -> crate::test_support::Scratch {

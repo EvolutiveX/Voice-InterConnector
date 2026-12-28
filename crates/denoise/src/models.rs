@@ -4,9 +4,9 @@
 // Copyright (c) 2026 Cristián Rojas Arredondo.
 // SPDX-License-Identifier: MPL-2.0
 
-//! Modelo DPDFNet: resolución del artefacto provisionado por AVI.
+//! Modelo DPDFNet: resolución del artefacto provisionado por Voice-InterConnector.
 //!
-//! El catálogo (`avi-shared::paths`) fija repositorio y revisión, y `avi-store`
+//! El catálogo (`evolutivex-voice-interconnector-shared::paths`) fija repositorio y revisión, y `evolutivex-voice-interconnector-store`
 //! descarga y verifica. Este módulo no mantiene caché ni descarga: carga el
 //! archivo validado y falla si no está provisionado, de modo que una operación de
 //! limpieza nunca dispara una descarga silenciosa.
@@ -18,7 +18,7 @@ use crate::df::stft::{FFT_SIZE, HOP_SIZE, NB_BINS, SR};
 use crate::df::weights::WeightsFile;
 use crate::df::Kernel;
 use crate::errors::E;
-use avi_shared::paths::{DPDFNET_MODEL, DPDFNET_MODEL_FILE};
+use evolutivex_voice_interconnector_shared::paths::{DPDFNET_MODEL, DPDFNET_MODEL_FILE};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -55,11 +55,13 @@ fn read_network(kernel: Kernel, file: &[u8]) -> Result<Network, String> {
     Network::load(kernel, &weights)
 }
 
-/// Resuelve el modelo en la caché de AVI, comprueba su integridad y lo carga. No
+/// Resuelve el modelo en la caché de Voice-InterConnector, comprueba su integridad y lo carga. No
 /// descarga: la provisión es de `setup`.
 pub fn resolve_model() -> Result<DpdfModel, E> {
-    let store = avi_store::ModelStore::new().map_err(|e| {
-        E::EModelMissing(format!("No se pudo abrir la caché de modelos de AVI: {e}"))
+    let store = evolutivex_voice_interconnector_store::ModelStore::new().map_err(|e| {
+        E::EModelMissing(format!(
+            "No se pudo abrir la caché de modelos de Voice-InterConnector: {e}"
+        ))
     })?;
     if !store.is_provisioned(DPDFNET_MODEL) {
         return Err(E::EModelMissing(format!(

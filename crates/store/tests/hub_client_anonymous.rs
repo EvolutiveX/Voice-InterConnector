@@ -77,7 +77,7 @@ async fn download_never_sends_environment_token() {
 
     // Directorios con dueño: se borran al salir, también si una aserción falla.
     let scratch = tempfile::Builder::new()
-        .prefix("avi_store_hub_anonymous_")
+        .prefix("evolutivex_voice_interconnector_store_hub_anonymous_")
         .tempdir()
         .expect("directorio temporal de la prueba");
     let hf_home = scratch.path().join("hf_home");
@@ -90,8 +90,9 @@ async fn download_never_sends_environment_token() {
     std::env::set_var("HF_HOME", &hf_home);
     let cache = scratch.path().join("cache");
 
-    let client = avi_store::hub_client_builder(
-        avi_store::download_http_client().expect("el cliente HTTP de descargas se construye"),
+    let client = evolutivex_voice_interconnector_store::hub_client_builder(
+        evolutivex_voice_interconnector_store::download_http_client()
+            .expect("el cliente HTTP de descargas se construye"),
     )
     .endpoint(endpoint)
     .cache_dir(&cache)

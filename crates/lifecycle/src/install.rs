@@ -24,7 +24,7 @@
 //! dice que no se integró nada y `self uninstall` no toca el perfil.
 //!
 //! **El control de procesos entra por parámetro**, como en `daemon_stop`: el motor no
-//! puede matar un árbol sin arrastrar `avi-daemon` y `avi-tts`. El binario pasa el
+//! puede matar un árbol sin arrastrar `evolutivex-voice-interconnector-daemon` y `evolutivex-voice-interconnector-tts`. El binario pasa el
 //! suyo, que son las funciones que implementan el protocolo.
 
 use crate::channel::Channel;
@@ -35,9 +35,9 @@ use crate::receipt::{self, InstallReceipt, PathIntegration, Roots};
 use crate::removal::{retire, PathRemover, Retirement};
 use crate::transaction;
 use crate::{confirm, privileges, quarantine, setup, target, LifecycleError};
-use avi_process::{OwnerToken, Scheduling};
-use avi_term::progress::PhaseProgress;
-use avi_term::stage;
+use evolutivex_voice_interconnector_process::{OwnerToken, Scheduling};
+use evolutivex_voice_interconnector_term::progress::PhaseProgress;
+use evolutivex_voice_interconnector_term::stage;
 use std::path::{Path, PathBuf};
 
 /// Los dos modos de ejecución por posición del ejecutable. El tercero —
@@ -65,7 +65,7 @@ impl Mode {
 }
 
 /// Entorno de la operación. Todo lo que las rutas del sistema resuelven va aquí como
-/// dato y no como llamada a `avi-store`, por dos razones: las pruebas aisladas tienen
+/// dato y no como llamada a `evolutivex-voice-interconnector-store`, por dos razones: las pruebas aisladas tienen
 /// que funcionar con las raíces reubicadas a temporales, y en Windows las Known Folders
 /// ignoran `LOCALAPPDATA`, así que sin parámetros el sandbox no aislaría las rutas
 /// reales.
@@ -85,8 +85,8 @@ pub struct Env {
     /// Raíz de datos, donde vive el pidfile del daemon.
     pub data_dir: PathBuf,
     /// Raíz de modelos. Es la que anuncia el resumen; el almacén la resuelve por
-    /// `avi-store`, así que en una prueba reubicada tiene que ser
-    /// `<AVI_CACHE_DIR>/models` para que ambas coincidan.
+    /// `evolutivex-voice-interconnector-store`, así que en una prueba reubicada tiene que ser
+    /// `<EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR>/models` para que ambas coincidan.
     pub models_dir: PathBuf,
     /// Contenedor de caché de la aplicación, del que cuelgan `models` y `tmp`. Es
     /// la raíz de caché que se registra en el recibo.
@@ -146,7 +146,8 @@ impl Env {
     ) -> anyhow::Result<Self> {
         let target = target::host_triple();
         target::ensure_supported(target)?;
-        avi_shared::cpu::ensure_supported().map_err(LifecycleError::from)?;
+        evolutivex_voice_interconnector_shared::cpu::ensure_supported()
+            .map_err(LifecycleError::from)?;
         let program_dir = crate::install_dir().map_err(path_error)?;
         let bin_dir = crate::bin_dir().map_err(path_error)?;
         let registry_subkey = registry_subkey_default();
@@ -171,8 +172,8 @@ impl Env {
             cache_dir: crate::cache_container().map_err(path_error)?,
             scratch_root: crate::scratch_root().map_err(path_error)?,
             // Sin directorio de usuario no hay sobre qué decidir perfiles ni rutas
-            // protegidas. La autoridad única es `avi_shared::paths::home_dir`.
-            home: avi_shared::paths::home_dir().map_err(path_error)?,
+            // protegidas. La autoridad única es `evolutivex_voice_interconnector_shared::paths::home_dir`.
+            home: evolutivex_voice_interconnector_shared::paths::home_dir().map_err(path_error)?,
             path_env: std::env::var("PATH").unwrap_or_default(),
             shell: path_unix::Shell::from_env(std::env::var("SHELL").ok().as_deref()),
             zdotdir: std::env::var_os("ZDOTDIR").map(PathBuf::from),
@@ -353,7 +354,7 @@ impl Outcome {
 ///
 /// La comparación es canónica y no de cadenas porque las dos rutas llegan de
 /// resoluciones distintas —el ejecutable en ejecución suele venir ya resuelto por el
-/// sistema y el directorio de programa por `AVI_INSTALL_DIR`— y una barra final de
+/// sistema y el directorio de programa por `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`— y una barra final de
 /// más daría un modo equivocado sin dar ningún error.
 pub fn detect_mode(exe: &Path, program_dir: &Path) -> Mode {
     let directory = exe.parent().unwrap_or(Path::new(""));
@@ -447,7 +448,7 @@ impl OwnStaging {
         required: &[String],
         free: impl FnOnce(&Path) -> std::io::Result<u64>,
     ) -> anyhow::Result<Self> {
-        let owner = avi_process::current_owner_token()?;
+        let owner = evolutivex_voice_interconnector_process::current_owner_token()?;
         let parent = program_dir.parent().unwrap_or(Path::new("."));
         let bundle_is_own = bundle
             .parent()
@@ -455,7 +456,7 @@ impl OwnStaging {
             && bundle
                 .file_name()
                 .and_then(|n| n.to_str())
-                .and_then(avi_shared::staging_names::install_staging::owner_of)
+                .and_then(evolutivex_voice_interconnector_shared::staging_names::install_staging::owner_of)
                 .is_some_and(|o| o == owner);
         if bundle_is_own {
             return Ok(Self {
@@ -481,10 +482,12 @@ impl OwnStaging {
             )
             .into());
         }
-        let dir = parent.join(avi_shared::staging_names::install_staging::name(
-            SELF_INSTALL_STAGING_LABEL,
-            &owner,
-        ));
+        let dir = parent.join(
+            evolutivex_voice_interconnector_shared::staging_names::install_staging::name(
+                SELF_INSTALL_STAGING_LABEL,
+                &owner,
+            ),
+        );
         // `create_dir` falla si ya existe: un staging con este nombre sería de otra
         // operación del mismo proceso y mezclarlo corrompería el bundle.
         std::fs::create_dir_all(parent)?;
@@ -518,7 +521,7 @@ impl Drop for OwnStaging {
         }
         if let Err(e) = std::fs::remove_dir_all(&self.dir) {
             if e.kind() != std::io::ErrorKind::NotFound {
-                avi_term::line::warn(format!(
+                evolutivex_voice_interconnector_term::line::warn(format!(
                     "No se pudo borrar la copia temporal {}: {e}",
                     self.dir.display()
                 ));
@@ -535,7 +538,8 @@ fn bundle_bytes(bundle: &Path, required: &[String]) -> u64 {
     required
         .iter()
         .filter_map(|relative| {
-            let relative = avi_shared::manifest::relative_path(relative);
+            let relative =
+                evolutivex_voice_interconnector_shared::manifest::relative_path(relative);
             std::fs::metadata(bundle.join(relative))
                 .ok()
                 .map(|meta| meta.len())
@@ -549,7 +553,7 @@ fn bundle_bytes(bundle: &Path, required: &[String]) -> u64 {
 /// de una carpeta con otros archivos), y eso no es del programa.
 fn copy_bundle(src: &Path, dest: &Path, required: &[String]) -> std::io::Result<()> {
     for relative in required {
-        let relative = avi_shared::manifest::relative_path(relative);
+        let relative = evolutivex_voice_interconnector_shared::manifest::relative_path(relative);
         let to = dest.join(&relative);
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent)?;
@@ -651,9 +655,9 @@ pub async fn install(
         warn_recorded(
             &mut warnings,
             format!(
-                "No se pudo limpiar {} de una operación anterior; `ai-voice-interconnector \
+                "No se pudo limpiar {} de una operación anterior; `evolutivex-voice-interconnector \
                  doctor` informa de ello.",
-                avi_term::fmt::count(recovery.kept.len() as u64, "recurso", "recursos")
+                evolutivex_voice_interconnector_term::fmt::count(recovery.kept.len() as u64, "recurso", "recursos")
             ),
         );
     }
@@ -686,17 +690,22 @@ pub async fn install(
     }
     let stage_count = stages.len();
     if options.handover {
-        avi_term::line::set_nested(true);
+        evolutivex_voice_interconnector_term::line::set_nested(true);
     }
-    avi_term::report::declare(avi_term::report::Pipeline::new(vec![
-        avi_term::report::PhaseSpec {
-            id: "install",
-            title: "Instalación",
-            stages,
-        },
-    ]));
+    evolutivex_voice_interconnector_term::report::declare(
+        evolutivex_voice_interconnector_term::report::Pipeline::new(vec![
+            evolutivex_voice_interconnector_term::report::PhaseSpec {
+                id: "install",
+                title: "Instalación",
+                stages,
+            },
+        ]),
+    );
     if !options.no_setup {
-        avi_term::report::declare_items(&stage::DOWNLOADING, &pending.models);
+        evolutivex_voice_interconnector_term::report::declare_items(
+            &stage::DOWNLOADING,
+            &pending.models,
+        );
     }
 
     let decision = confirm::ask(
@@ -707,7 +716,7 @@ pub async fn install(
         options.assume_yes,
     )?;
     if decision == confirm::Decision::Cancelled {
-        avi_term::line::special_closing(kind.cancelled_closing());
+        evolutivex_voice_interconnector_term::line::special_closing(kind.cancelled_closing());
         return Ok(Outcome::cancelled(env, mode));
     }
 
@@ -745,7 +754,7 @@ pub async fn install(
             warn_recorded(
                 &mut warnings,
                 "El daemon estaba en marcha y se detuvo; vuelve a iniciarlo con \
-                 `ai-voice-interconnector daemon start`",
+                 `evolutivex-voice-interconnector daemon start`",
             );
         }
 
@@ -1068,12 +1077,12 @@ pub fn apply_path(
 /// confirmación.
 /// No gobierna la ejecución: la provisión decide con el estado real del almacén.
 ///
-/// El almacén se construye por `avi-store`, que resuelve la raíz de modelos por
-/// `AVI_CACHE_DIR`; `Env::models_dir` tiene que coincidir con ella, y en producción
+/// El almacén se construye por `evolutivex-voice-interconnector-store`, que resuelve la raíz de modelos por
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR`; `Env::models_dir` tiene que coincidir con ella, y en producción
 /// ambas salen de `crate::models_cache_dir()`. En una prueba reubicada, las dos
 /// salen de la variable, que es justo el mecanismo que declara el aislamiento.
 fn pending_models() -> Result<setup::Pending, LifecycleError> {
-    let store = avi_store::ModelStore::new().map_err(|e| {
+    let store = evolutivex_voice_interconnector_store::ModelStore::new().map_err(|e| {
         LifecycleError::new(
             "self_install_failed",
             format!("no se pudo resolver la raíz de modelos: {e}"),
@@ -1094,7 +1103,7 @@ fn pending_models() -> Result<setup::Pending, LifecycleError> {
 /// `model_unavailable` si el Hub rechaza el modelo fijado y `network_error` si falla el
 /// transporte; reintentar con `setup` solo sirve en el segundo caso.
 async fn provision(provisioner: &impl setup::Provisioner, progress: &PhaseProgress) -> ModelsState {
-    let store = match avi_store::ModelStore::new() {
+    let store = match evolutivex_voice_interconnector_store::ModelStore::new() {
         Ok(store) => store,
         Err(e) => {
             return ModelsState::Failed {
@@ -1229,7 +1238,7 @@ fn compose_summary(
     } else {
         format!(
             "  Modelos:   se descargarán unos {} en {}",
-            avi_term::fmt::bytes(pending.estimated_bytes()),
+            evolutivex_voice_interconnector_term::fmt::bytes(pending.estimated_bytes()),
             env.models_dir.display()
         )
     });
@@ -1253,7 +1262,7 @@ pub fn closing_action(env: &Env, mode: Mode) -> String {
 /// Emite un aviso `⚠` y guarda su texto en `warnings`, en el orden en que sale.
 fn warn_recorded(warnings: &mut Vec<String>, text: impl Into<String>) {
     let text = text.into();
-    avi_term::line::warn(&text);
+    evolutivex_voice_interconnector_term::line::warn(&text);
     warnings.push(text);
 }
 
@@ -1290,9 +1299,9 @@ mod tests {
         copied.sort();
         assert_eq!(copied, ["exe", "vendor"], "solo lo que lista el manifiesto");
         assert_eq!(dir.parent(), program.parent(), "hermano del programa");
-        let owner = avi_process::current_owner_token().unwrap();
+        let owner = evolutivex_voice_interconnector_process::current_owner_token().unwrap();
         assert_eq!(
-            avi_shared::staging_names::install_staging::owner_of(
+            evolutivex_voice_interconnector_shared::staging_names::install_staging::owner_of(
                 &dir.file_name().unwrap().to_string_lossy()
             ),
             Some(owner)
@@ -1344,13 +1353,12 @@ mod tests {
     fn own_staging_does_not_recopy_a_bundle_already_in_it() {
         let root = tempfile::tempdir().unwrap();
         let program = root.path().join("opt").join("programa");
-        let owner = avi_process::current_owner_token().unwrap();
-        let bundle =
-            root.path()
-                .join("opt")
-                .join(avi_shared::staging_names::install_staging::name(
-                    "descarga", &owner,
-                ));
+        let owner = evolutivex_voice_interconnector_process::current_owner_token().unwrap();
+        let bundle = root.path().join("opt").join(
+            evolutivex_voice_interconnector_shared::staging_names::install_staging::name(
+                "descarga", &owner,
+            ),
+        );
         std::fs::create_dir_all(&bundle).unwrap();
         std::fs::write(bundle.join("exe"), "binario").unwrap();
 
@@ -1400,10 +1408,14 @@ mod tests {
     /// traducción.
     #[test]
     fn install_provision_downloads_translation_from_empty_store() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, root) = setup::tests::cache_relocated("install-provision-empty");
-        std::env::set_var("AVI_DATA_DIR", root.join("data"));
-        let plan = setup::pending(&avi_store::ModelStore::new().unwrap());
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+            root.join("data"),
+        );
+        let plan =
+            setup::pending(&evolutivex_voice_interconnector_store::ModelStore::new().unwrap());
         for pair in ["opus-mt-tc-big-es-en", "opus-mt-tc-big-en-es"] {
             assert!(plan.models.contains(&pair.to_string()));
         }
@@ -1414,7 +1426,9 @@ mod tests {
         assert_eq!(models, ModelsState::Provisioned);
         for pair in ["opus-mt-tc-big-es-en", "opus-mt-tc-big-en-es"] {
             assert!(
-                avi_store::ModelStore::new().unwrap().is_provisioned(pair),
+                evolutivex_voice_interconnector_store::ModelStore::new()
+                    .unwrap()
+                    .is_provisioned(pair),
                 "{pair}"
             );
         }
@@ -1426,11 +1440,14 @@ mod tests {
     /// usarse.
     #[test]
     fn install_provision_removes_models_of_the_previous_version() {
-        let _registry = avi_term::report::test_guard();
+        let _registry = evolutivex_voice_interconnector_term::report::test_guard();
         let (_guard, root) = setup::tests::cache_relocated("install-provision-prune");
-        std::env::set_var("AVI_DATA_DIR", root.join("data"));
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR",
+            root.join("data"),
+        );
         let models_dir = crate::models_cache_dir().unwrap();
-        let old_revision = avi_shared::paths::MODEL_REVISIONS[0]
+        let old_revision = evolutivex_voice_interconnector_shared::paths::MODEL_REVISIONS[0]
             .snapshot_dir(&models_dir)
             .with_file_name("obsolete-0000");
         let old_repo = models_dir.join("models--owner--unpinned");
@@ -1453,13 +1470,13 @@ mod tests {
     /// error.
     #[test]
     fn mode_depends_only_on_the_executable_position() {
-        let program = Path::new("/home/ana/.local/opt/ai-voice-interconnector");
-        let inner = program.join("ai-voice-interconnector");
+        let program = Path::new("/home/ana/.local/opt/evolutivex-voice-interconnector");
+        let inner = program.join("evolutivex-voice-interconnector");
         assert_eq!(detect_mode(&inner, program), Mode::Repair);
         assert_eq!(
             detect_mode(
                 &inner,
-                Path::new("/home/ana/.local/opt/ai-voice-interconnector/")
+                Path::new("/home/ana/.local/opt/evolutivex-voice-interconnector/")
             ),
             Mode::Repair,
             "una barra final de más no cambia el modo"
@@ -1467,15 +1484,15 @@ mod tests {
         assert_eq!(
             detect_mode(
                 &inner,
-                Path::new("/home/ana/.local/opt/ai-voice-interconnector/./")
+                Path::new("/home/ana/.local/opt/evolutivex-voice-interconnector/./")
             ),
             Mode::Install,
             "un `./` final **sí** cambia el resultado, y es una limitación declarada: \
-             `avi_store::canonical_path_key` normaliza por cadenas —separadores, \
+             `evolutivex_voice_interconnector_store::canonical_path_key` normaliza por cadenas —separadores, \
              mayúsculas, `trim`— y no por componentes de `Path`, así que no resuelve \
              `.` ni `..`. No lo resuelve nadie: la ruta del ejecutable la da el \
              sistema, ya normalizada, y la del directorio de programa viene de una \
-             variable de reubicación. Cambiarlo sería tocar `avi-store`."
+             variable de reubicación. Cambiarlo sería tocar `evolutivex-voice-interconnector-store`."
         );
         // El prefijo verbatim de Windows lo quita `canonical_path_key`, que es la
         // fuente única de la semántica de comparación de rutas.
@@ -1488,9 +1505,9 @@ mod tests {
             assert_eq!(
                 detect_mode(
                     Path::new(
-                        r"\\?\C:\home\ana\.local\opt\ai-voice-interconnector\ai-voice-interconnector"
+                        r"\\?\C:\home\ana\.local\opt\evolutivex-voice-interconnector\evolutivex-voice-interconnector"
                     ),
-                    Path::new(r"C:\home\ana\.local\opt\ai-voice-interconnector")
+                    Path::new(r"C:\home\ana\.local\opt\evolutivex-voice-interconnector")
                 ),
                 Mode::Repair,
                 "con el prefijo solo en el ejecutable, que es como llega de la API de \
@@ -1499,22 +1516,25 @@ mod tests {
             assert_eq!(
                 detect_mode(
                     Path::new(
-                        r"\\?\C:\home\ana\.local\opt\ai-voice-interconnector\ai-voice-interconnector"
+                        r"\\?\C:\home\ana\.local\opt\evolutivex-voice-interconnector\evolutivex-voice-interconnector"
                     ),
-                    Path::new(r"\\?\C:\home\ana\.local\opt\ai-voice-interconnector")
+                    Path::new(r"\\?\C:\home\ana\.local\opt\evolutivex-voice-interconnector")
                 ),
                 Mode::Repair,
                 "y también cuando las dos rutas lo llevan"
             );
         }
         assert_eq!(
-            detect_mode(Path::new("/opt/staging/ai-voice-interconnector"), program),
+            detect_mode(
+                Path::new("/opt/staging/evolutivex-voice-interconnector"),
+                program
+            ),
             Mode::Install,
             "un staging hermano es instalación"
         );
         assert_eq!(
             detect_mode(
-                Path::new("/repo/target/release/ai-voice-interconnector"),
+                Path::new("/repo/target/release/evolutivex-voice-interconnector"),
                 program
             ),
             Mode::Install,
@@ -1544,7 +1564,8 @@ mod tests {
             &LifecycleError::network_error("modelo: sin red".to_string()),
         );
         assert!(
-            transport.ends_with("y puedes reintentarlo con `ai-voice-interconnector setup`"),
+            transport
+                .ends_with("y puedes reintentarlo con `evolutivex-voice-interconnector setup`"),
             "{transport}"
         );
     }
@@ -1611,7 +1632,7 @@ mod tests {
         let env = Env::from_current_exe(
             PathBuf::from("/opt/staging/exe"),
             "9.9.9",
-            avi_process::current_owner_token().unwrap(),
+            evolutivex_voice_interconnector_process::current_owner_token().unwrap(),
         )
         .expect("el entorno se construye");
         assert_eq!(env.version, "9.9.9");
@@ -1657,15 +1678,15 @@ mod tests {
     /// la comparación canónica funcione.
     pub(crate) fn test_env() -> Env {
         Env {
-            exe: PathBuf::from("/opt/staging/ai-voice-interconnector"),
+            exe: PathBuf::from("/opt/staging/evolutivex-voice-interconnector"),
             version: "0.24.0".to_string(),
             target: "x86_64-unknown-linux-gnu".to_string(),
-            program_dir: PathBuf::from("/home/ana/.local/opt/ai-voice-interconnector"),
+            program_dir: PathBuf::from("/home/ana/.local/opt/evolutivex-voice-interconnector"),
             bin_dir: PathBuf::from("/home/ana/.local/bin"),
-            data_dir: PathBuf::from("/home/ana/.local/share/ai-voice-interconnector"),
-            models_dir: PathBuf::from("/home/ana/.cache/ai-voice-interconnector/models"),
-            cache_dir: PathBuf::from("/home/ana/.cache/ai-voice-interconnector"),
-            scratch_root: PathBuf::from("/home/ana/.cache/ai-voice-interconnector/tmp"),
+            data_dir: PathBuf::from("/home/ana/.local/share/evolutivex-voice-interconnector"),
+            models_dir: PathBuf::from("/home/ana/.cache/evolutivex-voice-interconnector/models"),
+            cache_dir: PathBuf::from("/home/ana/.cache/evolutivex-voice-interconnector"),
+            scratch_root: PathBuf::from("/home/ana/.cache/evolutivex-voice-interconnector/tmp"),
             home: PathBuf::from("/home/ana"),
             path_env: "/usr/bin:/bin".to_string(),
             shell: path_unix::Shell::Bash,
@@ -1676,7 +1697,7 @@ mod tests {
             #[cfg(unix)]
             link_state: path_unix::Existing::Absent,
             daemon_addr: "127.0.0.1:1".to_string(),
-            parked_holder: avi_process::current_owner_token().unwrap(),
+            parked_holder: evolutivex_voice_interconnector_process::current_owner_token().unwrap(),
         }
     }
 
@@ -1776,7 +1797,7 @@ mod tests {
         }
         #[cfg(unix)]
         {
-            env.link_state = path_unix::Existing::Ours(env.program_dir.join("avi"));
+            env.link_state = path_unix::Existing::Ours(env.program_dir.join("programa"));
             env.path_env = format!("/usr/bin:{}", env.bin_dir.display());
         }
         let plan = plan_path(&env, &Options::default());

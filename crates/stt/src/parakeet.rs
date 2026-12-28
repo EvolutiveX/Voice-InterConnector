@@ -9,9 +9,9 @@
 //! Pipeline: `nemo128.onnx` (extracción de features) → `encoder-model.int8.onnx`
 //! → `decoder_joint-model.int8.onnx` + decodificador **TDT greedy**.
 //!
-//! El motor implementa `avi_core::engine::SttEngine` y transcribe PCM `i16`
+//! El motor implementa `evolutivex_voice_interconnector_core::engine::SttEngine` y transcribe PCM `i16`
 //! mono a 16 kHz. Solo transcribe, nunca traduce (la traducción vía
-//! Marian/ct2rs vive en `avi-translation`, aislada).
+//! Marian/ct2rs vive en `evolutivex-voice-interconnector-translation`, aislada).
 //!
 //! ## Peculiaridades del modelo int8 (derivado de la exportación de `istupakov`)
 //!
@@ -34,7 +34,9 @@ use ort::inputs;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
 
-use avi_core::engine::{InputLanguage, SttEngine, TranscriptWithWords, WordTimestamp};
+use evolutivex_voice_interconnector_core::engine::{
+    InputLanguage, SttEngine, TranscriptWithWords, WordTimestamp,
+};
 
 /// Hilos intra-op de cada sesión ONNX del reconocedor.
 const STT_THREADS: usize = 4;
@@ -97,7 +99,7 @@ impl ParakeetEngine {
         // La carga única de ONNX Runtime vive en el módulo compartido: hay
         // que inicializarla antes de crear la primera sesión, o `ort` buscaría
         // la librería por su cuenta y abortaría el proceso.
-        avi_shared::onnx_runtime::ensure_onnx_runtime()?;
+        evolutivex_voice_interconnector_shared::onnx_runtime::ensure_onnx_runtime()?;
 
         let pre = session(base.join("nemo128.onnx"))
             .context("fallo al cargar sesión de features nemo128")?;

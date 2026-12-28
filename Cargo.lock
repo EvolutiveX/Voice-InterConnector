@@ -32,41 +32,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ai-voice-interconnector"
-version = "0.54.0"
-dependencies = [
- "anyhow",
- "avi-audio",
- "avi-core",
- "avi-daemon",
- "avi-lifecycle",
- "avi-process",
- "avi-session",
- "avi-shared",
- "avi-store",
- "avi-stt",
- "avi-term",
- "avi-translation",
- "avi-tts",
- "base64 0.22.1",
- "clap",
- "ctrlc",
- "denoise",
- "flate2",
- "hound",
- "libc",
- "reqwest 0.12.28",
- "serde_json",
- "tar",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "windows-sys 0.52.0",
- "zip",
-]
-
-[[package]]
 name = "alsa"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -209,204 +174,6 @@ name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
-
-[[package]]
-name = "avi-audio"
-version = "0.1.0"
-dependencies = [
- "alsa-sys",
- "anyhow",
- "avi-term",
- "cpal",
- "hound",
- "rubato",
- "serde_json",
- "symphonia",
- "tempfile",
-]
-
-[[package]]
-name = "avi-core"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-term",
- "num_cpus",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "avi-daemon"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-audio",
- "avi-core",
- "avi-process",
- "avi-session",
- "avi-shared",
- "avi-store",
- "avi-stt",
- "avi-term",
- "avi-translation",
- "avi-tts",
- "axum",
- "base64 0.22.1",
- "chrono",
- "denoise",
- "futures-util",
- "getrandom 0.3.4",
- "http-body-util",
- "libc",
- "rust-embed",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-stream",
- "tokio-tungstenite",
- "tower",
-]
-
-[[package]]
-name = "avi-lifecycle"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-core",
- "avi-process",
- "avi-shared",
- "avi-store",
- "avi-term",
- "flate2",
- "hf-hub",
- "libc",
- "reqwest 0.12.28",
- "same-file",
- "serde",
- "serde_json",
- "tar",
- "tempfile",
- "tokio",
- "windows-sys 0.52.0",
- "zip",
-]
-
-[[package]]
-name = "avi-process"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-shared",
- "libc",
- "serde",
- "serde_json",
- "socket2",
- "tempfile",
- "windows-sys 0.52.0",
-]
-
-[[package]]
-name = "avi-session"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-audio",
- "avi-core",
- "avi-store",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "avi-shared"
-version = "0.1.0"
-dependencies = [
- "avi-term",
- "directories",
- "ort",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "avi-store"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-process",
- "avi-shared",
- "chrono",
- "getrandom 0.3.4",
- "hf-hub",
- "hf-xet",
- "hound",
- "reqwest 0.13.4",
- "same-file",
- "serde",
- "serde_json",
- "sha1",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "avi-stt"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-audio",
- "avi-core",
- "avi-shared",
- "avi-store",
- "ort",
-]
-
-[[package]]
-name = "avi-term"
-version = "0.1.0"
-dependencies = [
- "clap",
- "libc",
- "windows-sys 0.52.0",
-]
-
-[[package]]
-name = "avi-translation"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-core",
- "avi-shared",
- "avi-store",
- "ct2rs",
- "sentencepiece",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "avi-tts"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "avi-audio",
- "avi-core",
- "avi-process",
- "avi-shared",
- "avi-store",
- "hound",
- "serde",
- "serde_json",
- "tempfile",
-]
 
 [[package]]
 name = "aws-lc-rs"
@@ -1174,12 +941,12 @@ name = "denoise"
 version = "1.0.0"
 dependencies = [
  "anyhow",
- "avi-audio",
- "avi-core",
- "avi-shared",
- "avi-store",
- "avi-term",
  "clap",
+ "evolutivex-voice-interconnector-audio",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "evolutivex-voice-interconnector-term",
  "hound",
  "regex",
  "rustfft",
@@ -1374,6 +1141,239 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d817e038c30374a4bcb22f94d0a8a0e216958d4c3dcde369b1439fec4bdda6e6"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector"
+version = "0.54.0"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "clap",
+ "ctrlc",
+ "denoise",
+ "evolutivex-voice-interconnector-audio",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-daemon",
+ "evolutivex-voice-interconnector-lifecycle",
+ "evolutivex-voice-interconnector-process",
+ "evolutivex-voice-interconnector-session",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "evolutivex-voice-interconnector-stt",
+ "evolutivex-voice-interconnector-term",
+ "evolutivex-voice-interconnector-translation",
+ "evolutivex-voice-interconnector-tts",
+ "flate2",
+ "hound",
+ "libc",
+ "reqwest 0.12.28",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "windows-sys 0.52.0",
+ "zip",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-audio"
+version = "0.1.0"
+dependencies = [
+ "alsa-sys",
+ "anyhow",
+ "cpal",
+ "evolutivex-voice-interconnector-term",
+ "hound",
+ "rubato",
+ "serde_json",
+ "symphonia",
+ "tempfile",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "evolutivex-voice-interconnector-term",
+ "num_cpus",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-daemon"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "denoise",
+ "evolutivex-voice-interconnector-audio",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-process",
+ "evolutivex-voice-interconnector-session",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "evolutivex-voice-interconnector-stt",
+ "evolutivex-voice-interconnector-term",
+ "evolutivex-voice-interconnector-translation",
+ "evolutivex-voice-interconnector-tts",
+ "futures-util",
+ "getrandom 0.3.4",
+ "http-body-util",
+ "libc",
+ "rust-embed",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tokio-tungstenite",
+ "tower",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-lifecycle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-process",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "evolutivex-voice-interconnector-term",
+ "flate2",
+ "hf-hub",
+ "libc",
+ "reqwest 0.12.28",
+ "same-file",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.52.0",
+ "zip",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-process"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "evolutivex-voice-interconnector-shared",
+ "libc",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tempfile",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-session"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "evolutivex-voice-interconnector-audio",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-shared"
+version = "0.1.0"
+dependencies = [
+ "directories",
+ "evolutivex-voice-interconnector-term",
+ "ort",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-store"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "evolutivex-voice-interconnector-process",
+ "evolutivex-voice-interconnector-shared",
+ "getrandom 0.3.4",
+ "hf-hub",
+ "hf-xet",
+ "hound",
+ "reqwest 0.13.4",
+ "same-file",
+ "serde",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-stt"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "evolutivex-voice-interconnector-audio",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "ort",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-term"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "libc",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-translation"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "ct2rs",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "sentencepiece",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "evolutivex-voice-interconnector-tts"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "evolutivex-voice-interconnector-audio",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-process",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "hound",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -5374,12 +5374,12 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "avi-core",
- "avi-process",
- "avi-shared",
- "avi-store",
- "avi-term",
  "clap",
+ "evolutivex-voice-interconnector-core",
+ "evolutivex-voice-interconnector-process",
+ "evolutivex-voice-interconnector-shared",
+ "evolutivex-voice-interconnector-store",
+ "evolutivex-voice-interconnector-term",
  "filetime",
  "flate2",
  "libc",

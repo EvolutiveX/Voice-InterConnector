@@ -16,9 +16,9 @@ fn main() {
         return;
     }
 
-    println!("cargo::rerun-if-changed=avi-link-runtimes.cmake");
+    println!("cargo::rerun-if-changed=link-runtimes.cmake");
     let contract_script = format!(
-        "{}/avi-link-runtimes.cmake",
+        "{}/link-runtimes.cmake",
         env::var("CARGO_MANIFEST_DIR")
             .expect("cargo define CARGO_MANIFEST_DIR")
             .replace('\\', "/")
@@ -77,9 +77,9 @@ fn main() {
 // otro crate los enlazara, pero rustc coloca cada petición justo detrás del
 // crate que la emite y `dnnl` va detrás de los demás crates C++: con runtimes
 // estáticos quedaban símbolos sin resolver. Lo que `dnnl` necesita lo declara
-// el script `avi-link-runtimes.cmake`, inyectado con `CMAKE_PROJECT_INCLUDE`,
+// el script `link-runtimes.cmake`, inyectado con `CMAKE_PROJECT_INCLUDE`,
 // que al final de la configuración escribe en `build_dir` el contrato
-// `avi-link-runtimes.txt` con dos líneas: `cxx=` (la librería estándar de C++
+// `link-runtimes.txt` con dos líneas: `cxx=` (la librería estándar de C++
 // que enlaza su compilador, `stdc++` entre ellas) y `openmp=` (el runtime
 // OpenMP que encontró, `gomp` entre ellos). Cómo se enlaza cada una lo decide
 // el proyecto con `CXXSTDLIB_<target>` y `GOMPLIB_<target>` (el triple con `_`
@@ -87,7 +87,7 @@ fn main() {
 // con `CXXSTDLIB_<target>`. Si falta el contrato, una de sus líneas o la
 // variable, la compilación falla nombrándolo.
 fn link_runtimes(build_dir: &std::path::Path) {
-    let path = build_dir.join("avi-link-runtimes.txt");
+    let path = build_dir.join("link-runtimes.txt");
     let contract = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("no se pudo leer el contrato {}: {e}", path.display()));
     if contract_list(&contract, "cxx=", &path).contains(&"stdc++") {

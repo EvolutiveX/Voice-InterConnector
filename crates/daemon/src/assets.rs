@@ -41,8 +41,8 @@ async fn index(State(state): State<Arc<DaemonState>>) -> Response {
     };
     let port = state.graphic_port.load(Ordering::Relaxed).to_string();
     let html = String::from_utf8_lossy(&file.data)
-        .replace("%AVI_TOKEN%", state.graphic_token().as_str())
-        .replace("%AVI_PORT%", &port);
+        .replace("%TOKEN%", state.graphic_token().as_str())
+        .replace("%PORT%", &port);
     ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], html).into_response()
 }
 
@@ -121,8 +121,8 @@ mod tests {
         let body = String::from_utf8_lossy(&bytes);
         assert!(body.contains(state.graphic_token().as_str()), "{body}");
         assert!(body.contains(&PORT.to_string()), "{body}");
-        assert!(!body.contains("%AVI_TOKEN%"), "{body}");
-        assert!(!body.contains("%AVI_PORT%"), "{body}");
+        assert!(!body.contains("%TOKEN%"), "{body}");
+        assert!(!body.contains("%PORT%"), "{body}");
     }
 
     /// Un recurso inexistente responde 404.

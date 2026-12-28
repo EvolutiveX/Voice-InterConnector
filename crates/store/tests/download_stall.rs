@@ -73,15 +73,16 @@ async fn serve_stalled_body() -> String {
 async fn stalled_body_fails_instead_of_hanging() {
     let endpoint = serve_stalled_body().await;
     let cache_guard = tempfile::Builder::new()
-        .prefix("avi_store_download_stall_")
+        .prefix("evolutivex_voice_interconnector_store_download_stall_")
         .tempdir()
         .expect("directorio temporal de la caché");
 
     // El cliente es el de producción (`hub_client_builder`, sin token), con el
     // plazo de silencio acortado para que la prueba no espere el minuto real.
-    let http = avi_store::download_http_client_with(Duration::from_secs(2))
-        .expect("el cliente de descargas se construye");
-    let client = avi_store::hub_client_builder(http)
+    let http =
+        evolutivex_voice_interconnector_store::download_http_client_with(Duration::from_secs(2))
+            .expect("el cliente de descargas se construye");
+    let client = evolutivex_voice_interconnector_store::hub_client_builder(http)
         .endpoint(endpoint)
         .cache_dir(cache_guard.path())
         .build()

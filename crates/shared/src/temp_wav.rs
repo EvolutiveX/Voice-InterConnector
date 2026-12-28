@@ -23,7 +23,7 @@ pub struct TempWav {
 
 impl TempWav {
     /// Reserva un WAV temporal dentro de `dir` con el prefijo de producto dado
-    /// (p. ej. `"avi_tts_"`) y un sufijo aleatorio.
+    /// (p. ej. `"evolutivex_voice_interconnector_tts_"`) y un sufijo aleatorio.
     pub fn new(dir: &Path, prefix: &str) -> std::io::Result<Self> {
         let (_file, path) = tempfile::Builder::new()
             .prefix(prefix)
@@ -68,7 +68,8 @@ mod tests {
     fn scope_exit_removes_the_file() {
         let dir = tempfile::tempdir().expect("directorio de destino");
         let path = {
-            let guard = TempWav::new(dir.path(), "avi_shared_test_").expect("reservar el temporal");
+            let guard = TempWav::new(dir.path(), "evolutivex_voice_interconnector_shared_test_")
+                .expect("reservar el temporal");
             assert!(guard.path().is_file(), "el constructor crea el fichero");
             guard.path().clone()
         };
@@ -82,7 +83,8 @@ mod tests {
     #[test]
     fn explicit_drop_removes_the_file() {
         let dir = tempfile::tempdir().expect("directorio de destino");
-        let guard = TempWav::new(dir.path(), "avi_shared_test_").expect("reservar el temporal");
+        let guard = TempWav::new(dir.path(), "evolutivex_voice_interconnector_shared_test_")
+            .expect("reservar el temporal");
         let path = guard.path().clone();
         assert!(path.is_file(), "el constructor crea el fichero");
         drop(guard);
@@ -94,7 +96,8 @@ mod tests {
     #[test]
     fn drop_with_unremovable_path_does_not_panic() {
         let dir = tempfile::tempdir().expect("directorio de destino");
-        let guard = TempWav::new(dir.path(), "avi_shared_test_").expect("reservar el temporal");
+        let guard = TempWav::new(dir.path(), "evolutivex_voice_interconnector_shared_test_")
+            .expect("reservar el temporal");
         let path = guard.path().clone();
         std::fs::remove_file(&path).expect("borrado externo");
         std::fs::create_dir(&path).expect("carpeta en la ruta del temporal");
@@ -106,7 +109,8 @@ mod tests {
     #[test]
     fn drop_after_external_delete_does_not_fail() {
         let dir = tempfile::tempdir().expect("directorio de destino");
-        let guard = TempWav::new(dir.path(), "avi_shared_test_").expect("reservar el temporal");
+        let guard = TempWav::new(dir.path(), "evolutivex_voice_interconnector_shared_test_")
+            .expect("reservar el temporal");
         let path = guard.path().clone();
         std::fs::remove_file(&path).expect("borrado externo");
         drop(guard);

@@ -13,8 +13,8 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use avi_process::owned_temp_path;
-use avi_shared::paths::{
+use evolutivex_voice_interconnector_process::owned_temp_path;
+use evolutivex_voice_interconnector_shared::paths::{
     data_dir, models_cache_dir, models_root_is_shared, ModelPin, MODELS_XET_SUBDIR,
 };
 
@@ -53,7 +53,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 /// Voces de fábrica: `default` es una voz clonada de fábrica (`.qvoice` con
 /// la huella de timbre, x-vector, y su arranque, que se sintetiza con el modelo Base)
 /// para garantizar una tasa de error de palabras ≤ 0.25 en texto corto. Toda
-/// voz de AVI, también esta, se identifica por su `reference.qvoice`.
+/// voz de Voice-InterConnector, también esta, se identifica por su `reference.qvoice`.
 pub const FACTORY_VOICES: &[&str] = &["default"];
 
 /// Asset embebido: perfil de voz vigente de fábrica para `default` (4276
@@ -74,9 +74,9 @@ pub fn is_factory_name(name: &str) -> bool {
 
 /// Normalización canónica de una entrada de `PATH` para comparación
 /// determinista: prefijo verbatim de Windows fuera, `/` → `\`, `lowercase` y separadores
-/// **finales** fuera. Hace que `C:\...\Programs/ai-voice-interconnector` y
-/// `C:\...\Programs\ai-voice-interconnector\` sean idénticas, y que
-/// `\\?\C:\...\ai-voice-interconnector` lo sea también.
+/// **finales** fuera. Hace que `C:\...\Programs/evolutivex-voice-interconnector` y
+/// `C:\...\Programs\evolutivex-voice-interconnector\` sean idénticas, y que
+/// `\\?\C:\...\evolutivex-voice-interconnector` lo sea también.
 ///
 /// **El separador inicial no se quita nunca**, en ninguna plataforma. Quitarlo
 /// tendría dos consecuencias falsas:
@@ -134,7 +134,7 @@ fn without_prefix_verbatim(raw: &str) -> std::borrow::Cow<'_, str> {
 /// separadores
 /// finales y **considera también la forma expandida de cada entrada**. En
 /// Windows el valor de `HKCU\Environment\Path` se lee sin expandir, así que
-/// `%LOCALAPPDATA%\Programs\ai-voice-interconnector` y la ruta real que el
+/// `%LOCALAPPDATA%\Programs\evolutivex-voice-interconnector` y la ruta real que el
 /// motor acaba de escribir tienen que comparar iguales; sin esta segunda forma
 /// la comprobación daría un falso negativo y el motor añadiría la entrada dos
 /// veces. En Unix se expanden `${VAR}` y `%VAR%` por el mismo motivo.
@@ -379,7 +379,7 @@ impl VoiceStore {
                 let published = std::fs::write(&tmp, FACTORY_DEFAULT_QVOICE)
                     .and_then(|()| std::fs::rename(&tmp, &default_qvoice));
                 if published.is_err() {
-                    avi_shared::best_effort(
+                    evolutivex_voice_interconnector_shared::best_effort(
                         std::fs::remove_file(&tmp),
                         format_args!("no se pudo borrar el temporal {}", tmp.display()),
                     );
@@ -393,7 +393,7 @@ impl VoiceStore {
                 let published = std::fs::write(&tmp, FACTORY_DEFAULT_QVOICE)
                     .and_then(|()| std::fs::rename(&tmp, &default_qvoice));
                 if published.is_err() {
-                    avi_shared::best_effort(
+                    evolutivex_voice_interconnector_shared::best_effort(
                         std::fs::remove_file(&tmp),
                         format_args!("no se pudo borrar el temporal {}", tmp.display()),
                     );
@@ -442,7 +442,7 @@ impl VoiceStore {
         }
         if !purged.is_empty() {
             purged.sort();
-            avi_shared::console::warn(format_args!(
+            evolutivex_voice_interconnector_shared::console::warn(format_args!(
                 "Se eliminaron voces incompatibles con el motor de síntesis instalado: {}. Vuelve a clonarlas con `voice clone`.",
                 purged.join(", ")
             ));
@@ -569,12 +569,14 @@ impl VoiceStore {
             let parent = self.base_dir.parent().ok_or_else(|| {
                 anyhow::anyhow!("el directorio de voces no tiene directorio padre")
             })?;
-            let owner = avi_process::current_owner_token()?;
-            let staging = parent.join(avi_shared::staging_names::voice_staging::name(
-                name.as_str(),
-                &owner,
-            ));
-            avi_shared::best_effort(
+            let owner = evolutivex_voice_interconnector_process::current_owner_token()?;
+            let staging = parent.join(
+                evolutivex_voice_interconnector_shared::staging_names::voice_staging::name(
+                    name.as_str(),
+                    &owner,
+                ),
+            );
+            evolutivex_voice_interconnector_shared::best_effort(
                 std::fs::remove_dir_all(&staging),
                 format_args!("no se pudo borrar el staging previo {}", staging.display()),
             );
@@ -638,11 +640,11 @@ impl StagedReference {
 impl Drop for StagedReference {
     fn drop(&mut self) {
         match self.pending.take() {
-            Some(Staged::File(tmp)) => avi_shared::best_effort(
+            Some(Staged::File(tmp)) => evolutivex_voice_interconnector_shared::best_effort(
                 std::fs::remove_file(&tmp),
                 format_args!("no se pudo borrar el temporal {}", tmp.display()),
             ),
-            Some(Staged::Dir(staging)) => avi_shared::best_effort(
+            Some(Staged::Dir(staging)) => evolutivex_voice_interconnector_shared::best_effort(
                 std::fs::remove_dir_all(&staging),
                 format_args!("no se pudo borrar el staging {}", staging.display()),
             ),
@@ -1878,8 +1880,11 @@ fn remove_if_present(path: &Path) -> Result<()> {
 /// el nuevo, nunca uno a medias.
 fn publish_session_meta(dir: &Path, meta: &SessionMeta) -> Result<()> {
     let dest = dir.join(SESSION_FILE);
-    avi_process::write_atomically(&dest, &serde_json::to_vec_pretty(meta)?)
-        .with_context(|| format!("no se pudo publicar {}", dest.display()))
+    evolutivex_voice_interconnector_process::write_atomically(
+        &dest,
+        &serde_json::to_vec_pretty(meta)?,
+    )
+    .with_context(|| format!("no se pudo publicar {}", dest.display()))
 }
 
 /// Añade `bytes` al final de `file` y los vuelca a disco.
@@ -1908,7 +1913,9 @@ impl SessionStore {
     /// Ancla el almacén en `<data_dir>/sessions`; falla si la raíz de datos no se
     /// puede resolver.
     pub fn new() -> Result<Self> {
-        Ok(Self::at(avi_shared::paths::sessions_dir_in(&data_dir()?)))
+        Ok(Self::at(
+            evolutivex_voice_interconnector_shared::paths::sessions_dir_in(&data_dir()?),
+        ))
     }
 
     /// Ancla el almacén de sesiones en el directorio indicado (el del propio
@@ -2477,7 +2484,7 @@ pub mod test_support {
         let dir = store.model_dir(model_name);
         assert!(
             store.is_provisioned(model_name),
-            "falta {model_name} en {}: provisiónalo con `ai-voice-interconnector setup`",
+            "falta {model_name} en {}: provisiónalo con `evolutivex-voice-interconnector setup`",
             dir.display()
         );
         dir
@@ -2487,7 +2494,9 @@ pub mod test_support {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_shared::paths::{bin_dir, install_dir, shared_hf_root, APP_NAME};
+    use evolutivex_voice_interconnector_shared::paths::{
+        bin_dir, install_dir, shared_hf_root, APP_NAME,
+    };
     use std::sync::Mutex;
 
     /// Serializa los tests que manipulan variables de entorno (estado global
@@ -3070,8 +3079,13 @@ mod tests {
     #[test]
     fn models_root_is_exclusive_by_default() {
         let _guard = ENV_LOCK.lock().unwrap();
-        let saved = env_guard(&["AVI_CACHE_DIR", "HF_HUB_CACHE", "HF_HOME", "XDG_CACHE_HOME"]);
-        std::env::remove_var("AVI_CACHE_DIR");
+        let saved = env_guard(&[
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            "HF_HUB_CACHE",
+            "HF_HOME",
+            "XDG_CACHE_HOME",
+        ]);
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR");
         std::env::remove_var("HF_HUB_CACHE");
         std::env::remove_var("HF_HOME");
         std::env::remove_var("XDG_CACHE_HOME");
@@ -3097,12 +3111,12 @@ mod tests {
             );
         } else if cfg!(target_os = "macos") {
             assert!(
-                root.ends_with("Library/Caches/ai-voice-interconnector/models"),
+                root.ends_with("Library/Caches/evolutivex-voice-interconnector/models"),
                 "columna de modelos de macOS: {rendered}"
             );
         } else {
             assert!(
-                root.ends_with(".cache/ai-voice-interconnector/models"),
+                root.ends_with(".cache/evolutivex-voice-interconnector/models"),
                 "columna de modelos de Linux: {rendered}"
             );
         }
@@ -3116,13 +3130,17 @@ mod tests {
 
     /// `HF_HUB_CACHE` tiene precedencia sobre `HF_HOME/hub`, y cualquiera de las
     /// dos convierte la raíz de modelos en la caché compartida que eligió el
-    /// usuario. `AVI_CACHE_DIR` es la reubicación de la aplicación y manda sobre
+    /// usuario. `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` es la reubicación de la aplicación y manda sobre
     /// las dos: es lo que permite aislar una prueba con un `HF_HOME` global.
     #[test]
     fn shared_hf_root_takes_precedence() {
         let _guard = ENV_LOCK.lock().unwrap();
-        let saved = env_guard(&["AVI_CACHE_DIR", "HF_HUB_CACHE", "HF_HOME"]);
-        std::env::remove_var("AVI_CACHE_DIR");
+        let saved = env_guard(&[
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            "HF_HUB_CACHE",
+            "HF_HOME",
+        ]);
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR");
 
         std::env::set_var("HF_HUB_CACHE", r"C:\cache_custom\hub");
         std::env::set_var("HF_HOME", "/hf_home_custom");
@@ -3146,7 +3164,10 @@ mod tests {
             PathBuf::from("/hf_home_custom").join("hub")
         );
 
-        std::env::set_var("AVI_CACHE_DIR", "/isolated_root");
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            "/isolated_root",
+        );
         assert_eq!(
             models_cache_dir().unwrap(),
             PathBuf::from("/isolated_root").join("models")
@@ -3160,13 +3181,17 @@ mod tests {
     }
 
     /// Directorio de programa y directorio del enlace según la tabla de rutas, en
-    /// los dos layouts, y su reubicación por `AVI_INSTALL_DIR`/`AVI_BIN_DIR`.
+    /// los dos layouts, y su reubicación por `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR`/`EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR`.
     #[test]
     fn install_and_bin_dirs_per_platform() {
         let _guard = ENV_LOCK.lock().unwrap();
-        let saved = env_guard(&["AVI_INSTALL_DIR", "AVI_BIN_DIR", "LOCALAPPDATA"]);
-        std::env::remove_var("AVI_INSTALL_DIR");
-        std::env::remove_var("AVI_BIN_DIR");
+        let saved = env_guard(&[
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR",
+            "LOCALAPPDATA",
+        ]);
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR");
+        std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR");
         // La aserción no puede depender de la máquina del que corre el test.
         // Prueba: la raíz simulada cuelga del temporal del sistema, sin scratch.
         #[allow(clippy::disallowed_methods)]
@@ -3190,7 +3215,7 @@ mod tests {
         );
         if cfg!(windows) {
             assert!(
-                install.ends_with(r"Programs\ai-voice-interconnector"),
+                install.ends_with(r"Programs\evolutivex-voice-interconnector"),
                 "columna de programa en Windows: {rendered}"
             );
             assert_eq!(
@@ -3199,7 +3224,7 @@ mod tests {
             );
         } else {
             assert!(
-                install.ends_with(".local/opt/ai-voice-interconnector"),
+                install.ends_with(".local/opt/evolutivex-voice-interconnector"),
                 "columna de programa en Unix: {rendered}"
             );
             assert!(
@@ -3209,14 +3234,23 @@ mod tests {
             );
         }
 
-        std::env::set_var("AVI_INSTALL_DIR", "/opt/avi_relocated");
-        std::env::set_var("AVI_BIN_DIR", "/usr/local/bin");
-        assert_eq!(install_dir().unwrap(), PathBuf::from("/opt/avi_relocated"));
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR",
+            "/opt/evolutivex_voice_interconnector_relocated",
+        );
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR", "/usr/local/bin");
+        assert_eq!(
+            install_dir().unwrap(),
+            PathBuf::from("/opt/evolutivex_voice_interconnector_relocated")
+        );
         assert_eq!(bin_dir().unwrap(), PathBuf::from("/usr/local/bin"));
         if cfg!(windows) {
             // Sin reubicar el enlace, la entrada del PATH cae en el programa.
-            std::env::remove_var("AVI_BIN_DIR");
-            assert_eq!(bin_dir().unwrap(), PathBuf::from("/opt/avi_relocated"));
+            std::env::remove_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR");
+            assert_eq!(
+                bin_dir().unwrap(),
+                PathBuf::from("/opt/evolutivex_voice_interconnector_relocated")
+            );
         }
 
         env_restore(saved);
@@ -3224,20 +3258,20 @@ mod tests {
 
     /// `xet` cuelga de la raíz de modelos exclusiva y `ModelStore::new()` la
     /// fija en `HF_XET_CACHE` porque es la única palanca disponible; también si
-    /// `AVI_CACHE_DIR` reubica la aplicación con una caché HF definida. Con raíz
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` reubica la aplicación con una caché HF definida. Con raíz
     /// compartida la variable es del usuario y no se toca.
     #[test]
     fn xet_resolves_inside_exclusive_models_root() {
         let _guard = ENV_LOCK.lock().unwrap();
         let saved = env_guard(&[
-            "AVI_CACHE_DIR",
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
             "HF_HUB_CACHE",
             "HF_HOME",
             "HF_XET_CACHE",
             "XDG_CACHE_HOME",
         ]);
         for var in [
-            "AVI_CACHE_DIR",
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
             "HF_HUB_CACHE",
             "HF_HOME",
             "HF_XET_CACHE",
@@ -3267,7 +3301,10 @@ mod tests {
             "con raíz compartida la variable es del usuario y no se toca"
         );
 
-        std::env::set_var("AVI_CACHE_DIR", "/isolated_root");
+        std::env::set_var(
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            "/isolated_root",
+        );
         let _store = ModelStore::new().unwrap();
         assert_eq!(
             std::env::var_os("HF_XET_CACHE").map(PathBuf::from),
@@ -3288,19 +3325,21 @@ mod tests {
     #[test]
     fn canonical_path_entry_comparison_handles_percent_vars() {
         let _guard = ENV_LOCK.lock().unwrap();
-        let saved = env_guard(&["AVI_TEST_PATH_ROOT"]);
+        let saved = env_guard(&["EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_ROOT"]);
         let root_dir = tempfile::Builder::new()
-            .prefix("avi_store_path_entry_")
+            .prefix("evolutivex_voice_interconnector_store_path_entry_")
             .tempdir()
             .unwrap();
         let root = root_dir.path().to_path_buf();
-        std::env::set_var("AVI_TEST_PATH_ROOT", &root);
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_ROOT", &root);
 
         let real = root.join("Programs").join(APP_NAME);
         let written = if cfg!(windows) {
-            Path::new(r"%AVI_TEST_PATH_ROOT%\Programs\ai-voice-interconnector")
+            Path::new(
+                r"%EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_ROOT%\Programs\evolutivex-voice-interconnector",
+            )
         } else {
-            Path::new("${AVI_TEST_PATH_ROOT}/Programs/ai-voice-interconnector")
+            Path::new("${EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_ROOT}/Programs/evolutivex-voice-interconnector")
         };
         assert!(canonical_path_entry_matches(written, &real));
         assert!(
@@ -3310,9 +3349,9 @@ mod tests {
 
         // Entradas que solo se parecen en el nombre de la variable.
         let sibling = if cfg!(windows) {
-            Path::new(r"%AVI_TEST_PATH_ROOT%\Programs")
+            Path::new(r"%EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_ROOT%\Programs")
         } else {
-            Path::new("${AVI_TEST_PATH_ROOT}/Programs")
+            Path::new("${EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_ROOT}/Programs")
         };
         assert!(!canonical_path_entry_matches(
             sibling,
@@ -3322,8 +3361,8 @@ mod tests {
         // Una variable sin valor deja la entrada intacta: dos referencias
         // distintas no se vuelven iguales por accidente.
         assert!(!canonical_path_entry_matches(
-            Path::new("%AVI_TEST_PATH_NO_EXISTE%"),
-            Path::new("%AVI_TEST_PATH_TAMPOCO_EXISTE%")
+            Path::new("%EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_NO_EXISTE%"),
+            Path::new("%EVOLUTIVEX_VOICE_INTERCONNECTOR_TEST_PATH_TAMPOCO_EXISTE%")
         ));
 
         env_restore(saved);
@@ -3334,16 +3373,16 @@ mod tests {
     ///
     /// Es lo que hace que la ruta del ejecutable en ejecución —que la API de Windows
     /// puede devolver con el prefijo— y la del directorio de programa —que viene de
-    /// `AVI_INSTALL_DIR` o de la convención, sin él— comparen iguales. Sin esto,
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR` o de la convención, sin él— comparen iguales. Sin esto,
     /// `self install` invocado desde dentro del directorio de programa creería estar
     /// fuera y trataría una reparación como una instalación.
     #[cfg(windows)]
     #[test]
     fn canonical_path_key_strips_the_verbatim_prefix() {
         let without_prefix =
-            Path::new(r"C:\Users\ana\AppData\Local\Programs\ai-voice-interconnector");
+            Path::new(r"C:\Users\ana\AppData\Local\Programs\evolutivex-voice-interconnector");
         let with_prefix =
-            Path::new(r"\\?\C:\Users\ana\AppData\Local\Programs\ai-voice-interconnector");
+            Path::new(r"\\?\C:\Users\ana\AppData\Local\Programs\evolutivex-voice-interconnector");
         assert_eq!(
             canonical_path_key(with_prefix),
             canonical_path_key(without_prefix)
@@ -3378,7 +3417,7 @@ mod tests {
         // igual.
         assert_ne!(
             canonical_path_key(Path::new(r"\\?\C:\other-program")),
-            canonical_path_key(Path::new(r"C:\ai-voice-interconnector"))
+            canonical_path_key(Path::new(r"C:\evolutivex-voice-interconnector"))
         );
 
         // Una ruta sin prefijo no cambia por quitar el prefijo verbatim.
@@ -3448,7 +3487,9 @@ mod tests {
     fn temp_dir(tag: &str) -> OwnedDir {
         OwnedDir(
             tempfile::Builder::new()
-                .prefix(&format!("avi_store_test_{tag}_"))
+                .prefix(&format!(
+                    "evolutivex_voice_interconnector_store_test_{tag}_"
+                ))
                 .tempdir()
                 .unwrap(),
         )
@@ -4961,9 +5002,13 @@ mod tests {
     #[test]
     fn model_is_provisioned_only_with_every_pinned_file() {
         let _guard = ENV_LOCK.lock().unwrap();
-        let saved = env_guard(&["AVI_CACHE_DIR", "HF_HUB_CACHE", "HF_HOME"]);
+        let saved = env_guard(&[
+            "EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR",
+            "HF_HUB_CACHE",
+            "HF_HOME",
+        ]);
         let tmp = temp_dir("base_snapshot");
-        std::env::set_var("AVI_CACHE_DIR", tmp.as_os_str());
+        std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR", tmp.as_os_str());
         std::env::remove_var("HF_HUB_CACHE");
         std::env::remove_var("HF_HOME");
         let store = ModelStore::new().unwrap();

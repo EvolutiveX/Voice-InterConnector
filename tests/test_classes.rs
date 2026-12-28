@@ -84,7 +84,7 @@ fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
 ///
 /// Dentro de una puerta solo se tolera un `return` cuya rama demuestra que el
 /// recurso ya está disponible (una sonda `is_some`/`is_ok`/`is_file`), como el
-/// atajo de `require_clone_binary` cuando `QWEN3_TTS_BIN` ya apunta al motor.
+/// atajo de `require_clone_binary` cuando `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` ya apunta al motor.
 /// Cualquier otro `return` abandona la puerta sin comprobar el requisito, y la
 /// prueba de clase se vuelve contrato en silencio.
 ///
@@ -251,7 +251,7 @@ fn seeded_silent_skip() -> String {
 
 /// Fichero con las puertas bien escritas: la que falla en voz alta cuando falta
 /// el recurso, y la que solo sale antes de tiempo con el motor ya apuntado por
-/// `QWEN3_TTS_BIN`.
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`.
 fn well_formed_class_gates() -> String {
     [
         concat!("#[ig", "nore = \"", "requie", "re Parakeet\"]"),
@@ -268,7 +268,7 @@ fn well_formed_class_gates() -> String {
         "}",
         "",
         concat!("fn requi", "re_clone_binary() {"),
-        "    if std::env::var_os(\"QWEN3_TTS_BIN\").is_some() {",
+        "    if std::env::var_os(\"EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN\").is_some() {",
         concat!("        retu", "rn;"),
         "    }",
         "    assert!(vendor.is_file(), \"falta el motor\");",
@@ -292,7 +292,7 @@ fn detector_flags_seeded_silent_skip() {
     );
 }
 
-/// Las puertas escritas como deben siguen en verde: el atajo con `QWEN3_TTS_BIN`
+/// Las puertas escritas como deben siguen en verde: el atajo con `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`
 /// sí demuestra que el recurso está disponible.
 #[test]
 fn detector_accepts_well_formed_gates() {

@@ -16,9 +16,9 @@
 //!
 //! **El control de procesos no vive aquí.** Matar un árbol en Windows es
 //! `taskkill /T` y en Unix es matar el grupo de sesión, y esa lógica está en
-//! `avi-daemon` (`kill_tree_by_pid`, `pid_alive`) y en `avi-tts` (`resident::*`).
+//! `evolutivex-voice-interconnector-daemon` (`kill_tree_by_pid`, `pid_alive`) y en `evolutivex-voice-interconnector-tts` (`resident::*`).
 //! Este crate no depende de ninguno de los dos: el primero arrastra el árbol de
-//! `avi-stt` y el segundo el motor TTS, y `avi-lifecycle` se construye sin cliente
+//! `evolutivex-voice-interconnector-stt` y el segundo el motor TTS, y `evolutivex-voice-interconnector-lifecycle` se construye sin cliente
 //! HTTP ni árbol de runtime pesado. Por eso el control de procesos entra por
 //! [`ProcessControl`], que implementa el binario con esas funciones. El
 //! **protocolo** sí vive aquí.
@@ -39,14 +39,14 @@
 //! para seguir deteniendo un daemon anterior durante `self update`.
 
 use crate::LifecycleError;
-use avi_process::loopback::Connection;
-use avi_process::registry::{
+use evolutivex_voice_interconnector_process::loopback::Connection;
+use evolutivex_voice_interconnector_process::registry::{
     observe_pid_file, parse_ready_record, pid_path, PidFile, PidFileObservation, Registered,
     READY_FILE,
 };
-use avi_process::IdentityObservation;
-pub use avi_process::ProcessIdentity;
-use avi_shared::paths::DAEMON_SCHEMA_HEADER;
+use evolutivex_voice_interconnector_process::IdentityObservation;
+pub use evolutivex_voice_interconnector_process::ProcessIdentity;
+use evolutivex_voice_interconnector_shared::paths::DAEMON_SCHEMA_HEADER;
 use std::path::Path;
 use std::time::Duration;
 
@@ -90,13 +90,13 @@ pub const DEFAULT_ADDR: &str = "127.0.0.1:8765";
 /// Variable de entorno que desvía el puerto del daemon por instancia. Vive aquí
 /// con la resolución que la lee, que es su única usuaria: el binario no la
 /// nombra por su cuenta.
-pub const DAEMON_PORT_ENV: &str = "AVI_DAEMON_PORT";
+pub const DAEMON_PORT_ENV: &str = "EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT";
 
 /// Emite el aviso de un pidfile descartado, con lo que se hará con él:
 /// `consequence` distingue al lector, que lo trata como ausente, de la parada,
 /// que lo borra tras verificar que no queda nada vivo.
 fn warn_discarded(data_dir: &Path, reason: &str, consequence: &str) {
-    avi_term::line::warn(format!(
+    evolutivex_voice_interconnector_term::line::warn(format!(
         "{} descartado, {}: {}",
         pid_path(data_dir).display(),
         reason,
@@ -197,11 +197,11 @@ pub fn remove_pid_file(data_dir: &Path) -> std::io::Result<()> {
 }
 
 /// Control de procesos del sistema, que el motor no trae porque no lo puede
-/// implementar sin arrastrar `avi-daemon` y `avi-tts`.
+/// implementar sin arrastrar `evolutivex-voice-interconnector-daemon` y `evolutivex-voice-interconnector-tts`.
 ///
 /// Lo implementa el binario, con las funciones que ya endurecieron el protocolo:
-/// `avi_daemon::pid_alive` y `kill_tree_by_pid`, y
-/// `avi_tts::resident::{resident_pid_alive, kill_tree_resident_by_pid}`.
+/// `evolutivex_voice_interconnector_daemon::pid_alive` y `kill_tree_by_pid`, y
+/// `evolutivex_voice_interconnector_tts::resident::{resident_pid_alive, kill_tree_resident_by_pid}`.
 pub trait ProcessControl {
     /// ¿Vive el proceso de ese PID?
     fn pid_alive(&self, pid: u32) -> bool;
@@ -471,7 +471,7 @@ async fn stop_timed(
         && match remove_pid_file(data_dir) {
             Ok(()) => true,
             Err(error) => {
-                avi_term::line::warn(format!(
+                evolutivex_voice_interconnector_term::line::warn(format!(
                     "No se pudo borrar {}: {error}",
                     pid_path(data_dir).display()
                 ));
@@ -489,7 +489,7 @@ async fn stop_timed(
         && match remove_ready_file(data_dir) {
             Ok(()) => true,
             Err(error) => {
-                avi_term::line::warn(format!(
+                evolutivex_voice_interconnector_term::line::warn(format!(
                     "No se pudo borrar {}: {error}",
                     data_dir.join(READY_FILE).display()
                 ));
@@ -551,7 +551,7 @@ fn resident_alive_by_pid(data_dir: &Path, control: &dyn ProcessControl) -> bool 
 }
 
 /// Decide si un PID registrado es nuestro con la identidad que observa
-/// `control`. La regla vive en `avi_process::registry::classify_registered`;
+/// `control`. La regla vive en `evolutivex_voice_interconnector_process::registry::classify_registered`;
 /// aquí solo se le da la observación del control de procesos.
 pub fn classify_registered(
     control: &dyn ProcessControl,
@@ -559,9 +559,12 @@ pub fn classify_registered(
     alive: bool,
     recorded: Option<&ProcessIdentity>,
 ) -> Registered {
-    avi_process::registry::classify_registered(pid, alive, recorded, || {
-        control.observe_identity(pid)
-    })
+    evolutivex_voice_interconnector_process::registry::classify_registered(
+        pid,
+        alive,
+        recorded,
+        || control.observe_identity(pid),
+    )
 }
 
 /// Daemon registrado: sus datos de identidad y su dirección, de donde se hayan
@@ -837,7 +840,7 @@ async fn request(
         } else {
             TcpSocket::new_v6()?
         };
-        avi_process::loopback::prepare(&socket, connection)?;
+        evolutivex_voice_interconnector_process::loopback::prepare(&socket, connection)?;
         match socket.connect(resolved).await {
             Ok(stream) => {
                 connected = Some(stream);
@@ -939,8 +942,8 @@ async fn wait_shutdown(
 mod tests {
     use super::*;
     use crate::test_support::{dead_port, identity_of, scratch, set_pid_file, Alive, Observed};
-    use avi_core::exit_codes::ExitCode;
-    use avi_process::registry::write_pid_file;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_process::registry::write_pid_file;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     /// Control de procesos que no hace nada: `pid_alive` dice que no vive nadie, y
@@ -1069,7 +1072,7 @@ mod tests {
         assert!(!pid_path(&data).exists());
     }
 
-    /// La dirección de parada sigue el puerto de `AVI_DAEMON_PORT` como el
+    /// La dirección de parada sigue el puerto de `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT` como el
     /// arranque del daemon: recorta espacios, acepta `0` y cae al valor por
     /// defecto si falta o no es un puerto válido.
     #[test]
@@ -1082,7 +1085,7 @@ mod tests {
     }
 
     /// Sin pidfile, la parada busca al daemon en la dirección derivada de
-    /// `AVI_DAEMON_PORT` y no en la de por defecto: un daemon que escucha en un
+    /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT` y no en la de por defecto: un daemon que escucha en un
     /// puerto desviado responde, recibe el `POST /shutdown` y la parada lo da por
     /// detenido cuando deja de responder.
     #[tokio::test]
@@ -1194,7 +1197,7 @@ mod tests {
         );
     }
 
-    /// Sin pidfile, el cliente busca el daemon en el puerto de `AVI_DAEMON_PORT`;
+    /// Sin pidfile, el cliente busca el daemon en el puerto de `EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT`;
     /// con pidfile manda la dirección publicada en él.
     #[test]
     fn client_addr_without_pidfile_follows_daemon_port() {
@@ -2018,7 +2021,7 @@ mod tests {
             pid,
             &dead_port(),
             0,
-            identity_of("111", "ai-voice-interconnector.exe"),
+            identity_of("111", "evolutivex-voice-interconnector.exe"),
         )
         .unwrap();
         let control = Observed::new(&[pid], &[(pid, identity_of("999", "other.exe"))]);
@@ -2071,7 +2074,7 @@ mod tests {
     async fn stop_kills_daemon_pid_with_matching_identity() {
         let data = scratch("own-daemon");
         let pid = 424_245;
-        let id = identity_of("111", "ai-voice-interconnector.exe");
+        let id = identity_of("111", "evolutivex-voice-interconnector.exe");
         set_pid_file(&data, pid, &dead_port(), 0, id.clone()).unwrap();
         let control = Observed::new(&[pid], &[(pid, id)]);
 
@@ -2124,7 +2127,7 @@ mod tests {
         crate::test_support::write_file(
             &data.join(READY_FILE),
             &format!(
-                "{}start=111\nimage=ai-voice-interconnector.exe\n",
+                "{}start=111\nimage=evolutivex-voice-interconnector.exe\n",
                 ready_content(pid)
             ),
         );

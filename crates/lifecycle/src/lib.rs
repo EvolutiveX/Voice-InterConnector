@@ -16,7 +16,7 @@
 //! cableado se quedan en el binario, que es quien conoce `clap` y el envelope
 //! `--json`.
 //!
-//! Las rutas y los recursos del producto no se definen aquí: `avi-shared` es la
+//! Las rutas y los recursos del producto no se definen aquí: `evolutivex-voice-interconnector-shared` es la
 //! fuente única y este crate las reexporta para que el motor tenga una
 //! sola forma de nombrarlas.
 
@@ -50,15 +50,15 @@ pub mod update;
 pub mod update_fetch;
 pub mod update_resolve;
 
-pub use avi_shared::paths::{
+pub use evolutivex_voice_interconnector_shared::paths::{
     bin_dir, cache_container, data_dir, install_dir, logs_dir_in, models_cache_dir, scratch_root,
     shared_hf_root, APP_NAME, LIFECYCLE_GATE_NAME, LIFECYCLE_LOCK_NAME, MODELS_SUBDIR,
     PARKED_DIR_PREFIX, STAGING_DIR_PREFIX,
 };
-pub use avi_store::{canonical_path_entry_matches, canonical_path_key};
+pub use evolutivex_voice_interconnector_store::{canonical_path_entry_matches, canonical_path_key};
 
 /// Lista canónica de archivos del bundle, embebida desde el archivo de datos del
-/// repositorio. Vive fuera de `avi-store` a propósito: aquel crate depende de
+/// repositorio. Vive fuera de `evolutivex-voice-interconnector-store` a propósito: aquel crate depende de
 /// `hf-hub`, y un manifiesto alojado ahí obligaría a `xtask` a compilar el árbol
 /// TLS completo.
 pub const BUNDLE_MANIFEST: &str = include_str!("../../../packaging/bundle-manifest.json");
@@ -68,7 +68,7 @@ pub const BUNDLE_MANIFEST: &str = include_str!("../../../packaging/bundle-manife
 ///
 /// El error solo lleva el `reason` de contrato y el `message` legible. El código de
 /// salida no viaja aquí: lo resuelve la tabla única `ExitCode::from_reason` de
-/// `avi-core`, de modo que existe un solo mapeo de `reason` a código.
+/// `evolutivex-voice-interconnector-core`, de modo que existe un solo mapeo de `reason` a código.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LifecycleError {
     pub reason: &'static str,
@@ -197,8 +197,8 @@ impl std::fmt::Display for LifecycleError {
 
 impl std::error::Error for LifecycleError {}
 
-impl From<avi_shared::cpu::UnsupportedCpu> for LifecycleError {
-    fn from(error: avi_shared::cpu::UnsupportedCpu) -> Self {
+impl From<evolutivex_voice_interconnector_shared::cpu::UnsupportedCpu> for LifecycleError {
+    fn from(error: evolutivex_voice_interconnector_shared::cpu::UnsupportedCpu) -> Self {
         Self::unsupported_platform(error.to_string())
     }
 }
@@ -221,7 +221,7 @@ pub(crate) mod test_support {
 
     /// Serializa las pruebas que tocan el entorno del proceso: el entorno es
     /// global, así que dos pruebas que lo mutan a la vez se contaminarían. Las
-    /// de `avi-store` usan su propio candado; este cubre las de este crate.
+    /// de `evolutivex-voice-interconnector-store` usan su propio candado; este cubre las de este crate.
     pub static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     /// Directorio de trabajo de una prueba con dueño: se borra al soltarse el
@@ -527,9 +527,9 @@ pub(crate) mod test_support {
         resident_pid: u32,
         identity: crate::daemon_stop::ProcessIdentity,
     ) -> anyhow::Result<()> {
-        avi_process::registry::write_pid_file(
+        evolutivex_voice_interconnector_process::registry::write_pid_file(
             data_dir,
-            &avi_process::registry::PidFile {
+            &evolutivex_voice_interconnector_process::registry::PidFile {
                 pid,
                 addr: Some(addr.to_string()),
                 started_at: None,

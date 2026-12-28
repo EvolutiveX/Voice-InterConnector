@@ -1,6 +1,6 @@
-# Documentación de la CLI de AI Voice-InterConnector
+# Documentación de la CLI de EvolutiveX Voice-InterConnector
 
-Referencia completa de la interfaz de línea de comandos de AI Voice-InterConnector. Este directorio contiene el contrato normativo de la CLI y la documentación por comando.
+Referencia completa de la interfaz de línea de comandos de EvolutiveX Voice-InterConnector. Este directorio contiene el contrato normativo de la CLI y la documentación por comando.
 
 ## Estructura
 
@@ -33,7 +33,7 @@ docs/CLI/
 | [commands/DOCTOR.md](commands/DOCTOR.md) | Comportamiento e implementación de `doctor`: diagnósticos del sistema, sección de ciclo de vida y patrón de veredicto |
 | [commands/SETUP.md](commands/SETUP.md) | Comportamiento e implementación de `setup`: provisión del runtime, modelos y el papel de `setup_failed` |
 | [commands/CLEANUP.md](commands/CLEANUP.md) | Comportamiento e implementación de `cleanup`: borrado por categorías, reglas de propiedad y confirmación |
-| [commands/SELF.md](commands/SELF.md) | Comportamiento e implementación del grupo `self`: `self install` (con reparación), `self update` y `self uninstall`, sobre el motor `avi-lifecycle` |
+| [commands/SELF.md](commands/SELF.md) | Comportamiento e implementación del grupo `self`: `self install` (con reparación), `self update` y `self uninstall`, sobre el motor `evolutivex-voice-interconnector-lifecycle` |
 | [commands/DAEMON.md](commands/DAEMON.md) | Comportamiento e implementación de `daemon`: ciclo de vida, endpoints Axum, protocolo IPC |
 | [commands/APP.md](commands/APP.md) | Comportamiento e implementación de `app`: arranque o reutilización del daemon y apertura de la interfaz en el navegador |
 | [commands/VERSION.md](commands/VERSION.md) | Comportamiento e implementación de `version`: fuente de versión y payload |
@@ -41,7 +41,7 @@ docs/CLI/
 
 ## Resumen de comandos
 
-La CLI Rust (clap) expone los comandos de nivel superior que listan las dos tablas siguientes. Punto de entrada: `src/main.rs` (binario `ai-voice-interconnector`); en desarrollo, `cargo run -- <comando>`.
+La CLI Rust (clap) expone los comandos de nivel superior que listan las dos tablas siguientes. Punto de entrada: `src/main.rs` (binario `evolutivex-voice-interconnector`); en desarrollo, `cargo run -- <comando>`.
 
 ### Grupos nominales (con subcomandos)
 

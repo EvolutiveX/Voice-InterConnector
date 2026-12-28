@@ -175,8 +175,8 @@ commands:
           shell: bash
           command: |
             set -euo pipefail
-            perl -0777 -pe '$n = s/^(name = "ai-voice-interconnector"\nversion = ")[^"]+/${1}0.0.0/mg; END { $? = 1 if $n != 1 }' Cargo.lock > Cargo.lock.cachekey \
-              || { echo "Cargo.lock no declara exactamente una vez el paquete ai-voice-interconnector seguido de su version: no se puede normalizar la clave de caché"; exit 1; }
+            perl -0777 -pe '$n = s/^(name = "evolutivex-voice-interconnector"\nversion = ")[^"]+/${1}0.0.0/mg; END { $? = 1 if $n != 1 }' Cargo.lock > Cargo.lock.cachekey \
+              || { echo "Cargo.lock no declara exactamente una vez el paquete evolutivex-voice-interconnector seguido de su version: no se puede normalizar la clave de caché"; exit 1; }
   # CircleCI restaura cada caché en la ruta absoluta desde la que se guardó, así
   # que una clave solo es correcta si determina esa ruta. Los ejecutores no
   # comparten raíz: en Linux x86_64, `cimg/rust` corre como `circleci`
@@ -319,11 +319,11 @@ commands:
           name: Retirar temporales confinados de target/
           shell: bash
           command: >-
-            rm -rf -- target/.tmp* target/golden-avi-daemon
+            rm -rf -- target/.tmp* target/golden-daemon
             target/golden-sandbox_* target/cleanup_sandbox_* target/contract-sandbox_*
-            target/ai-voice-interconnector-sandbox-* target/ai-voice-interconnector-menu-*
-            target/avi_audio_* target/avi_ct2_* target/avi_daemon_* target/avi_store_*
-            target/avi-tts-* target/lifecycle-test-* target/xtask-* target/xtask_*
+            target/evolutivex-voice-interconnector-sandbox-* target/evolutivex-voice-interconnector-menu-*
+            target/evolutivex_voice_interconnector_audio_* target/evolutivex_voice_interconnector_ct2_* target/evolutivex_voice_interconnector_daemon_* target/evolutivex_voice_interconnector_store_*
+            target/evolutivex-voice-interconnector-tts-* target/lifecycle-test-* target/xtask-* target/xtask_*
           when: on_success
       - save_cache:
           key: target-v6-{{ checksum ".cache-root" }}-{{ arch }}-<< parameters.os >>-<< pipeline.parameters.rust_pin >>-<< parameters.variant >><< parameters.extra >>-{{ checksum "Cargo.lock.cachekey" }}-{{ checksum ".vendor-patches.tree" }}
@@ -1065,19 +1065,19 @@ commands:
             echo "[STEP] Humo de instalación en sandbox - INICIO"
             set -euo pipefail
             SANDBOX="$(mktemp -d)"
-            export AVI_INSTALL_DIR="$SANDBOX/program" AVI_BIN_DIR="$SANDBOX/bin" AVI_DATA_DIR="$SANDBOX/data" AVI_CACHE_DIR="$SANDBOX/cache"
-            mkdir -p "$AVI_INSTALL_DIR" "$AVI_BIN_DIR" "$AVI_DATA_DIR" "$AVI_CACHE_DIR"
+            export EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR="$SANDBOX/program" EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR="$SANDBOX/bin" EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR="$SANDBOX/data" EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR="$SANDBOX/cache"
+            mkdir -p "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR"
             STAGE_SMOKE="$(mktemp -d)"
             tar -xzf artifacts/<< parameters.artifact_glob >> -C "$STAGE_SMOKE"
-            "$STAGE_SMOKE/ai-voice-interconnector" self install --no-setup --no-modify-path --yes
-            INSTALLED="$AVI_INSTALL_DIR/ai-voice-interconnector"
+            "$STAGE_SMOKE/evolutivex-voice-interconnector" self install --no-setup --no-modify-path --yes
+            INSTALLED="$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR/evolutivex-voice-interconnector"
             "$INSTALLED" --version
             "$INSTALLED" speech denoise --help
             if "$INSTALLED" denoise --help; then
               echo "el binario instalado aceptó el comando raíz denoise" >&2
               exit 1
             fi
-            "$AVI_INSTALL_DIR/ffmpeg" -hide_banner -version
+            "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR/ffmpeg" -hide_banner -version
             doctor_out="$("$INSTALLED" --json doctor || true)"
             printf '%s\n' "$doctor_out"
             for check in onnx_runtime ffmpeg; do
@@ -1627,26 +1627,26 @@ jobs:
           command: |
             Write-Host "[STEP] Humo de instalación en sandbox - INICIO"
             $ErrorActionPreference = "Stop"
-            $Sandbox = Join-Path $env:TEMP ("avi-smoke-" + [guid]::NewGuid().ToString("N"))
-            $env:AVI_INSTALL_DIR = Join-Path $Sandbox "program"
-            $env:AVI_BIN_DIR = Join-Path $Sandbox "bin"
-            $env:AVI_DATA_DIR = Join-Path $Sandbox "data"
-            $env:AVI_CACHE_DIR = Join-Path $Sandbox "cache"
-            New-Item -ItemType Directory -Force -Path $env:AVI_INSTALL_DIR, $env:AVI_BIN_DIR, $env:AVI_DATA_DIR, $env:AVI_CACHE_DIR | Out-Null
+            $Sandbox = Join-Path $env:TEMP ("evolutivex-voice-interconnector-smoke-" + [guid]::NewGuid().ToString("N"))
+            $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR = Join-Path $Sandbox "program"
+            $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR = Join-Path $Sandbox "bin"
+            $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR = Join-Path $Sandbox "data"
+            $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR = Join-Path $Sandbox "cache"
+            New-Item -ItemType Directory -Force -Path $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR, $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR, $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR, $env:EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR | Out-Null
             $StageSmoke = Join-Path $Sandbox "stage"
             New-Item -ItemType Directory -Force -Path $StageSmoke | Out-Null
-            $Zip = Get-Item artifacts\\ai-voice-interconnector-*-x86_64-windows.zip
+            $Zip = Get-Item artifacts\\evolutivex-voice-interconnector-*-x86_64-windows.zip
             Expand-Archive -Path $Zip.FullName -DestinationPath $StageSmoke -Force
-            & "$StageSmoke\\ai-voice-interconnector.exe" self install --no-setup --no-modify-path --yes
+            & "$StageSmoke\\evolutivex-voice-interconnector.exe" self install --no-setup --no-modify-path --yes
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $Installed = "$env:AVI_INSTALL_DIR\\ai-voice-interconnector.exe"
+            $Installed = "$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR\\evolutivex-voice-interconnector.exe"
             & $Installed --version
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $Installed speech denoise --help
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $Installed denoise --help
             if ($LASTEXITCODE -eq 0) { throw "El binario instalado aceptó el comando raíz denoise" }
-            & "$env:AVI_INSTALL_DIR\ffmpeg.exe" -hide_banner -version
+            & "$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR\ffmpeg.exe" -hide_banner -version
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $DoctorJson = (& $Installed --json doctor | Out-String)
             # El código de salida de `doctor` no cuenta: sin modelos es distinto de 0
@@ -1664,13 +1664,13 @@ jobs:
           name: Emitir SHA-256 del artefacto
           command: |
             Write-Host "[STEP] Emitir SHA-256 del artefacto - INICIO"
-            Get-FileHash artifacts\ai-voice-interconnector-*-x86_64-windows.zip -Algorithm SHA256
+            Get-FileHash artifacts\evolutivex-voice-interconnector-*-x86_64-windows.zip -Algorithm SHA256
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Write-Host "[STEP] Emitir SHA-256 del artefacto - FIN"
       - persist_to_workspace:
           root: artifacts
           paths:
-            - ai-voice-interconnector-*-x86_64-windows.zip
+            - evolutivex-voice-interconnector-*-x86_64-windows.zip
             - ffmpeg-*-buildconf-*.txt
 
   build-linux-x64:
@@ -1766,17 +1766,17 @@ jobs:
       - engine_save_cache:
           triple: x86_64-unknown-linux-gnu
       - sandbox_install_unix:
-          artifact_glob: "ai-voice-interconnector-*-x86_64-linux.tar.gz"
+          artifact_glob: "evolutivex-voice-interconnector-*-x86_64-linux.tar.gz"
       - run:
           name: Emitir SHA-256 del artefacto
           command: |
             echo "[STEP] Emitir SHA-256 del artefacto - INICIO"
-            sha256sum artifacts/ai-voice-interconnector-*-x86_64-linux.tar.gz
+            sha256sum artifacts/evolutivex-voice-interconnector-*-x86_64-linux.tar.gz
             echo "[STEP] Emitir SHA-256 del artefacto - FIN"
       - persist_to_workspace:
           root: artifacts
           paths:
-            - ai-voice-interconnector-*-x86_64-linux.tar.gz
+            - evolutivex-voice-interconnector-*-x86_64-linux.tar.gz
             - ffmpeg-*-buildconf-*.txt
 
   build-linux-arm64:
@@ -1881,17 +1881,17 @@ jobs:
       - engine_save_cache:
           triple: aarch64-unknown-linux-gnu
       - sandbox_install_unix:
-          artifact_glob: "ai-voice-interconnector-*-arm64-linux.tar.gz"
+          artifact_glob: "evolutivex-voice-interconnector-*-arm64-linux.tar.gz"
       - run:
           name: Emitir SHA-256 del artefacto
           command: |
             echo "[STEP] Emitir SHA-256 del artefacto - INICIO"
-            sha256sum artifacts/ai-voice-interconnector-*-arm64-linux.tar.gz
+            sha256sum artifacts/evolutivex-voice-interconnector-*-arm64-linux.tar.gz
             echo "[STEP] Emitir SHA-256 del artefacto - FIN"
       - persist_to_workspace:
           root: artifacts
           paths:
-            - ai-voice-interconnector-*-arm64-linux.tar.gz
+            - evolutivex-voice-interconnector-*-arm64-linux.tar.gz
             - ffmpeg-*-buildconf-*.txt
 
   build-darwin-arm64:
@@ -2006,17 +2006,17 @@ jobs:
       - engine_save_cache:
           triple: aarch64-apple-darwin
       - sandbox_install_unix:
-          artifact_glob: "ai-voice-interconnector-*-arm64-macos.tar.gz"
+          artifact_glob: "evolutivex-voice-interconnector-*-arm64-macos.tar.gz"
       - run:
           name: Emitir SHA-256 del artefacto
           command: |
             echo "[STEP] Emitir SHA-256 del artefacto - INICIO"
-            shasum -a 256 artifacts/ai-voice-interconnector-*-arm64-macos.tar.gz
+            shasum -a 256 artifacts/evolutivex-voice-interconnector-*-arm64-macos.tar.gz
             echo "[STEP] Emitir SHA-256 del artefacto - FIN"
       - persist_to_workspace:
           root: artifacts
           paths:
-            - ai-voice-interconnector-*-arm64-macos.tar.gz
+            - evolutivex-voice-interconnector-*-arm64-macos.tar.gz
             - ffmpeg-*-buildconf-*.txt
 
   # ──────────────────────────────────────────────────────────────
@@ -2055,29 +2055,29 @@ jobs:
             # que recibe el productor al cerrarse la tubería haría fallar el paso.
             getconf GNU_LIBC_VERSION
             STAGE="$(mktemp -d)"
-            tar -xzf /tmp/workspace/ai-voice-interconnector-*-<< parameters.arch >>-linux.tar.gz -C "$STAGE"
-            "$STAGE/ai-voice-interconnector" --version
+            tar -xzf /tmp/workspace/evolutivex-voice-interconnector-*-<< parameters.arch >>-linux.tar.gz -C "$STAGE"
+            "$STAGE/evolutivex-voice-interconnector" --version
             # Captura previa en variable: `grep -q` cerraría la tubería antes de
             # que el binario termine de escribir.
-            voice_list_out="$("$STAGE/ai-voice-interconnector" --json voice list)"
+            voice_list_out="$("$STAGE/evolutivex-voice-interconnector" --json voice list)"
             printf '%s\n' "$voice_list_out" | grep -qE '^    "default",?$'
             SANDBOX="$(mktemp -d)"
-            export AVI_INSTALL_DIR="$SANDBOX/program" AVI_BIN_DIR="$SANDBOX/bin" AVI_DATA_DIR="$SANDBOX/data" AVI_CACHE_DIR="$SANDBOX/cache"
-            mkdir -p "$AVI_INSTALL_DIR" "$AVI_BIN_DIR" "$AVI_DATA_DIR" "$AVI_CACHE_DIR"
+            export EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR="$SANDBOX/program" EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR="$SANDBOX/bin" EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR="$SANDBOX/data" EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR="$SANDBOX/cache"
+            mkdir -p "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR"
             # Sin --no-modify-path: es la integración de PATH la que crea el symlink
-            # de AVI_BIN_DIR (el contenedor es efímero).
-            "$STAGE/ai-voice-interconnector" self install --no-setup --yes
+            # de EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR (el contenedor es efímero).
+            "$STAGE/evolutivex-voice-interconnector" self install --no-setup --yes
             # Por el symlink instalado: el programa debe resolver su directorio real.
-            "$AVI_BIN_DIR/ai-voice-interconnector" --version
+            "$EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR/evolutivex-voice-interconnector" --version
             # El motor TTS instalado desde el artefacto arranca en la imagen mínima
             # y pasa su autoprueba de kernels, que no necesita modelos: con
             # `set -e`, un código de salida distinto de 0 hace fallar el paso.
-            "$AVI_INSTALL_DIR/evolutivex-voice-engine" --self-test
+            "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR/evolutivex-voice-engine" --self-test
             # `doctor` falla sin modelos provisionados; lo que se exige aquí es su
             # comprobación `onnx_runtime`, que carga la librería empaquetada. El
             # JSON sale con sangría y las claves de cada comprobación ordenadas
             # (`detail`, `name`, `ok`).
-            doctor_out="$("$AVI_BIN_DIR/ai-voice-interconnector" --json doctor || true)"
+            doctor_out="$("$EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR/evolutivex-voice-interconnector" --json doctor || true)"
             printf '%s\n' "$doctor_out"
             onnx_check="$(printf '%s\n' "$doctor_out" | grep -A1 '"name": "onnx_runtime",')"
             case "$onnx_check" in
@@ -2089,7 +2089,7 @@ jobs:
             # el recurso ausente `audio_backend_unavailable`, que sale con exit 3,
             # y no con un fallo del producto. No necesita modelos.
             devices_code=0
-            devices_out="$("$AVI_BIN_DIR/ai-voice-interconnector" --json devices)" || devices_code=$?
+            devices_out="$("$EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR/evolutivex-voice-interconnector" --json devices)" || devices_code=$?
             printf '%s\n' "$devices_out"
             if [ "$devices_code" -ne 3 ]; then
               echo "devices sin ALSA debe salir con exit 3, salió con $devices_code" >&2; exit 1
@@ -2132,13 +2132,13 @@ jobs:
             set -euo pipefail
             VERSION="${CIRCLE_TAG#v}"
             for f in packaging/bootstrap/install.sh packaging/bootstrap/install.ps1; do
-              count="$(grep -c "__AVI_STAMPED_VERSION__" "$f" || true)"
+              count="$(grep -c "__EVOLUTIVEX_VOICE_INTERCONNECTOR_STAMPED_VERSION__" "$f" || true)"
               if [ "$count" != "1" ]; then
                 echo "ERROR: se esperaba exactamente un marcador en $f (hay $count)" >&2
                 exit 1
               fi
-              sed -i "s/__AVI_STAMPED_VERSION__/${VERSION}/" "$f"
-              if grep -q "__AVI_STAMPED_VERSION__" "$f"; then
+              sed -i "s/__EVOLUTIVEX_VOICE_INTERCONNECTOR_STAMPED_VERSION__/${VERSION}/" "$f"
+              if grep -q "__EVOLUTIVEX_VOICE_INTERCONNECTOR_STAMPED_VERSION__" "$f"; then
                 echo "ERROR: marcador residual en $f tras estampar" >&2
                 exit 1
               fi
@@ -2159,10 +2159,10 @@ jobs:
             set -euo pipefail
             cp packaging/bootstrap/install.sh packaging/bootstrap/install.ps1 artifacts/
             cd artifacts
-            sha256sum ai-voice-interconnector-* ffmpeg-* install.sh install.ps1 > SHA256SUMS.txt
+            sha256sum evolutivex-voice-interconnector-* ffmpeg-* install.sh install.ps1 > SHA256SUMS.txt
             cat SHA256SUMS.txt
             echo "Artefactos recolectados:"
-            ls -lh ai-voice-interconnector-* ffmpeg-* install.sh install.ps1 SHA256SUMS.txt
+            ls -lh evolutivex-voice-interconnector-* ffmpeg-* install.sh install.ps1 SHA256SUMS.txt
             echo "[STEP] Generar SHA256SUMS.txt - FIN"
       - run:
           name: Verificar los 13 assets antes de publicar
@@ -2202,7 +2202,7 @@ jobs:
             echo "[STEP] Publicar GitHub Release - INICIO"
             set -euo pipefail
             gh release create "$CIRCLE_TAG" \
-              artifacts/ai-voice-interconnector-* artifacts/ffmpeg-* artifacts/install.sh artifacts/install.ps1 artifacts/SHA256SUMS.txt \
+              artifacts/evolutivex-voice-interconnector-* artifacts/ffmpeg-* artifacts/install.sh artifacts/install.ps1 artifacts/SHA256SUMS.txt \
               --title "$CIRCLE_TAG" \
               --notes-file notes.md
             echo "[STEP] Publicar GitHub Release - FIN"
@@ -2220,7 +2220,7 @@ jobs:
     # contexts `github-release` y `homebrew-tap`. El Cask inicial es bootstrap
     # manual. `cargo xtask cask` genera un `binary` stanza sobre el tar.gz de
     # macOS (`*-arm64-macos.tar.gz`): Homebrew autoextrae el archivo y enlaza
-    # `ai-voice-interconnector` desde la raíz del staged_path.
+    # `evolutivex-voice-interconnector` desde la raíz del staged_path.
     docker:
       - image: cimg/rust:1.96.0@sha256:4ad3037ddf8d339118f7d5911d14395786b9da38b97553990306e34d7b137463
     environment:
@@ -2248,31 +2248,31 @@ jobs:
             cat /tmp/release-metadata/SHA256SUMS.txt
             echo "[STEP] Descargar SHA256SUMS.txt del release - FIN"
       - run:
-          name: Renderizar Casks/ai-voice-interconnector.rb
+          name: Renderizar Casks/evolutivex-voice-interconnector.rb
           command: |
             echo "[STEP] Renderizar Cask - INICIO"
             set -euo pipefail
             cargo --quiet xtask cask \
               --tag "$CIRCLE_TAG" \
               --sums-file /tmp/release-metadata/SHA256SUMS.txt \
-              --out /tmp/tap-clone/Casks/ai-voice-interconnector.rb
-            cat /tmp/tap-clone/Casks/ai-voice-interconnector.rb
+              --out /tmp/tap-clone/Casks/evolutivex-voice-interconnector.rb
+            cat /tmp/tap-clone/Casks/evolutivex-voice-interconnector.rb
             echo "[STEP] Renderizar Cask - FIN"
       - run:
           name: Verificar sintaxis del Cask (ruby -c)
           command: |
             echo "[STEP] Verificar sintaxis del Cask - INICIO"
-            ruby -c /tmp/tap-clone/Casks/ai-voice-interconnector.rb
+            ruby -c /tmp/tap-clone/Casks/evolutivex-voice-interconnector.rb
             echo "[STEP] Verificar sintaxis del Cask - FIN"
       - run:
           name: Clonar tap de Homebrew
           command: |
             echo "[STEP] Clonar tap de Homebrew - INICIO"
             set -euo pipefail
-            RENDERED="/tmp/tap-clone/Casks/ai-voice-interconnector.rb"
-            git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_PAT}@github.com/CristianRojas-SoftwareEngineer/homebrew-ai-voice-interconnector.git" /tmp/tap-repo
+            RENDERED="/tmp/tap-clone/Casks/evolutivex-voice-interconnector.rb"
+            git clone --depth 1 "https://x-access-token:${HOMEBREW_TAP_PAT}@github.com/EvolutiveX/homebrew-tap.git" /tmp/tap-repo
             mkdir -p /tmp/tap-repo/Casks
-            cp "$RENDERED" /tmp/tap-repo/Casks/ai-voice-interconnector.rb
+            cp "$RENDERED" /tmp/tap-repo/Casks/evolutivex-voice-interconnector.rb
             echo "[STEP] Clonar tap de Homebrew - FIN"
       - run:
           name: Commitear Cask y empujar al tap
@@ -2280,9 +2280,9 @@ jobs:
             echo "[STEP] Commitear Cask y empujar al tap - INICIO"
             set -euo pipefail
             cd /tmp/tap-repo
-            git config user.name "ai-voice-interconnector-ci"
-            git config user.email "ci@ai-voice-interconnector.invalid"
-            git add Casks/ai-voice-interconnector.rb
+            git config user.name "evolutivex-voice-interconnector-ci"
+            git config user.email "ci@evolutivex-voice-interconnector.invalid"
+            git add Casks/evolutivex-voice-interconnector.rb
             if git diff --cached --quiet; then
               echo "Cask sin cambios (regeneración idempotente); nada que empujar."
             else

@@ -1,6 +1,6 @@
 # Guía de construcción
 
-`ai-voice-interconnector` se compila como un **binario Rust**
+`evolutivex-voice-interconnector` se compila como un **binario Rust**
 (`cargo build --release --features full`; CTranslate2 (ct2rs) compilado estático +
 Parakeet vía ort load-dynamic (sin enlace en build)) y se **empaqueta por SO en un
 archivo comprimido** (`tar.gz` en los 3 targets Unix, `.zip` en Windows) que
@@ -167,7 +167,7 @@ no declara más librerías que las del sistema base:
   resuelven todas las funciones de ALSA que alcanza el binario
   (`vendor/alsa-sys-*/src/required_symbols.rs`). La lista contiene
   exactamente esas funciones: cada envoltura guarda su dirección en un estático
-  llamado `avi_alsa_fn_<función>` que el enlazador conserva solo si el binario
+  llamado `alsa_fn_<función>` que el enlazador conserva solo si el binario
   la alcanza, de modo que la tabla de símbolos del binario enlazado la define.
   Se genera con `cargo xtask alsa-symbols --binary <binario Linux>` y se exige
   la igualdad exacta con `--check` en la auditoría de `cargo xtask package`
@@ -189,8 +189,8 @@ no declara más librerías que las del sistema base:
   - la copia vendorizada de `ct2rs` (`vendor/ct2rs-*`), que compila
     CTranslate2 con el OpenMP de GNU, con `GOMPLIB_<target>`;
   - la copia vendorizada de `onednn-src` (`vendor/onednn-src-*`), con las
-    dos, según el contrato `avi-link-runtimes.txt` que escribe su script de
-    CMake (`avi-link-runtimes.cmake`, inyectado con `CMAKE_PROJECT_INCLUDE`) al
+    dos, según el contrato `link-runtimes.txt` que escribe su script de
+    CMake (`link-runtimes.cmake`, inyectado con `CMAKE_PROJECT_INCLUDE`) al
     final de la configuración: `cxx=` con las librerías implícitas del
     compilador (`stdc++`) y `openmp=` con el runtime OpenMP (`gomp`). `dnnl` va
     detrás de los demás crates C++, y el original no las pedía: con las `.a`,
@@ -209,7 +209,7 @@ no declara más librerías que las del sistema base:
   permite redistribuirlo sin modificar. Calcula las matrices densas con un núcleo
   propio y solo enlaza de forma estática los objetos de arranque de GCC y de
   glibc, así que no importa ninguna librería que el sistema base no traiga; su
-  `NOTICE` remite los avisos de terceros a su `THIRD-PARTY-LICENSES.md`, que AVI
+  `NOTICE` remite los avisos de terceros a su `THIRD-PARTY-LICENSES.md`, que Voice-InterConnector
   reproduce en el paquete. Además decodifica las referencias de clonado con
   symphonia 0.6.1 (MPL-2.0) y sus crates.
 
@@ -261,10 +261,10 @@ cargo xtask ui
 cargo build --release --features full
 
 # Ejecutar el binario recién compilado
-./target/release/ai-voice-interconnector version
-./target/release/ai-voice-interconnector voice list
-./target/release/ai-voice-interconnector setup
-./target/release/ai-voice-interconnector doctor
+./target/release/evolutivex-voice-interconnector version
+./target/release/evolutivex-voice-interconnector voice list
+./target/release/evolutivex-voice-interconnector setup
+./target/release/evolutivex-voice-interconnector doctor
 ```
 
 Para empaquetar o instalar el build local no hace falta compilar antes:
@@ -273,7 +273,7 @@ binario completo desde el árbol actual —`cargo xtask install` pasa por ese
 mismo empaquetado—, y Cargo no rehace nada si ya estaba al día.
 
 En Windows, el producto y `cargo xtask` activan las secuencias de color de la
-consola al arrancar (helper compartido `avi_term::line::init_console`). No
+consola al arrancar (helper compartido `evolutivex_voice_interconnector_term::line::init_console`). No
 cambian la página de códigos: la biblioteca estándar escribe y lee la consola en
 UTF-16, así que los mensajes con tildes se ven bien con cualquier página y la
 consola no queda alterada al salir.
@@ -287,11 +287,11 @@ enlaza nada en build-time ni requiere una `.lib`, y **el build local/CI de la ap
 no necesita compilar ni tener presente ONNX Runtime**. Por eso las cuatro
 arquitecturas compilan `--features full` sin ningún paso previo de ONNX Runtime.
 
-En runtime, `avi-stt` carga la librería antes del primer uso de `ort`, una sola
+En runtime, `evolutivex-voice-interconnector-stt` carga la librería antes del primer uso de `ort`, una sola
 vez y por ruta: la de `ORT_DYLIB_PATH` si está definida, que puede nombrar el
 fichero de la librería o el directorio que la contiene (al que se añade el
 nombre de la librería del sistema), o la que el bundle trae
-en el directorio real del programa (`avi_shared::paths::program_dir()`, que
+en el directorio real del programa (`evolutivex_voice_interconnector_shared::paths::program_dir()`, que
 resuelve el symlink de `~/.local/bin`). No hay búsqueda de librerías del
 sistema: si la librería falta o no carga, la operación falla con un error que
 nombra la ruta buscada, y `doctor` lo informa en su comprobación
@@ -307,7 +307,7 @@ y una `ORT_DYLIB_PATH` exportada explícitamente lo sustituye. `cargo xtask
 bootstrap` deja además `ffmpeg-bundle/` con el FFmpeg fijado. La puerta de pruebas
 con recursos (`cargo xtask cut` y `cargo xtask resource-gate`) asegura
 `ort-bundle/` en la versión fijada y exporta la ruta de su librería, junto con
-`QWEN3_TTS_BIN` apuntando al motor de `engine-bundle/` para que los hijos CLI
+`EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` apuntando al motor de `engine-bundle/` para que los hijos CLI
 lo resuelvan sin exigir un programa instalado.
 
 Las pruebas de `denoise` que invocan FFmpeg resuelven el ejecutable por
@@ -349,7 +349,7 @@ en esa ruta, y luego tres invocaciones más en la misma ruta. Esto no garantiza
 una caché fría.
 
 Mide desde antes de crear el proceso hasta recoger su salida. Con
-`AVI_DIAG_TRACE_FILE` y `AVI_DIAG_TRACE_TAG`, correlaciona por PID y etiqueta la
+`EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_FILE` y `EVOLUTIVEX_VOICE_INTERCONNECTOR_DIAG_TRACE_TAG`, correlaciona por PID y etiqueta la
 marca `cli.response_emitted`: su `mono_ms` mide desde antes de iniciar Tokio hasta
 emitir la respuesta. Registra cada muestra exterior de 1.500 ms o más; es una
 referencia diagnóstica, no una condición de aprobación. La diferencia entre los
@@ -361,8 +361,8 @@ Al ejecutar desde la raíz del repo (`cargo run`, pruebas sin instalar), el
 motor `evolutivex-voice-engine` vive en `engine-bundle/`, que `cargo xtask bootstrap`
 aprovisiona con el artefacto fijado en `packaging/pins.json`. La resolución lo
 halla por la capa `engine-bundle/` bajo el directorio de trabajo, sin
-`QWEN3_TTS_BIN`. Los pesos no viven junto al motor: los aprovisiona
-`ai-voice-interconnector setup` en la raíz de modelos de AVI, que es la otra
+`EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`. Los pesos no viven junto al motor: los aprovisiona
+`evolutivex-voice-interconnector setup` en la raíz de modelos de Voice-InterConnector, que es la otra
 capa de su resolución.
 
 #### Empaquetado de ONNX Runtime en los artefactos de release
@@ -400,13 +400,13 @@ antes de publicar el artefacto, ejecuta en este orden:
    compila, prueba y empaqueta en un solo paso:
    - falla si la versión del `Cargo.toml` no es la del tag;
    - compila el binario con `cargo build --release --package
-     ai-voice-interconnector --features full --locked` más lo que va tras `--`, desde el
+     evolutivex-voice-interconnector --features full --locked` más lo que va tras `--`, desde el
      árbol del tag, así que el bundle nunca lleva un binario de otra
      compilación;
    - pasa el único humo del binario, con la raíz de datos y el contenedor de
      caché en un temporal propio: `version --json` debe dar `name`, la
      `version` del `Cargo.toml` y la `schema_version` de `CLI_SCHEMA_VERSION`,
-     que `xtask` toma de `avi-core`; `voice list --json` debe registrar
+     que `xtask` toma de `evolutivex-voice-interconnector-core`; `voice list --json` debe registrar
      `default`; `speech denoise --help` debe responder y el alias raíz
      `denoise` debe rechazarse;
    - verifica el SHA-256 de ONNX Runtime y del motor TTS si los descarga,
@@ -510,8 +510,8 @@ Los dos modelos de traducción son derivados int8 de OPUS-MT tc-big de Tatoeba-M
 (CC-BY-4.0; equivalentes a `Helsinki-NLP/opus-mt-tc-big-cat_oci_spa-en` y a
 `Helsinki-NLP/opus-mt-tc-big-en-es`), convertidos desde el checkpoint Marian original
 con `ct2-marian-converter --quantization int8` y publicados en
-`CristianRojaas/opus-mt-tc-big-es-en-ct2-int8` y
-`CristianRojaas/opus-mt-tc-big-en-es-ct2-int8`.
+`EvolutiveX/opus-mt-tc-big-es-en-ct2-int8` y
+`EvolutiveX/opus-mt-tc-big-en-es-ct2-int8`.
 Si una versión de `ct2rs`/CTranslate2 rompe la compatibilidad con ese formato, hay que
 reconvertir desde el checkpoint Marian con ese mismo comando y publicar una revisión nueva.
 
@@ -533,7 +533,7 @@ reconvertir desde el checkpoint Marian con ese mismo comando y publicar una revi
   ni acepta token y el cliente no envía la cabecera `Authorization` en ninguna
   petición (descargas, paginación ni Xet). Sin llamarlo, el comportamiento es el
   del crate original. La aplicación construye el cliente solo desde
-  `avi_store::hub_client_builder`, que lo activa.
+  `evolutivex_voice_interconnector_store::hub_client_builder`, que lo activa.
 - **Por qué:** el original busca por su cuenta un token en `HF_TOKEN`,
   `HF_TOKEN_PATH` o `$HF_HOME/token` y lo envía siempre. Los modelos fijados son
   repositorios públicos: un token del entorno caducado rompía la descarga con un
@@ -580,8 +580,8 @@ fallback de `hf-hub`, que en Windows sin `HOME` caería en `<unidad>:\tmp`):
 **exclusiva de la aplicación** —la columna de modelos de la tabla siguiente—, y solo la
 sustituye por la del usuario cuando este define `HF_HUB_CACHE` o, en su defecto,
 `HF_HOME/hub`, que es lo que resuelve `shared_hf_root()`
-(`crates/shared/src/paths.rs`). `AVI_CACHE_DIR` designa el contenedor exclusivo de caché (modelos en
-`$AVI_CACHE_DIR/models`, scratch en `$AVI_CACHE_DIR/tmp`) y tiene precedencia
+(`crates/shared/src/paths.rs`). `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` designa el contenedor exclusivo de caché (modelos en
+`$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR/models`, scratch en `$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR/tmp`) y tiene precedencia
 sobre ambas, lo que permite aislar una prueba aunque el entorno tenga un
 `HF_HOME` global. El cliente de
 descarga se construye con `.cache_dir()` explícito, garantizando convergencia
@@ -592,9 +592,9 @@ queden en disco son inertes y los barre `cleanup`):
 
 | SO | Modelos (`models_cache_dir()`) | Datos del usuario (`data_dir()`) |
 |----|------------------------------|----------------------------------|
-| Windows | `%LOCALAPPDATA%\ai-voice-interconnector\cache\models` | `%LOCALAPPDATA%\ai-voice-interconnector\data` |
-| Linux | `$XDG_CACHE_HOME/ai-voice-interconnector/models` (`~/.cache/ai-voice-interconnector/models`) | `~/.local/share/ai-voice-interconnector` |
-| macOS | `~/Library/Caches/ai-voice-interconnector/models` | `~/Library/Application Support/ai-voice-interconnector` |
+| Windows | `%LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models` | `%LOCALAPPDATA%\evolutivex-voice-interconnector\data` |
+| Linux | `$XDG_CACHE_HOME/evolutivex-voice-interconnector/models` (`~/.cache/evolutivex-voice-interconnector/models`) | `~/.local/share/evolutivex-voice-interconnector` |
+| macOS | `~/Library/Caches/evolutivex-voice-interconnector/models` | `~/Library/Application Support/evolutivex-voice-interconnector` |
 
 La raíz de modelos es **exclusiva de la aplicación** y por eso `cleanup --model` puede
 borrarla como directorio entero; si el usuario define `HF_HUB_CACHE` o `HF_HOME`, esa raíz

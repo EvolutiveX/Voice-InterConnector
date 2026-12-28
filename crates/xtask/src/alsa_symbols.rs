@@ -10,7 +10,7 @@
 //!
 //! La lista sale de la tabla de símbolos de un binario Linux ya enlazado. Cada
 //! envoltura de `alsa-sys` guarda su dirección en un estático con el nombre de
-//! símbolo estable `avi_alsa_fn_<función>`; rustc emite cada estático en su
+//! símbolo estable `alsa_fn_<función>`; rustc emite cada estático en su
 //! propia sección y el enlazador descarta las de las envolturas que nadie
 //! alcanza, así que los símbolos presentes son exactamente las funciones que el
 //! binario puede llamar. Con `--check` se exige igualdad exacta con el fichero.
@@ -22,7 +22,7 @@ use std::path::Path;
 
 /// Prefijo del nombre de símbolo de cada envoltura; debe coincidir con el
 /// `export_name` que genera `vendor/alsa-sys-0.4.0/build.rs`.
-pub(crate) const SYMBOL_PREFIX: &str = "avi_alsa_fn_";
+pub(crate) const SYMBOL_PREFIX: &str = "alsa_fn_";
 
 /// Fichero generado, relativo a la raíz del repositorio.
 const OUTPUT: &str = "vendor/alsa-sys-0.4.0/src/required_symbols.rs";
@@ -189,11 +189,11 @@ mod tests {
     fn keeps_only_prefixed_symbols() {
         let names = [
             "main",
-            "avi_alsa_fn_snd_pcm_open",
-            "avi_alsa_fn_snd_card_next",
-            "avi_alsa_fn_",
+            "alsa_fn_snd_pcm_open",
+            "alsa_fn_snd_card_next",
+            "alsa_fn_",
             "snd_pcm_open",
-            "x_avi_alsa_fn_snd_a",
+            "x_alsa_fn_snd_a",
         ];
         let functions = functions_from_symbols(names.into_iter());
         assert_eq!(

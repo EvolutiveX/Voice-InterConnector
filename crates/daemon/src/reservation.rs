@@ -137,7 +137,7 @@ impl Drop for GenerationLease {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use avi_store::{SpeechStore, VoiceStore};
+    use evolutivex_voice_interconnector_store::{SpeechStore, VoiceStore};
 
     fn state() -> (tempfile::TempDir, Arc<DaemonState>) {
         let dir = tempfile::tempdir().expect("directorio temporal");

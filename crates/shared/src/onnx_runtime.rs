@@ -125,7 +125,7 @@ mod tests {
         // Prueba: ruta inexistente bajo el temporal del sistema, sin crear nada.
         #[allow(clippy::disallowed_methods)]
         let path = std::env::temp_dir()
-            .join("avi-ort-inexistente")
+            .join("evolutivex-voice-interconnector-ort-inexistente")
             .join(ORT_LIBRARY);
         let err = load_onnx_runtime(&path).expect_err("la librería no existe");
         assert_eq!(err.path, path);

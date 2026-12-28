@@ -16,9 +16,9 @@
 # 9.9.9 puede instalarse y porque el registro de peticiones (`FILE:<ruta>`
 # por cada archivo existente servido) no nombra ninguna otra versión.
 #
-# El falso `ai-voice-interconnector` empaquetado en cada asset registra
-# `self install ...` en AVI_FAKE_LOG, exige terminal sin --yes (emula la
-# confirmación) y con AVI_FAKE_MODE=noexec no arranca (binario incompatible).
+# El falso `evolutivex-voice-interconnector` empaquetado en cada asset registra
+# `self install ...` en EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG, exige terminal sin --yes (emula la
+# confirmación) y con EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE=noexec no arranca (binario incompatible).
 
 # Versión de todos los assets del arnés.
 HARNESS_VERSION="9.9.9"
@@ -30,20 +30,20 @@ harness_write_fake_binary() {
 #!/bin/sh
 # Doble del binario instalado (solo pruebas): --version arranca; `self
 # install` registra sus argumentos y, sin --yes, exige terminal como haría la
-# confirmación real; con AVI_FAKE_MODE=noexec nada arranca (incompatible).
-if [ "${AVI_FAKE_MODE:-ok}" = "noexec" ]; then exit 3; fi
+# confirmación real; con EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE=noexec nada arranca (incompatible).
+if [ "${EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_MODE:-ok}" = "noexec" ]; then exit 3; fi
 if [ "${1:-}" = "--version" ]; then
-    printf 'ai-voice-interconnector %s\n' "${AVI_FAKE_VERSION:-9.9.9}"
+    printf 'evolutivex-voice-interconnector %s\n' "${EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_VERSION:-9.9.9}"
     exit 0
 fi
-printf '%s\n' "$*" >> "${AVI_FAKE_LOG:-/dev/null}"
+printf '%s\n' "$*" >> "${EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG:-/dev/null}"
 # Dónde corre y qué hay junto al programa en este momento (para comprobar que el
 # bootstrap no crea nada junto a él).
-printf '%s\n' "$0" > "${AVI_FAKE_EXE_LOG:-/dev/null}"
-if [ -e "$(dirname "$AVI_INSTALL_DIR")" ]; then
-    ls -A "$(dirname "$AVI_INSTALL_DIR")" > "${AVI_FAKE_SIBLINGS_LOG:-/dev/null}" 2>/dev/null
+printf '%s\n' "$0" > "${EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXE_LOG:-/dev/null}"
+if [ -e "$(dirname "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR")" ]; then
+    ls -A "$(dirname "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR")" > "${EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_SIBLINGS_LOG:-/dev/null}" 2>/dev/null
 else
-    printf 'PARENT_ABSENT\n' > "${AVI_FAKE_SIBLINGS_LOG:-/dev/null}"
+    printf 'PARENT_ABSENT\n' > "${EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_SIBLINGS_LOG:-/dev/null}"
 fi
 has_yes=0
 for a in "$@"; do if [ "$a" = "--yes" ]; then has_yes=1; fi; done
@@ -60,11 +60,11 @@ FAKE
 harness_make_assets() {
     root="$1"
     staged="$(mktemp -d)"
-    harness_write_fake_binary "$staged/ai-voice-interconnector"
+    harness_write_fake_binary "$staged/evolutivex-voice-interconnector"
     mkdir -p "$root/v$HARNESS_VERSION"
-    ( cd "$staged" && tar -czf "$root/v$HARNESS_VERSION/ai-voice-interconnector-$HARNESS_VERSION-x86_64-linux.tar.gz" ai-voice-interconnector )
-    ( cd "$staged" && tar -czf "$root/v$HARNESS_VERSION/ai-voice-interconnector-$HARNESS_VERSION-arm64-linux.tar.gz" ai-voice-interconnector )
-    ( cd "$staged" && tar -czf "$root/v$HARNESS_VERSION/ai-voice-interconnector-$HARNESS_VERSION-arm64-macos.tar.gz" ai-voice-interconnector )
+    ( cd "$staged" && tar -czf "$root/v$HARNESS_VERSION/evolutivex-voice-interconnector-$HARNESS_VERSION-x86_64-linux.tar.gz" evolutivex-voice-interconnector )
+    ( cd "$staged" && tar -czf "$root/v$HARNESS_VERSION/evolutivex-voice-interconnector-$HARNESS_VERSION-arm64-linux.tar.gz" evolutivex-voice-interconnector )
+    ( cd "$staged" && tar -czf "$root/v$HARNESS_VERSION/evolutivex-voice-interconnector-$HARNESS_VERSION-arm64-macos.tar.gz" evolutivex-voice-interconnector )
     rm -rf "$staged"
 }
 
@@ -83,7 +83,7 @@ harness_write_sums() {
     root="$1"; mode="${2:-ok}"; target="${3:-}"
     dir="$root/v$HARNESS_VERSION"
     : > "$dir/SHA256SUMS.txt"
-    for asset in "$dir"/ai-voice-interconnector-*.tar.gz; do
+    for asset in "$dir"/evolutivex-voice-interconnector-*.tar.gz; do
         name="$(basename "$asset")"
         sum="$(harness_sha256_file "$asset")"
         if [ "$mode" = "corrupt" ] && [ "$name" = "$target" ]; then
@@ -97,7 +97,7 @@ harness_write_sums() {
 }
 
 # Arranca el servidor HTTPS sobre $1 con el certificado de $2; exporta
-# AVI_DOWNLOAD_BASE_URL y CURL_CA_BUNDLE. Guarda el PID en SERVER_PID.
+# EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL y CURL_CA_BUNDLE. Guarda el PID en SERVER_PID.
 harness_start_server() {
     root="$1"; certdir="$2"
     command -v curl >/dev/null 2>&1 || { echo "el arnés necesita curl" >&2; return 1; }
@@ -124,7 +124,7 @@ harness_start_server() {
         cat "$SERVER_OUT" "$SERVER_LOG" >&2 || true
         return 1
     fi
-    export AVI_DOWNLOAD_BASE_URL="https://127.0.0.1:$port"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL="https://127.0.0.1:$port"
     export CURL_CA_BUNDLE="$certdir/ca.pem"
 }
 
@@ -144,22 +144,22 @@ harness_stop_server() {
 # crean con `harness_precreate_install`.
 harness_relocate() {
     base="$1"
-    export AVI_INSTALL_DIR="$base/programs/install"
-    export AVI_BIN_DIR="$base/bin"
-    export AVI_DATA_DIR="$base/data"
-    export AVI_CACHE_DIR="$base/cache"
-    export AVI_FAKE_LOG="$base/fake.log"
-    export AVI_FAKE_EXE_LOG="$base/fake-exe.log"
-    export AVI_FAKE_SIBLINGS_LOG="$base/fake-siblings.log"
-    mkdir -p "$AVI_BIN_DIR" "$AVI_DATA_DIR" "$AVI_CACHE_DIR"
-    : > "$AVI_FAKE_LOG"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR="$base/programs/install"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR="$base/bin"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR="$base/data"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR="$base/cache"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG="$base/fake.log"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_EXE_LOG="$base/fake-exe.log"
+    export EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_SIBLINGS_LOG="$base/fake-siblings.log"
+    mkdir -p "$EVOLUTIVEX_VOICE_INTERCONNECTOR_BIN_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_DATA_DIR" "$EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR"
+    : > "$EVOLUTIVEX_VOICE_INTERCONNECTOR_FAKE_LOG"
 }
 
 # Crea el directorio de programa (y su padre) con un centinela, para las pruebas
 # que parten de una instalación previa.
 harness_precreate_install() {
-    mkdir -p "$AVI_INSTALL_DIR"
-    printf 'instalación previa' > "$AVI_INSTALL_DIR/sentinel"
+    mkdir -p "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR"
+    printf 'instalación previa' > "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR/sentinel"
 }
 
 # Sombra `uname`: $1 = máquina (`uname -m`), $2 = sistema (`uname -s`).

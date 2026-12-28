@@ -26,7 +26,7 @@
 //!
 //! La segunda capa solo existe compilada con el feature `faults`, y no es un `skip`: es
 //! una función que **no existe** sin él. `cargo test --all` lo activa —la dev-dependency
-//! del paquete raíz lo declara—, mientras que `cargo test -p avi-lifecycle` no lo hace, y
+//! del paquete raíz lo declara—, mientras que `cargo test -p evolutivex-voice-interconnector-lifecycle` no lo hace, y
 //! por eso la primera capa no lo necesita: demuestra la recuperación sin él.
 
 #![allow(clippy::disallowed_methods)]
@@ -53,12 +53,14 @@ mod registered;
 mod runtime;
 mod support;
 
-use avi_lifecycle::channel::Channel;
-use avi_lifecycle::install;
-use avi_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
-use avi_lifecycle::recovery::{self, RecoveryOutcome};
-use avi_lifecycle::transaction::{Journal, JournalState, JOURNAL_SCHEMA_VERSION};
-use avi_lifecycle::uninstall;
+use evolutivex_voice_interconnector_lifecycle::channel::Channel;
+use evolutivex_voice_interconnector_lifecycle::install;
+use evolutivex_voice_interconnector_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
+use evolutivex_voice_interconnector_lifecycle::recovery::{self, RecoveryOutcome};
+use evolutivex_voice_interconnector_lifecycle::transaction::{
+    Journal, JournalState, JOURNAL_SCHEMA_VERSION,
+};
+use evolutivex_voice_interconnector_lifecycle::uninstall;
 use inert::Inert;
 use registered::Now;
 use std::path::{Path, PathBuf};
@@ -93,7 +95,7 @@ const PREVIOUS_VERSION: &str = "0.23.1";
 fn previous_receipt(sandbox: &Sandbox) -> InstallReceipt {
     InstallReceipt::new(
         PREVIOUS_VERSION,
-        avi_lifecycle::target::host_triple(),
+        evolutivex_voice_interconnector_lifecycle::target::host_triple(),
         Channel::Script,
         &sandbox.program_dir,
         vec![uninstall::executable_name_default()],
@@ -127,10 +129,11 @@ fn seed_previous_version(sandbox: &Sandbox) {
 /// por renombrado, y colocar moviendo desde el origen. Devuelve la ruta del aparcado, que
 /// lleva el token de este proceso como lo haría la operación que murió.
 fn interrupt_at(sandbox: &Sandbox, state: JournalState) -> PathBuf {
-    let owner = avi_process::current_owner_token().expect("este proceso se puede observar");
+    let owner = evolutivex_voice_interconnector_process::current_owner_token()
+        .expect("este proceso se puede observar");
     let parked = sandbox
         .program_dir
-        .join(avi_shared::staging_names::parked::name(&owner, 18));
+        .join(evolutivex_voice_interconnector_shared::staging_names::parked::name(&owner, 18));
     let mut journal = Journal {
         schema_version: JOURNAL_SCHEMA_VERSION,
         txid: format!("{}-18", owner.format()),
@@ -155,7 +158,9 @@ fn interrupt_at(sandbox: &Sandbox, state: JournalState) -> PathBuf {
     // 1. Aparcar por renombrado.
     std::fs::create_dir_all(&parked).expect("se crea el aparcado");
     for name in listing::list(&sandbox.program_dir) {
-        if name.ends_with('/') || name.starts_with(avi_lifecycle::PARKED_DIR_PREFIX) {
+        if name.ends_with('/')
+            || name.starts_with(evolutivex_voice_interconnector_lifecycle::PARKED_DIR_PREFIX)
+        {
             continue;
         }
         std::fs::rename(sandbox.program_dir.join(&name), parked.join(&name))
@@ -190,7 +195,7 @@ fn interrupt_at(sandbox: &Sandbox, state: JournalState) -> PathBuf {
 /// renombrado, y desde fuera el resultado es el mismo fichero.
 fn write_journal(program_dir: &Path, journal: &Journal) {
     std::fs::write(
-        avi_lifecycle::transaction::journal_path(program_dir),
+        evolutivex_voice_interconnector_lifecycle::transaction::journal_path(program_dir),
         serde_json::to_string(journal).expect("el diario es serializable"),
     )
     .expect("se escribe el diario");
@@ -214,7 +219,7 @@ fn roots(sandbox: &Sandbox) -> recovery::Roots<'_> {
 fn residue(sandbox: &Sandbox) -> Vec<String> {
     let mut out: Vec<String> = listing::list(&sandbox.program_dir)
         .into_iter()
-        .filter(|n| n.starts_with(avi_lifecycle::PARKED_DIR_PREFIX))
+        .filter(|n| n.starts_with(evolutivex_voice_interconnector_lifecycle::PARKED_DIR_PREFIX))
         .collect();
     out.extend(listing::list(&sandbox.scratch_root));
     out.sort();
@@ -246,7 +251,7 @@ fn operational_previous_version(sandbox: &Sandbox) -> bool {
 #[test]
 fn interrupted_transaction_is_recovered_next_run() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
 
     for (slug, point, state, commit) in POINTS {
@@ -255,9 +260,11 @@ fn interrupted_transaction_is_recovered_next_run() {
         sandbox.seed_env();
         let parked = interrupt_at(&sandbox, state);
         assert!(
-            avi_lifecycle::transaction::read_journal(&sandbox.program_dir)
-                .expect("se lee el diario")
-                .is_some(),
+            evolutivex_voice_interconnector_lifecycle::transaction::read_journal(
+                &sandbox.program_dir
+            )
+            .expect("se lee el diario")
+            .is_some(),
             "punto «{point}»: hay transacción pendiente"
         );
         if commit {
@@ -297,9 +304,11 @@ fn interrupted_transaction_is_recovered_next_run() {
             outcome.kept
         );
         assert!(
-            avi_lifecycle::transaction::read_journal(&sandbox.program_dir)
-                .expect("se relee el diario")
-                .is_none(),
+            evolutivex_voice_interconnector_lifecycle::transaction::read_journal(
+                &sandbox.program_dir
+            )
+            .expect("se relee el diario")
+            .is_none(),
             "punto «{point}»: el diario desaparece"
         );
         assert!(
@@ -313,9 +322,10 @@ fn interrupted_transaction_is_recovered_next_run() {
             // el bundle entero está en su sitio, que es lo que distingue un commit de un
             // rollback a medias.
             let placed = listing::list(&sandbox.program_dir);
-            let section =
-                avi_lifecycle::manifest::target_section(avi_lifecycle::target::host_triple())
-                    .expect("el target del host tiene sección en el manifiesto");
+            let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+                evolutivex_voice_interconnector_lifecycle::target::host_triple(),
+            )
+            .expect("el target del host tiene sección en el manifiesto");
             for relative in &section.required {
                 assert!(
                     placed.contains(relative),
@@ -398,15 +408,17 @@ fn interrupted_transaction_is_recovered_next_run() {
         );
         assert_eq!(
             installed.receipt.files.len(),
-            avi_lifecycle::manifest::target_section(&installed.receipt.target)
-                .expect("el target del host tiene sección")
-                .required
-                .len(),
+            evolutivex_voice_interconnector_lifecycle::manifest::target_section(
+                &installed.receipt.target
+            )
+            .expect("el target del host tiene sección")
+            .required
+            .len(),
             "punto «{point}»: con el bundle entero, que es lo que distingue una \
              instalación de un bundle a medias"
         );
         assert!(
-            avi_lifecycle::transaction::read_journal(&s2.program_dir)
+            evolutivex_voice_interconnector_lifecycle::transaction::read_journal(&s2.program_dir)
                 .expect("se relee el diario")
                 .is_none(),
             "punto «{point}»: la operación se llevó el diario"
@@ -432,18 +444,18 @@ fn interrupted_transaction_is_recovered_next_run() {
 ///
 /// El runtime es de un solo hilo y se conduce con `block_on` en vez de `#[tokio::test]`, y
 /// el motivo es el candado: la prueba tiene que sostener `ENV_LOCK` mientras el motor lee
-/// `AVI_CACHE_DIR` desde dentro de su propio `await`, y un `MutexGuard` sostenido a través
+/// `EVOLUTIVEX_VOICE_INTERCONNECTOR_CACHE_DIR` desde dentro de su propio `await`, y un `MutexGuard` sostenido a través
 /// de un punto de espera es exactamente lo que un test asíncrono no debe hacer. Con
 /// `block_on` el punto de espera ocurre dentro del runtime ajeno y el candado se sostiene
 /// sin cruzarlo.
 #[cfg(feature = "faults")]
 #[test]
 fn interrupted_install_recovers_next_run() {
-    use avi_core::exit_codes::ExitCode;
-    use avi_lifecycle::faults::{self, FaultPoint};
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_lifecycle::faults::{self, FaultPoint};
 
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
     let points = [
         (FaultPoint::BeforePark, true),
@@ -479,7 +491,7 @@ fn interrupted_install_recovers_next_run() {
         );
         if inside_transaction {
             let failure = error
-                .downcast_ref::<avi_lifecycle::LifecycleError>()
+                .downcast_ref::<evolutivex_voice_interconnector_lifecycle::LifecycleError>()
                 .expect("dentro de la transacción el fallo lleva `reason`");
             assert_eq!(failure.reason, "rolled_back");
             assert_eq!(
@@ -513,9 +525,11 @@ fn interrupted_install_recovers_next_run() {
             point.as_str()
         );
         assert!(
-            avi_lifecycle::transaction::read_journal(&sandbox.program_dir)
-                .expect("se relee el diario")
-                .is_none(),
+            evolutivex_voice_interconnector_lifecycle::transaction::read_journal(
+                &sandbox.program_dir
+            )
+            .expect("se relee el diario")
+            .is_none(),
             "punto {}: el diario no sobrevive a la siguiente operación",
             point.as_str()
         );
@@ -531,10 +545,10 @@ fn interrupted_install_recovers_next_run() {
 #[cfg(not(feature = "faults"))]
 #[test]
 fn fault_injection_is_inert_without_the_feature() {
-    use avi_lifecycle::faults::{self, FaultPoint};
+    use evolutivex_voice_interconnector_lifecycle::faults::{self, FaultPoint};
 
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("inert-injection");
     sandbox.seed_env();
     let exe = sandbox.write_bundle(&sandbox.staging());
@@ -570,7 +584,7 @@ fn fault_injection_is_inert_without_the_feature() {
 #[test]
 fn uninstall_recovers_before_it_plans() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("recover-uninstall");
     sandbox.seed_env();
     sandbox.seed_state();
@@ -628,7 +642,7 @@ fn sweep_never_touches_a_foreign_sandbox() {
     // proceso, que sigue vivo.
     let dead = sandbox.scratch_root.join("4294967000-1");
     let own = sandbox.scratch_root.join(
-        avi_process::current_owner_token()
+        evolutivex_voice_interconnector_process::current_owner_token()
             .expect("este proceso se puede observar")
             .format(),
     );
@@ -677,20 +691,22 @@ fn reused_pid_is_swept_while_the_live_owner_is_kept() {
     let _guard = process_env::exclusively();
     let sandbox = Sandbox::new("sweep-reused-pid");
     sandbox.seed_env();
-    let own = avi_process::current_owner_token().expect("este proceso se puede observar");
-    let reused = avi_shared::OwnerToken::new(own.pid(), "1").expect("token válido");
-    let stale = sandbox
-        .data_dir
-        .join(avi_shared::staging_names::temp_file::name(
+    let own = evolutivex_voice_interconnector_process::current_owner_token()
+        .expect("este proceso se puede observar");
+    let reused = evolutivex_voice_interconnector_shared::OwnerToken::new(own.pid(), "1")
+        .expect("token válido");
+    let stale = sandbox.data_dir.join(
+        evolutivex_voice_interconnector_shared::staging_names::temp_file::name(
             "daemon.pid",
             &reused,
-        ));
-    let live = sandbox
-        .data_dir
-        .join(avi_shared::staging_names::temp_file::name(
+        ),
+    );
+    let live = sandbox.data_dir.join(
+        evolutivex_voice_interconnector_shared::staging_names::temp_file::name(
             "daemon.ready",
             &own,
-        ));
+        ),
+    );
     support::write(&stale, "residuo de un proceso que tuvo este PID");
     support::write(&live, "temporal de este proceso, que sigue vivo");
 
@@ -729,12 +745,12 @@ fn reused_pid_is_swept_while_the_live_owner_is_kept() {
 #[test]
 fn unreadable_journal_stops_the_operation_without_deleting() {
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let sandbox = Sandbox::new("unreadable-journal");
     sandbox.seed_env();
     sandbox.seed_state();
     support::write(
-        &avi_lifecycle::transaction::journal_path(&sandbox.program_dir),
+        &evolutivex_voice_interconnector_lifecycle::transaction::journal_path(&sandbox.program_dir),
         "{ esto no es un diario",
     );
     let receipt = sandbox.install_registered(PathIntegration::none());

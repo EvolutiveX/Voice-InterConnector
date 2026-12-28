@@ -10,7 +10,7 @@
 //! canónicos del producto con sus revisiones de modelos, lectura de
 //! `packaging/pins.json`. Sin red ni TLS a propósito, de modo que `xtask`
 //! puede depender de él sin arrastrar el árbol de `hf-hub` que impide usar
-//! `avi-store` desde el tooling. Excepción a esa pureza, acotada: el módulo
+//! `evolutivex-voice-interconnector-store` desde el tooling. Excepción a esa pureza, acotada: el módulo
 //! opcional `onnx_runtime` carga ONNX Runtime en ejecución (sin red ni enlace
 //! en build-time) solo cuando alguien activa su feature.
 

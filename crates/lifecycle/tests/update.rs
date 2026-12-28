@@ -10,7 +10,7 @@
 //!
 //! Las pruebas se ejecutan contra el servidor falso del arnés
 //! (`release_server::FakeReleaseServer`), que suplanta al GitHub real con
-//! `AVI_DOWNLOAD_BASE_URL`: resolución de `releases/latest`, `already_up_to_date`
+//! `EVOLUTIVEX_VOICE_INTERCONNECTOR_DOWNLOAD_BASE_URL`: resolución de `releases/latest`, `already_up_to_date`
 //! sin descargas y, para la 0.24.0, descarga, verificación, extracción y arranque
 //! deteniéndose antes del traspaso. Nada de este archivo habla con el GitHub real.
 //!
@@ -55,23 +55,25 @@ mod runtime;
 mod shared;
 mod support;
 
-use avi_core::exit_codes::ExitCode;
-use avi_lifecycle::channel::{self, Channel};
-use avi_lifecycle::confirm;
-use avi_lifecycle::daemon_stop::{self, ProcessControl, ProcessIdentity};
+use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
+use evolutivex_voice_interconnector_lifecycle::channel::{self, Channel};
+use evolutivex_voice_interconnector_lifecycle::confirm;
+use evolutivex_voice_interconnector_lifecycle::daemon_stop::{
+    self, ProcessControl, ProcessIdentity,
+};
 #[cfg(feature = "faults")]
-use avi_lifecycle::install;
-use avi_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
+use evolutivex_voice_interconnector_lifecycle::install;
+use evolutivex_voice_interconnector_lifecycle::receipt::{self, InstallReceipt, PathIntegration};
 #[cfg(feature = "faults")]
-use avi_lifecycle::recovery;
-use avi_lifecycle::setup;
-use avi_lifecycle::target;
-use avi_lifecycle::uninstall;
-use avi_lifecycle::update;
-use avi_lifecycle::update_fetch;
-use avi_lifecycle::update_resolve::{self, ResolveRequest, Verdict};
-use avi_lifecycle::LifecycleError;
-use avi_shared::paths::ModelPin;
+use evolutivex_voice_interconnector_lifecycle::recovery;
+use evolutivex_voice_interconnector_lifecycle::setup;
+use evolutivex_voice_interconnector_lifecycle::target;
+use evolutivex_voice_interconnector_lifecycle::uninstall;
+use evolutivex_voice_interconnector_lifecycle::update;
+use evolutivex_voice_interconnector_lifecycle::update_fetch;
+use evolutivex_voice_interconnector_lifecycle::update_resolve::{self, ResolveRequest, Verdict};
+use evolutivex_voice_interconnector_lifecycle::LifecycleError;
+use evolutivex_voice_interconnector_shared::paths::ModelPin;
 #[cfg(feature = "faults")]
 use inert::Inert;
 use release_server::FakeReleaseServer;
@@ -81,7 +83,8 @@ use support::Sandbox;
 
 /// Staging que `self update` crearía para la 0.24.0 siendo este proceso el que descarga.
 fn own_staging(sandbox: &Sandbox) -> PathBuf {
-    let owner = avi_process::current_owner_token().expect("este proceso se puede observar");
+    let owner = evolutivex_voice_interconnector_process::current_owner_token()
+        .expect("este proceso se puede observar");
     update_fetch::staging_dir_for(&sandbox.program_dir, "0.24.0", &owner)
 }
 
@@ -136,9 +139,9 @@ fn daemon_identity() -> ProcessIdentity {
 
 /// Escribe el pidfile del daemon con su identidad y sin residente registrado.
 fn set_daemon_pid_file(data_dir: &std::path::Path, pid: u32) -> anyhow::Result<()> {
-    avi_process::registry::write_pid_file(
+    evolutivex_voice_interconnector_process::registry::write_pid_file(
         data_dir,
-        &avi_process::registry::PidFile {
+        &evolutivex_voice_interconnector_process::registry::PidFile {
             pid,
             addr: Some(net::dead_port()),
             started_at: None,
@@ -234,16 +237,16 @@ impl ProcessControl for Stubborn {
 /// ejecutable en uso de Windows sin proceso real.
 struct Busy;
 
-impl avi_lifecycle::removal::PathRemover for Busy {
+impl evolutivex_voice_interconnector_lifecycle::removal::PathRemover for Busy {
     fn remove_now(&self, _path: &std::path::Path) -> anyhow::Result<()> {
         anyhow::bail!("el ejecutable está en uso")
     }
     fn schedule(
         &self,
         _path: &std::path::Path,
-        _wait: &avi_process::OwnerToken,
-    ) -> anyhow::Result<avi_process::Scheduling> {
-        Ok(avi_process::Scheduling::Detached)
+        _wait: &evolutivex_voice_interconnector_process::OwnerToken,
+    ) -> anyhow::Result<evolutivex_voice_interconnector_process::Scheduling> {
+        Ok(evolutivex_voice_interconnector_process::Scheduling::Detached)
     }
 }
 
@@ -398,8 +401,14 @@ fn daemon_stops_before_replacement() {
     let staging = own_staging(&sandbox);
     support::write(&staging.join("package.bin"), "staging en uso");
     assert_eq!(
-        update::cleanup_staging(&staging, &Busy, &avi_term::progress::PhaseProgress::new()),
-        avi_lifecycle::removal::Retirement::Scheduled(avi_process::Scheduling::Detached),
+        update::cleanup_staging(
+            &staging,
+            &Busy,
+            &evolutivex_voice_interconnector_term::progress::PhaseProgress::new()
+        ),
+        evolutivex_voice_interconnector_lifecycle::removal::Retirement::Scheduled(
+            evolutivex_voice_interconnector_process::Scheduling::Detached
+        ),
         "lo que está en uso se programa, no se borra en el acto"
     );
     assert!(
@@ -422,10 +431,10 @@ fn daemon_stops_before_replacement() {
 #[cfg(feature = "faults")]
 #[test]
 fn interrupted_update_leaves_installed_version_operational() {
-    use avi_lifecycle::faults::{self, FaultPoint};
+    use evolutivex_voice_interconnector_lifecycle::faults::{self, FaultPoint};
 
     let _guard = process_env::exclusively();
-    let _registry = avi_term::report::test_guard();
+    let _registry = evolutivex_voice_interconnector_term::report::test_guard();
     let runtime = runtime::runtime();
     let sandbox = Sandbox::new("interrupted");
     sandbox.seed_env();
@@ -436,7 +445,7 @@ fn interrupted_update_leaves_installed_version_operational() {
     let window = faults::armed(FaultPoint::BeforeHandover);
     let error = runtime
         .block_on(update::handover(&update::HandoverRequest {
-            staging_exe: PathBuf::from("/ruta/inexistente/ai-voice-interconnector"),
+            staging_exe: PathBuf::from("/ruta/inexistente/evolutivex-voice-interconnector"),
             no_setup: false,
             no_modify_path: false,
             force: false,
@@ -493,7 +502,8 @@ fn interrupted_update_leaves_installed_version_operational() {
     // La siguiente operación recupera: el staging huérfano se barre y la
     // instalación de la 0.24.0 se completa sin residuo pendiente.
     // Un staging cuyo dueño murió: un PID que el sistema no puede asignar.
-    let dead_owner = avi_shared::OwnerToken::new(4_294_967_000, "1").expect("token válido");
+    let dead_owner = evolutivex_voice_interconnector_shared::OwnerToken::new(4_294_967_000, "1")
+        .expect("token válido");
     let orphan = update_fetch::staging_dir_for(&sandbox.program_dir, "0.24.0", &dead_owner);
     support::write(&orphan.join("package.bin"), "staging huérfano");
     let outcome = recovery::recover(recovery::Roots {
@@ -540,11 +550,12 @@ fn handover_staging_survives_recovery_while_parent_is_alive() {
         std::process::Command::new("sleep").arg("60").spawn()
     }
     .expect("el proceso que hace de padre arranca");
-    let owner = avi_process::owner_token_of(parent.id()).expect("el padre se puede observar");
+    let owner = evolutivex_voice_interconnector_process::owner_token_of(parent.id())
+        .expect("el padre se puede observar");
     let staging = update_fetch::staging_dir_for(&sandbox.program_dir, "0.24.0", &owner);
     let bundle_file = staging.join("package.bin");
     support::write(&bundle_file, "bundle del traspaso");
-    let roots = || avi_lifecycle::recovery::Roots {
+    let roots = || evolutivex_voice_interconnector_lifecycle::recovery::Roots {
         program_dir: &sandbox.program_dir,
         scratch_root: &sandbox.scratch_root,
         data_dir: &sandbox.data_dir,
@@ -552,7 +563,8 @@ fn handover_staging_survives_recovery_while_parent_is_alive() {
     };
 
     // Con el padre vivo, la recuperación del hijo deja el bundle donde está.
-    let outcome = avi_lifecycle::recovery::recover(roots()).expect("la recuperación se ejecuta");
+    let outcome = evolutivex_voice_interconnector_lifecycle::recovery::recover(roots())
+        .expect("la recuperación se ejecuta");
     assert!(
         inspect::exists(&bundle_file),
         "el staging del padre vivo conserva el bundle: {outcome:?}"
@@ -563,7 +575,8 @@ fn handover_staging_survives_recovery_while_parent_is_alive() {
     parent.kill().expect("el padre se termina");
     parent.wait().expect("el padre se recoge");
     drop(parent);
-    avi_lifecycle::recovery::recover(roots()).expect("la recuperación se ejecuta");
+    evolutivex_voice_interconnector_lifecycle::recovery::recover(roots())
+        .expect("la recuperación se ejecuta");
     assert!(
         !inspect::exists(&staging),
         "el staging de un padre muerto se barre"
@@ -577,7 +590,7 @@ fn handover_staging_survives_recovery_while_parent_is_alive() {
 #[cfg(not(feature = "faults"))]
 #[test]
 fn fault_injection_is_inert_without_the_feature() {
-    use avi_lifecycle::faults::{self, FaultPoint};
+    use evolutivex_voice_interconnector_lifecycle::faults::{self, FaultPoint};
 
     let _guard = process_env::exclusively();
     let runtime = runtime::runtime();
@@ -588,7 +601,7 @@ fn fault_injection_is_inert_without_the_feature() {
     let window = faults::armed(FaultPoint::BeforeHandover);
     let error = runtime
         .block_on(update::handover(&update::HandoverRequest {
-            staging_exe: PathBuf::from("/ruta/inexistente/ai-voice-interconnector"),
+            staging_exe: PathBuf::from("/ruta/inexistente/evolutivex-voice-interconnector"),
             no_setup: false,
             no_modify_path: false,
             force: false,
@@ -633,7 +646,7 @@ fn managed_channels_are_externally_managed() {
         .join("opt")
         .join("homebrew")
         .join("Caskroom")
-        .join("ai-voice-interconnector");
+        .join("evolutivex-voice-interconnector");
     let before = brew.snapshot();
     assert_eq!(
         channel::detect(&cask_exe, Some(&receipt)),
@@ -642,7 +655,7 @@ fn managed_channels_are_externally_managed() {
     );
     let failure = LifecycleError::externally_managed(
         "esta copia la gestiona Homebrew: actualiza con `brew upgrade --cask \
-         ai-voice-interconnector`, y `cleanup --all` para el estado de usuario",
+         evolutivex-voice-interconnector`, y `cleanup --all` para el estado de usuario",
     );
     assert_eq!(failure.reason, "externally_managed");
     assert_eq!(
@@ -681,7 +694,7 @@ fn pending_pin_detected_and_obsolete_pruned() {
     // detecta, y escrito ese último no queda nada pendiente.
     let names: Vec<&str> = setup::selection();
     assert!(!names.is_empty(), "la selección no es vacía");
-    let store = avi_store::ModelStore::new().unwrap();
+    let store = evolutivex_voice_interconnector_store::ModelStore::new().unwrap();
     for name in &names[..names.len() - 1] {
         set_snapshot(&sandbox, name);
     }
@@ -760,9 +773,9 @@ fn pending_pin_detected_and_obsolete_pruned() {
 }
 
 /// Escribe el snapshot del pin vigente de `name` con los archivos que
-/// `avi-store` exige para darlo por provisionado, sin tocar la red.
+/// `evolutivex-voice-interconnector-store` exige para darlo por provisionado, sin tocar la red.
 fn set_snapshot(sandbox: &Sandbox, name: &str) {
-    avi_store::test_support::seed_model(&sandbox.models_dir, name);
+    evolutivex_voice_interconnector_store::test_support::seed_model(&sandbox.models_dir, name);
 }
 
 // ─── Checksum, sin terminal y daemon que no para ────────────────────────────────
@@ -918,32 +931,35 @@ fn update_daemon_stop_failure_aborts() {
 
 /// La compuerta que `self update` retiene durante el traspaso excluye a los
 /// comandos de uso aunque el principal esté libre, y el hijo del traspaso
-/// (`AVI_HANDOVER_PARENT_PID` presente) toma el principal sin la compuerta.
+/// (`EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID` presente) toma el principal sin la compuerta.
 #[test]
 fn handover_gate_blocks_usage_and_lets_the_child_in() {
     let _guard = process_env::exclusively();
     let sandbox = Sandbox::new("gate");
     sandbox.seed_env();
 
-    let mut parent = avi_lifecycle::lock::acquire_exclusive(&sandbox.program_dir)
-        .expect("el padre toma compuerta y principal");
+    let mut parent =
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_exclusive(&sandbox.program_dir)
+            .expect("el padre toma compuerta y principal");
     parent.release_main();
 
-    let usage = avi_lifecycle::lock::acquire_shared(&sandbox.program_dir)
-        .expect_err("con la compuerta retenida el uso no entra");
+    let usage =
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_shared(&sandbox.program_dir)
+            .expect_err("con la compuerta retenida el uso no entra");
     assert_eq!(usage.reason, "lifecycle_locked");
 
     std::env::set_var(
         update::HANDOVER_PARENT_PID_ENV,
         std::process::id().to_string(),
     );
-    let child = avi_lifecycle::lock::acquire_exclusive(&sandbox.program_dir);
+    let child =
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_exclusive(&sandbox.program_dir);
     std::env::remove_var(update::HANDOVER_PARENT_PID_ENV);
     let child = child.expect("el hijo toma el principal sin la compuerta");
     drop(child);
     drop(parent);
     drop(
-        avi_lifecycle::lock::acquire_shared(&sandbox.program_dir)
+        evolutivex_voice_interconnector_lifecycle::lock::acquire_shared(&sandbox.program_dir)
             .expect("al volver el traspaso, el uso entra"),
     );
 }

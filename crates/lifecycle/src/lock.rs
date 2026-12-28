@@ -26,7 +26,7 @@
 //!   del binario nuevo suelta solo el principal (que el hijo necesita) y retiene
 //!   la compuerta hasta que el traspaso vuelve, de modo que ningún comando de
 //!   uso se cuela en la ventana. El hijo, reconocido por la variable
-//!   `AVI_HANDOVER_PARENT_PID`, toma solo el principal. Quien fije esa variable a
+//!   `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID`, toma solo el principal. Quien fije esa variable a
 //!   mano solo se salta la compuerta: el principal exclusivo sigue excluyendo
 //!   tanto el uso como a las demás operaciones.
 //!
@@ -195,7 +195,7 @@ struct HeldLock {
 impl Drop for HeldLock {
     fn drop(&mut self) {
         if let Err(e) = self.file.unlock() {
-            avi_term::line::warn(format!(
+            evolutivex_voice_interconnector_term::line::warn(format!(
                 "No se pudo soltar el bloqueo de ciclo de vida {}: {e}",
                 self.path.display()
             ));
@@ -208,7 +208,7 @@ impl Drop for HeldLock {
 ///
 /// Falla con `lifecycle_locked` si otra operación o un comando de uso lo tiene
 /// tomado, y entonces no se ha modificado nada. En el hijo del traspaso de
-/// `self update` (variable `AVI_HANDOVER_PARENT_PID` presente) toma solo el
+/// `self update` (variable `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID` presente) toma solo el
 /// principal, porque su padre retiene la compuerta.
 pub fn acquire_exclusive(program_dir: &Path) -> Result<LifecycleLock, LifecycleError> {
     acquire_exclusive_with(
@@ -350,7 +350,7 @@ fn open_lock_file(path: &Path) -> Result<File, LifecycleError> {
 mod tests {
     use super::*;
     use crate::test_support::scratch;
-    use avi_core::exit_codes::ExitCode;
+    use evolutivex_voice_interconnector_core::exit_codes::ExitCode;
 
     /// Directorio de programa dentro de un temporal con dueño: los ficheros de
     /// bloqueo quedan como hermanos suyos, dentro del temporal.
