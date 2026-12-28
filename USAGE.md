@@ -1455,7 +1455,7 @@ Se desinstalará evolutivex-voice-interconnector, incluido el estado de usuario.
   datos de usuario: %LOCALAPPDATA%\evolutivex-voice-interconnector\data (0 B)
   carpeta vacía: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache
   programa: %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector (257,0 MB)
-  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v0.47.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
+  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v1.0.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
   [1/4] ✓ Datos borrados          0,5 s
   [2/4] ✓ Quitado del PATH        0,0 s
   [3/4] ✓ Programa borrado        1,5 s
@@ -1508,9 +1508,9 @@ recibo sin copiar archivos. Abre con la cabecera `Instalación de evolutivex-voi
 `¿Reparar la instalación?`). Las etapas son `Copiando el programa…` (o `Reemplazando el programa…` si ya había una instalación), `Añadiendo al PATH…` (si se modifica), `Registrando la instalación…` y una fila por modelo que falte, con el nombre del modelo; en reparación no hay etapa de copia. El cierre es la última línea: `✓ evolutivex-voice-interconnector <versión> instalado en <total>` (o `reparado en`), sin nada después. Una instalación nueva con `--no-modify-path`, con los modelos ya presentes:
 
 ```
-Instalación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
+Instalación de evolutivex-voice-interconnector 1.0.0 · sin modificar el PATH
 
-Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+Se instalará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
   Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
@@ -1518,20 +1518,20 @@ Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
   [1/2] ✓ Programa copiado             0,1 s · %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
   [2/2] ✓ Instalación registrada       0,0 s
 ──────────────────────────────────────────────────
-✓ evolutivex-voice-interconnector 0.47.0 instalado en 0,1 s
+✓ evolutivex-voice-interconnector 1.0.0 instalado en 0,1 s
 ```
 
 Y una reparación, que no copia archivos:
 
 ```
-Reparación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
+Reparación de evolutivex-voice-interconnector 1.0.0 · sin modificar el PATH
 
-Se reparará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+Se reparará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector   (reparación: no se copian archivos)
   Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
   Modelos:   ya están provisionados en %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models
-✓ evolutivex-voice-interconnector 0.47.0 reparado en 0,0 s
+✓ evolutivex-voice-interconnector 1.0.0 reparado en 0,0 s
 ```
 
 Con `--json`, `context` lleva `mode`, `modify_path` y `version`. Si el usuario cancela, tras el separador solo aparece `Cancelado.`. Las duraciones son orientativas. Un ejecutable **sin bundle alrededor** (por ejemplo
@@ -1564,16 +1564,16 @@ evolutivex-voice-interconnector self update --no-setup --yes      # sin provisi�
 **Qué esperar:** resolución de la versión objetivo (sin API, con respaldo), comparación semántica (iguales → `already_up_to_date` sin descargar, éxito con 0), resumen y confirmación, descarga con SHA-256 y arranque verificado en staging, parada del daemon con el binario actual, traspaso al binario nuevo con las preferencias del recibo y cierre `✓ Actualizado de <anterior> a <nueva> en <total>` por stderr. Abre con la cabecera `Actualización desde la versión <anterior>`; las etapas son `Descargando el programa…`, `Verificando la descarga…`, `Deteniendo el daemon…` y `Reemplazando el programa…`, y las descargas del `setup` hijo van anidadas dentro de `Reemplazando el programa…`, sin cabecera ni cierre propios. **`--check` no escribe cabecera ni etapas**: imprime por stdout `Versión instalada: A` y `Versión disponible: B`, y con `--json` emite `{current, latest, update_available, channel, reason}` sin `status`:
 
 ```
-Versión instalada: 0.47.0
-Versión disponible: 0.47.0
+Versión instalada: 1.0.0
+Versión disponible: 1.0.0
 ```
 
 Con la versión ya al día, `self update` no descarga nada y termina con éxito:
 
 ```
-Actualización desde la versión 0.47.0
+Actualización desde la versión 1.0.0
 
-✓ Ya tienes la última versión (0.47.0)
+✓ Ya tienes la última versión (1.0.0)
 ```
 
 La actualización con reemplazo real (descarga, verificación, traspaso al binario nuevo) cierra con `✓ Actualizado de A a B en <total>`; no se muestra una muestra porque depende de que haya una versión nueva publicada. Sin reinicio automático del daemon: si estaba activo, un aviso indica cómo relanzarlo. Sin instalación → `not_installed` (3) con el one-liner; en canal `homebrew` → `externally_managed` (12) con el comando correcto. Un recibo de instalación ilegible hace fallar el comando (`self_update_failed`) con un mensaje que nombra el fichero. Si la provisión del binario nuevo falla, el programa **queda actualizado** con `reason` `setup_failed` y salida **11**: es un éxito parcial, y el consejo depende de la causa en `models_cause` (con `network_error` basta reintentar con `setup`; con `model_unavailable` o `checksum_mismatch` no). Una versión pedida que no existe en GitHub (404) sale con `release_unavailable` (1), y un fallo del disco local durante la descarga con `io_error` (1).

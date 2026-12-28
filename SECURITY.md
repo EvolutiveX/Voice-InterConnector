@@ -16,8 +16,8 @@
 
 ## Versiones soportadas
 
-EvolutiveX Voice-InterConnector está en desarrollo activo pre-1.0. Solo la última versión publicada
-recibe correcciones de seguridad.
+Solo la última versión publicada de EvolutiveX Voice-InterConnector recibe
+correcciones de seguridad.
 
 | Versión | Soportada |
 |---------|-----------|

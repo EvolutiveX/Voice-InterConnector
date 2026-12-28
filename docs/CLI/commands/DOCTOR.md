@@ -301,7 +301,7 @@ Solución: Ejecuta `evolutivex-voice-interconnector setup`.
   },
   "schema_version": "7",
   "target": "x86_64-pc-windows-msvc",
-  "version": "0.47.0"
+  "version": "1.0.0"
 }
 ```
 
@@ -451,7 +451,7 @@ Solución: Ejecuta `evolutivex-voice-interconnector setup`.
   "status": "repaired",
   "target": "x86_64-pc-windows-msvc",
   "total_ms": 0,
-  "version": "0.47.0",
+  "version": "1.0.0",
   "warnings": []
 }
 ```

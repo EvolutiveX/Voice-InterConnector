@@ -80,8 +80,8 @@ mismo** y encadena `setup` (el `setup` solo provisiona modelos):
   verifica el checksum, comprueba el arranque y delega en `self install`, que
   además limpia la cuarentena de Gatekeeper del programa instalado.
   **Vía complementaria** para usuarios de Homebrew: el Cask del tap propio
-  (`brew tap EvolutiveX/tap && brew
-  install --cask evolutivex-voice-interconnector`), que resuelve PATH y desinstalación
+  (`brew install --cask evolutivex/tap/evolutivex-voice-interconnector`), que
+  resuelve PATH y desinstalación
   (`--zap`) sin intervención manual, pero exige Homebrew, no provisiona los
   modelos y no quita la cuarentena: instala un binario sin notarizar, y
   Gatekeeper puede avisar en el primer arranque.
@@ -126,8 +126,8 @@ retorno, y es lo que permite que un job posterior del mismo pipeline
 **Prerrequisitos del canal de Homebrew.** El Cask de macOS depende de dos recursos
 de una sola vez, ya creados:
 
-- El repositorio tap `homebrew-evolutivex-voice-interconnector` (público), que aloja
-  `Casks/evolutivex-voice-interconnector.rb`.
+- El repositorio tap `EvolutiveX/homebrew-tap` (público), común a los productos de
+  la marca, que aloja `Casks/evolutivex-voice-interconnector.rb`.
 - El context de CircleCI `homebrew-tap`, con la variable `HOMEBREW_TAP_PAT` (un PAT
   fine-grained con permiso `Contents:RW` solo sobre el tap), que autoriza el push del
   Cask actualizado.
@@ -143,7 +143,7 @@ integración de `PATH` y la desinstalación (`brew uninstall --cask --zap`) las
 resuelve Homebrew; en cambio la plantilla del Cask no limpia la cuarentena ni
 instala un binario notarizado, así que Gatekeeper puede avisar en el primer
 arranque. Solo el modelo queda pendiente, porque el Cask no encadena la
-provisión —un hook de post-instalación congelaría `brew install` durante los 3,37 GB
+provisión —un hook de post-instalación congelaría `brew install` durante los 3,7 GB
 de la descarga, sin barra de progreso propia, sin timeout y sin estado reanudable—:
 sus `caveats` remiten a `setup` y a la licencia MPL-2.0.
 

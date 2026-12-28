@@ -18,7 +18,7 @@ Hoy cada voz exige un residente propio: `start_resident` (`crates/tts/src/lib.rs
 
 ### Por qué no se hace ahora
 
-- **No es un caso de uso recurrente.** La narración del plugin Agentic-System usa una sola voz activa, que el usuario elige en `/config` (`evolutivex-agentic-system.voice`) y cambia de forma ocasional, y `SessionStart` arranca el daemon con esa voz ya cargada. La pre-síntesis de anuncios (`presynth --voice <voz>`) se hace una vez por voz, en lote.
+- **No es un caso de uso recurrente.** La narración del plugin EvolutiveX Agentic System usa una sola voz activa, que el usuario elige en `/config` (`evolutivex-agentic-system.voice`) y cambia de forma ocasional, y `SessionStart` arranca el daemon con esa voz ya cargada. La pre-síntesis de anuncios (`presynth --voice <voz>`) se hace una vez por voz, en lote.
 - **El beneficio es pequeño.** Un cambio de voz cuesta lo que tarda el residente en estar listo: medido como el arranque del residente hasta que `/v1/health` responde (mediana de 6 lanzamientos con la voz `default` en el equipo de referencia, Ryzen 7 5825U, 8 núcleos y 16 hilos), 1,6 s.
 - **El coste es alto:** necesita una funcionalidad nueva del motor y, en Voice-InterConnector, cambiar el formato del almacén de voces en el disco del usuario y el ciclo de vida del residente.
 

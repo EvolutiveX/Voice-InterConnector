@@ -2,7 +2,7 @@
 
 > **Estado**: implementada
 
-> **Directiva de no retrocompatibilidad.** El proyecto es pre-1.0: sin alias, flags deprecados ni migraciones; las rutas pueden cambiar entre versiones.
+> **Directiva de no retrocompatibilidad.** Una versión mayor puede retirar o cambiar comandos, flags y rutas sin alias, flags deprecados ni migraciones. Dentro de una misma versión mayor no hay cambios incompatibles ([política de versionado](../RELEASING.md#política-de-versionado)).
 
 Este documento especifica cómo se **instala, actualiza, desinstala y limpia** `evolutivex-voice-interconnector` en el entorno del usuario final, y cómo se **prepara, actualiza y limpia** el entorno del desarrollador, con el mismo comportamiento en los cuatro targets de compilación. Fija la arquitectura y el contrato funcional del motor de ciclo de vida del proyecto.
 
@@ -230,7 +230,7 @@ Las rutas se resuelven con las convenciones de cada SO (XDG en Linux, `~/Library
 | Bloqueo de ciclo de vida | Exclusiva | `~/.local/opt/.evolutivex-voice-interconnector.lock` | Ídem | `%LOCALAPPDATA%\Programs\.evolutivex-voice-interconnector.lock` |
 | Compuerta de traspaso (hermana del bloqueo) | Exclusiva | `~/.local/opt/.evolutivex-voice-interconnector.gate` | Ídem | `%LOCALAPPDATA%\Programs\.evolutivex-voice-interconnector.gate` |
 | Caché HF elegida por el usuario (`HF_HUB_CACHE` o `HF_HOME`) | **Compartida** | La indicada | Ídem | Ídem |
-| Datos del sistema operativo (permisos, reglas del firewall, preferencias de audio) | Del sistema y del usuario: Voice-InterConnector no los borra | Sin firewall por aplicación ni permisos de micrófono; WirePlumber recuerda volúmenes por aplicación | Permiso de micrófono de la aplicación desde la que se ejecuta Voice-InterConnector (normalmente la terminal) y firewall de aplicaciones, si está activado | Permiso de micrófono, reglas del firewall de versiones anteriores a la 0.26.0 y preferencias de audio por aplicación |
+| Datos del sistema operativo (permisos, reglas del firewall, preferencias de audio) | Del sistema y del usuario: Voice-InterConnector no los borra | Sin firewall por aplicación ni permisos de micrófono; WirePlumber recuerda volúmenes por aplicación | Permiso de micrófono de la aplicación desde la que se ejecuta Voice-InterConnector (normalmente la terminal) y firewall de aplicaciones, si está activado | Permiso de micrófono y preferencias de audio por aplicación |
 
 **Reubicación.** Cada raíz admite una variable de entorno de reubicación. Además de permitir ubicaciones personalizadas, es lo que hace posibles las pruebas aisladas en CI, porque en Windows las Known Folders ignoran `LOCALAPPDATA`. Los valores efectivos se registran en el recibo, así que la actualización y la desinstalación operan sobre las mismas ubicaciones aunque la variable ya no esté definida.
 
@@ -293,7 +293,7 @@ El recibo `install-receipt.json` vive en el directorio de programa y se escribe 
 {
   "schema_version": 2,
   "app": "evolutivex-voice-interconnector",
-  "version": "0.24.0",
+  "version": "1.0.0",
   "target": "x86_64-unknown-linux-gnu",
   "channel": "script",
   "install_dir": "/home/ana/.local/opt/evolutivex-voice-interconnector",
@@ -467,8 +467,8 @@ Ejemplos: `curl -fsSL <url> | sh -s -- --no-setup` y `$env:EVOLUTIVEX_VOICE_INTE
 4. **Resumen y confirmación.** Ejemplo:
 
    ```text
-   Se instalará evolutivex-voice-interconnector 0.24.0 (x86_64-unknown-linux-gnu)
-     Programa:  ~/.local/opt/evolutivex-voice-interconnector   (reemplaza 0.23.1)
+   Se instalará evolutivex-voice-interconnector 1.1.0 (x86_64-unknown-linux-gnu)
+     Programa:  ~/.local/opt/evolutivex-voice-interconnector   (reemplaza 1.0.0)
      Comando:   ~/.local/bin/evolutivex-voice-interconnector
      PATH:      se añadirá ~/.local/bin en ~/.bash_profile y ~/.bashrc
      Modelos:   se descargarán unos 3,7 GB en ~/.cache/evolutivex-voice-interconnector/models
@@ -553,7 +553,7 @@ evolutivex-voice-interconnector self update [--check] [--version X.Y.Z] [--force
 4. **Comparar las versiones** semánticamente:
    - iguales → `already_up_to_date`, sin descargar nada (`--force` reinstala la misma versión);
    - objetivo menor → solo con `--version` explícito, y se trata como operación destructiva por la compatibilidad de datos.
-5. **`--check`**: informa la transición (`0.23.1 → 0.24.0`, o que ya se está en la última) y termina sin cambios. En JSON: `current`, `latest`, `update_available` y `channel`.
+5. **`--check`**: informa la transición (`1.0.0 → 1.1.0`, o que ya se está en la última) y termina sin cambios. En JSON: `current`, `latest`, `update_available` y `channel`.
 6. **Resumen y confirmación.**
 7. **Preparar el bundle nuevo**: descargar el archivo y `SHA256SUMS.txt` en un staging hermano del programa (`.evolutivex-voice-interconnector-staging-<token>-update-<versión>`), verificar el SHA-256 (y la firma, cuando exista, [§11](#11-seguridad)), extraer, y comprobar que el binario nuevo arranca y que `--version` coincide con la versión objetivo. Antes de escribir el archivo se comprueba que el volumen tenga libre el doble de la longitud anunciada: si no → `io_error` con el volumen y las dos cifras, y el staging se borra. Es una estimación, no una garantía de que quepa el contenido extraído. Una respuesta sin longitud declarada se rechaza con `network_error`.
 8. **Parar el daemon con el binario actual**, que conoce su propio protocolo y la ruta de su `daemon.pid`. Se anota si estaba en ejecución.
@@ -563,7 +563,7 @@ La variable interna `EVOLUTIVEX_VOICE_INTERCONNECTOR_HANDOVER_PARENT_PID` se pas
 10. **Limpiar**: borrar el staging. El aparcado que siga en uso (en Windows, lo retiene el ejecutable del `self update` que lanzó el traspaso) lo retira el propio `self install` **como unidad**: un único borrado diferido de la carpeta `.old-*` entera, que espera por identidad a que ese proceso termine y borra con reintentos acotados, de modo que no queda una carpeta vacía ni se lanza un limpiador por archivo, y el registro de un fallo queda junto al aparcado, donde la recuperación lo busca. Si no se pudo programar, o el borrado falla, la recuperación de la siguiente operación lo completa.
 
     El borrado tiene **un solo mecanismo de plataforma** (`evolutivex_voice_interconnector_lifecycle::removal::PathRemover`, que el binario implementa: `remove_dir_all` en Unix y el limpiador propio en Windows) y **dos políticas del motor con nombre**: `retire` para la basura del ciclo —el staging y el aparcado—, que borra ya, si no puede programa y si tampoco puede deja el artefacto al barrido, sin fallar nunca la operación; y `remove_program_dir` para el programa en uso ([§8.5](#85-self-uninstall)), que con el ejecutable dentro solo programa y, si no puede, falla. El limpiador recibe siempre la carpeta raíz de un artefacto propio, y la decisión es siempre del motor.
-11. **Resultado**: `0.23.1 → 0.24.0`. Si el daemon estaba activo, el resumen indica cómo reiniciarlo.
+11. **Resultado**: `1.0.0 → 1.1.0`. Si el daemon estaba activo, el resumen indica cómo reiniciarlo.
 
 **Garantías.** Un fallo antes del traspaso deja todo intacto. Un fallo durante el traspaso se revierte con la transacción del `self install` nuevo. Una interrupción en cualquier punto se recupera en la siguiente operación de ciclo de vida.
 

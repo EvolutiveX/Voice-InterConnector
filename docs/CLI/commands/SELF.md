@@ -256,9 +256,9 @@ Salidas reales del binario. Las duraciones y los tamaños son orientativos. La c
 **`self install --yes --no-modify-path`** (instalación nueva, en la terminal):
 
 ```
-Instalación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
+Instalación de evolutivex-voice-interconnector 1.0.0 · sin modificar el PATH
 
-Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+Se instalará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
   Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
@@ -266,7 +266,7 @@ Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
   [1/2] ✓ Programa copiado             0,1 s · %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
   [2/2] ✓ Instalación registrada       0,0 s
 ──────────────────────────────────────────────────
-✓ evolutivex-voice-interconnector 0.47.0 instalado en 0,1 s
+✓ evolutivex-voice-interconnector 1.0.0 instalado en 0,1 s
 ```
 
 **Con `--json`** (stdout):
@@ -277,7 +277,7 @@ Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
   "context": {
     "mode": "install",
     "modify_path": false,
-    "version": "0.47.0"
+    "version": "1.0.0"
   },
   "install_dir": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
   "models": "already_provisioned",
@@ -300,7 +300,7 @@ Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
   ],
   "status": "installed",
   "total_ms": 100,
-  "version": "0.47.0",
+  "version": "1.0.0",
   "warnings": []
 }
 ```
@@ -308,14 +308,14 @@ Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
 **Reparación** (`self install --yes --no-modify-path` desde el ejecutable instalado). No copia archivos y su única etapa no escribe línea propia:
 
 ```
-Reparación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
+Reparación de evolutivex-voice-interconnector 1.0.0 · sin modificar el PATH
 
-Se reparará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+Se reparará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector   (reparación: no se copian archivos)
   Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
   Modelos:   ya están provisionados en %LOCALAPPDATA%\evolutivex-voice-interconnector\cache\models
-✓ evolutivex-voice-interconnector 0.47.0 reparado en 0,0 s
+✓ evolutivex-voice-interconnector 1.0.0 reparado en 0,0 s
 ```
 
 **Instalación con la provisión fallida** (`--json self install --yes --no-modify-path`, sin red; sale con 11). El programa queda instalado y el envelope sale por veredicto, sin objeto `error`:
@@ -326,7 +326,7 @@ Se reparará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
   "context": {
     "mode": "install",
     "modify_path": false,
-    "version": "0.47.0"
+    "version": "1.0.0"
   },
   "install_dir": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
   "models": "failed",
@@ -361,7 +361,7 @@ Se reparará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
   ],
   "status": "installed",
   "total_ms": 15587,
-  "version": "0.47.0",
+  "version": "1.0.0",
   "warnings": []
 }
 ```
@@ -369,9 +369,9 @@ Se reparará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
 y stderr, igual con y sin `--json`:
 
 ```
-Instalación de evolutivex-voice-interconnector 0.47.0 · sin modificar el PATH
+Instalación de evolutivex-voice-interconnector 1.0.0 · sin modificar el PATH
 
-Se instalará evolutivex-voice-interconnector 0.47.0 (x86_64-pc-windows-msvc)
+Se instalará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   Programa:  %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector
   Comando:   %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\evolutivex-voice-interconnector.exe
   PATH:      no se modifica (--no-modify-path); invoca el comando por su ruta completa.
@@ -392,8 +392,8 @@ Solución: Repite la descarga con `evolutivex-voice-interconnector setup`.
 **`self update --check`** (consulta: sin cabecera ni cierre):
 
 ```
-Versión instalada: 0.47.0
-Versión disponible: 0.47.0
+Versión instalada: 1.0.0
+Versión disponible: 1.0.0
 ```
 
 Con `--json`:
@@ -401,8 +401,8 @@ Con `--json`:
 ```json
 {
   "channel": "script",
-  "current": "0.47.0",
-  "latest": "0.47.0",
+  "current": "1.0.0",
+  "latest": "1.0.0",
   "reason": null,
   "schema_version": "7",
   "update_available": false
@@ -412,9 +412,9 @@ Con `--json`:
 **`self update --yes` con la versión ya al día**:
 
 ```
-Actualización desde la versión 0.47.0
+Actualización desde la versión 1.0.0
 
-✓ Ya tienes la última versión (0.47.0)
+✓ Ya tienes la última versión (1.0.0)
 ```
 
 **Simulación de `self uninstall`** (`self uninstall --dry-run`; el plan va por stdout):
@@ -428,7 +428,7 @@ Se desinstalará evolutivex-voice-interconnector, incluido el estado de usuario.
   datos de usuario: %LOCALAPPDATA%\evolutivex-voice-interconnector\data (0 B)
   carpeta vacía: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache
   programa: %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector (257,0 MB)
-  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v0.47.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
+  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v1.0.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
 ✓ Simulación completada · no se ha borrado nada
 ```
 
@@ -467,7 +467,7 @@ Se desinstalará evolutivex-voice-interconnector, incluido el estado de usuario.
   datos de usuario: %LOCALAPPDATA%\evolutivex-voice-interconnector\data (0 B)
   carpeta vacía: %LOCALAPPDATA%\evolutivex-voice-interconnector\cache
   programa: %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector (257,0 MB)
-  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v0.47.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
+  no se tocará: los datos que el sistema operativo guarda por su cuenta (permisos, reglas del firewall, preferencias de audio); cómo borrarlos: https://github.com/EvolutiveX/Voice-InterConnector/blob/v1.0.0/docs/CLI/commands/SELF.md#datos-del-sistema-operativo
   [1/4] ✓ Datos borrados          0,5 s
   [2/4] ✓ Quitado del PATH        0,0 s
   [3/4] ✓ Programa borrado        1,5 s

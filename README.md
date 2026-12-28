@@ -90,8 +90,7 @@ curl -fsSL https://github.com/EvolutiveX/Voice-InterConnector/releases/latest/do
 Como alternativa, con Homebrew:
 
 ```bash
-brew tap EvolutiveX/tap
-brew install --cask evolutivex-voice-interconnector
+brew install --cask evolutivex/tap/evolutivex-voice-interconnector
 evolutivex-voice-interconnector setup
 ```
 

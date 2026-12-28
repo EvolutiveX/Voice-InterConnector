@@ -33,16 +33,18 @@ la integridad se verifica cotejando los checksums SHA-256.
 
 ### Configuración única
 
-- **Context `github-release`** en CircleCI (Organization Settings → Contexts).
-  Contiene la variable `GH_TOKEN`, un PAT fine-grained con permiso
-  `contents: write` sobre el repo. Lo usan solo `publish-release` y
-  `publish-metadata`.
-- **Context `homebrew-tap`** en CircleCI. Contiene la variable
-  `HOMEBREW_TAP_PAT`, un PAT fine-grained con permiso `Contents:RW` solo sobre el
-  repositorio tap público `homebrew-evolutivex-voice-interconnector`. Lo usa solo
-  `publish-metadata`, que en cada release crea o reescribe
-  `Casks/evolutivex-voice-interconnector.rb` en el tap. El diseño del canal está en
-  [docs/DISTRIBUTION.md](DISTRIBUTION.md).
+Los contexts pertenecen a la organización `EvolutiveX` de CircleCI (Organization
+Settings → Contexts), que comparten todos sus productos.
+
+- **Context `github-release`.** Contiene la variable `GH_TOKEN`, un PAT
+  fine-grained con permiso `contents: write` sobre los repositorios de la
+  organización que publican releases: este y `Voice-Engine-releases`, el del motor
+  de voz. Aquí lo usan solo `publish-release` y `publish-metadata`.
+- **Context `homebrew-tap`.** Contiene la variable `HOMEBREW_TAP_PAT`, un PAT
+  fine-grained con permiso `Contents:RW` solo sobre el repositorio público
+  `EvolutiveX/homebrew-tap`. Lo usa solo `publish-metadata`, que en cada release
+  crea o reescribe `Casks/evolutivex-voice-interconnector.rb` en el tap. El diseño
+  del canal está en [docs/DISTRIBUTION.md](DISTRIBUTION.md).
 
 ### Antes de cada corte
 
@@ -212,25 +214,27 @@ y que las verificaciones independientes confirmen todos los recursos.
 
 ## Política de versionado
 
-El proyecto sigue [Versionado Semántico](https://semver.org/lang/es/). Mientras la
-versión mayor sea 0, lo que el integrador necesita saber de cada versión es esto:
+El proyecto sigue [Versionado Semántico](https://semver.org/lang/es/). Lo que el
+integrador necesita saber de cada versión `X.Y.Z` es esto:
 
-- **Sube el menor (`0.X.0`) con todo cambio incompatible.** Es incompatible
-  retirar o renombrar una clave del `--json`, un flag, un comando o un `reason`;
-  cambiar el significado de una clave; y cambiar el código de salida o el
-  `reason` de una situación que ya existía. Cada uno se anuncia en la subsección
-  «Cambios incompatibles» de la sección de esa versión del CHANGELOG.
-- **Sube el parche (`0.X.Y`) con todo cambio compatible.** Son compatibles las
-  correcciones y los añadidos: una clave nueva, un flag nuevo, un comando nuevo o
-  un `reason` nuevo con su código. Un consumidor que ignora lo que no conoce no
-  se entera.
+- **Sube la mayor (`X`) con todo cambio incompatible.** Es incompatible
+  retirar o renombrar una clave del `--json`, un flag, un comando, una variable de
+  entorno o un `reason`; cambiar el significado de una clave; y cambiar el código
+  de salida o el `reason` de una situación que ya existía. Cada uno se anuncia en
+  la subsección «Cambios incompatibles» de la sección de esa versión del
+  CHANGELOG.
+- **Sube la menor (`Y`) con todo añadido compatible:** una clave nueva, un flag
+  nuevo, un comando nuevo o un `reason` nuevo con su código. Un consumidor que
+  ignora lo que no conoce no se entera.
+- **Sube el parche (`Z`) con las correcciones** que no añaden nada a la interfaz
+  ni la hacen incompatible.
 - **`schema_version` y la versión del paquete son contratos distintos.** Cada
   esquema (`CLI_SCHEMA_VERSION` y `DAEMON_SCHEMA_VERSION`, en
   `crates/core/src/json_emitter.rs`) solo sube cuando cambia la forma del
   JSON que describe, con el criterio de las reglas de compatibilidad de
   [`docs/CLI/CONTRACT.md`](CLI/CONTRACT.md). Un cambio incompatible que no toca la
-  forma del JSON, como el código de salida de una situación existente, sube el
-  menor del paquete y deja el esquema como está.
+  forma del JSON, como el código de salida de una situación existente, sube la
+  mayor del paquete y deja el esquema como está.
 - **Cada cambio incompatible nombra su efecto en el integrador.** La entrada de
   «Cambios incompatibles» dice qué observaba antes, qué observa ahora y, cuando
   existe, qué debe cambiar el consumidor.
