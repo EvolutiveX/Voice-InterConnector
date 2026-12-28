@@ -13,7 +13,7 @@ publish = false
 
 [dependencies]
 anyhow = "1.0"
-avi-term = { path = "../avi-term" }
+avi-term = { path = "../term" }
 cpal = { version = "0.18", features = ["realtime"] }
 hound = "3.5"
 rubato = "0.16"

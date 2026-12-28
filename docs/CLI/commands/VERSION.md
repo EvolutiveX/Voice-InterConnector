@@ -74,10 +74,10 @@ const APP_NAME: &str = "ai-voice-interconnector";
 
 ## Contrato `--json`
 
-`emit_raw_json` (`crates/avi-core/src/json_emitter.rs`) serializa el
+`emit_raw_json` (`crates/core/src/json_emitter.rs`) serializa el
 `Value` e inyecta `schema_version` vía `with_schema_version`
-(`crates/avi-core/src/json_emitter.rs`), que usa
-`CLI_SCHEMA_VERSION = "7"` (`crates/avi-core/src/json_emitter.rs`). Salida real:
+(`crates/core/src/json_emitter.rs`), que usa
+`CLI_SCHEMA_VERSION = "7"` (`crates/core/src/json_emitter.rs`). Salida real:
 
 ```json
 {
@@ -92,7 +92,7 @@ Fixture verificado por test: `tests/golden/cli_version.json`.
 ## Códigos de salida
 
 `version` solo tiene camino de éxito: `ExitCode::Ok = 0`
-(`ExitCode::Ok`, `crates/avi-core/src/exit_codes.rs`). No existe ningún
+(`ExitCode::Ok`, `crates/core/src/exit_codes.rs`). No existe ningún
 `CliError` que este handler pueda producir:
 
 - `APP_NAME`/`VERSION` son literales, no pueden fallar.

@@ -2387,8 +2387,8 @@ mod tests {
         let engine = Qwen3TtsEngine::new(None).expect("motor de prueba");
         // `default` es la voz de fábrica, un `.qvoice` real: es la única forma
         // de tener una voz que el motor cargue.
-        let qvoice = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../avi-store/assets/default/reference.qvoice");
+        let qvoice =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../store/assets/default/reference.qvoice");
         let profile = VoiceProfile {
             name: "default".to_string(),
             reference: Some(test_reference(

@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const webDir = dirname(fileURLToPath(import.meta.url));
 const cleanAudio = resolve(
   webDir,
-  "../crates/avi-stt/tests/assets/corpus_synthesis_16k.wav",
+  "../crates/stt/tests/assets/corpus_synthesis_16k.wav",
 );
 if (!existsSync(cleanAudio)) {
   throw new Error(`Falta el audio sintético de la E2E: ${cleanAudio}`);

@@ -171,21 +171,68 @@ fn closure(declared: &BTreeMap<String, Vec<String>>, seeds: BTreeSet<String>) ->
     reachable
 }
 
+/// Crate del workspace: su carpeta y los features que declara.
+struct WorkspaceCrate {
+    dir: PathBuf,
+    features: BTreeMap<String, Vec<String>>,
+}
+
+/// Crates de `crates/` por el nombre de su paquete, que es el que usan las
+/// parejas `crate/feature`; la carpeta puede llamarse de otra forma.
+fn workspace_crates(base: &Path) -> Result<BTreeMap<String, WorkspaceCrate>> {
+    let crates = base.join(CRATES_DIR);
+    let entries = crates
+        .read_dir()
+        .map_err(|e| anyhow::anyhow!("no se pudo leer {}: {e}", crates.display()))?;
+    let mut found = BTreeMap::new();
+    for entry in entries {
+        let dir = entry
+            .map_err(|e| {
+                anyhow::anyhow!("no se pudo leer una entrada de {}: {e}", crates.display())
+            })?
+            .path();
+        let path = dir.join(MANIFEST);
+        if !path.is_file() {
+            continue;
+        }
+        let manifest = read_manifest(&path)?;
+        let Some(name) = package_name(&manifest) else {
+            bail!("{} no declara el nombre del paquete", path.display());
+        };
+        let features = feature_table(&manifest);
+        found.insert(name, WorkspaceCrate { dir, features });
+    }
+    Ok(found)
+}
+
+/// Nombre que declara la sección `[package]` de un manifiesto.
+fn package_name(manifest: &str) -> Option<String> {
+    manifest
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[package]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .find_map(|line| {
+            let (key, value) = line.split_once('=')?;
+            (key.trim() == "name").then(|| unquote(value))
+        })
+}
+
 /// Comprueba que cada pareja alcanzable apunte a un feature que el crate
 /// correspondiente declara de verdad. Una pareja hacia un crate que no está en el
 /// workspace se ignora: el validador solo gobierna los suyos.
 fn verify_reachable_are_declared(base: &Path, reachable: &BTreeSet<String>) -> Result<()> {
+    let crates = workspace_crates(base)?;
     let mut errors = Vec::new();
     for pair in reachable {
         let Some((krate, feature)) = pair.split_once('/') else {
             continue;
         };
-        let manifest = base.join(CRATES_DIR).join(krate).join(MANIFEST);
-        if !manifest.is_file() {
+        let Some(found) = crates.get(krate) else {
             continue;
-        }
-        let declared = feature_table(&read_manifest(&manifest)?);
-        if !declared.contains_key(feature) {
+        };
+        if !found.features.contains_key(feature) {
             errors.push(format!(
                 "el paquete raíz pide {pair} pero el crate {krate} no declara ese feature"
             ));
@@ -200,28 +247,12 @@ fn verify_reachable_are_declared(base: &Path, reachable: &BTreeSet<String>) -> R
 /// pero la pieza nunca llega a existir en el producto que se distribuye.
 fn verify_used_features_reachable(base: &Path, reachable: &BTreeSet<String>) -> Result<()> {
     let mut errors = Vec::new();
-    let crates = base.join(CRATES_DIR);
-    let entries = crates
-        .read_dir()
-        .map_err(|e| anyhow::anyhow!("no se pudo leer {}: {e}", crates.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|e| {
-            anyhow::anyhow!("no se pudo leer una entrada de {}: {e}", crates.display())
-        })?;
-        if !entry.path().is_dir() {
+    for (krate, found) in workspace_crates(base)? {
+        if found.features.is_empty() {
             continue;
         }
-        let krate = entry.file_name().to_string_lossy().to_string();
-        let manifest = entry.path().join(MANIFEST);
-        if !manifest.is_file() {
-            continue;
-        }
-        let declared = feature_table(&read_manifest(&manifest)?);
-        if declared.is_empty() {
-            continue;
-        }
-        for feature in gated_features(&entry.path().join(SRC_DIR))? {
-            if !declared.contains_key(&feature) {
+        for feature in gated_features(&found.dir.join(SRC_DIR))? {
+            if !found.features.contains_key(&feature) {
                 continue;
             }
             let pair = format!("{krate}/{feature}");
@@ -331,6 +362,44 @@ mod tests {
             vec!["dep:avi-translation".to_string()],
         );
         assert!(closure(&table, BTreeSet::new()).is_empty());
+    }
+
+    /// Escribe un workspace con un crate cuya carpeta no se llama como su paquete.
+    fn workspace_with_renamed_crate(features: &str, source: &str) -> tempfile::TempDir {
+        let base = tempfile::tempdir().expect("carpeta temporal");
+        let krate = base.path().join(CRATES_DIR).join("audio");
+        std::fs::create_dir_all(krate.join(SRC_DIR)).expect("carpeta del crate");
+        std::fs::write(
+            krate.join(MANIFEST),
+            format!("[package]\nname = \"product-audio\"\n\n[features]\n{features}"),
+        )
+        .expect("manifiesto del crate");
+        std::fs::write(krate.join(SRC_DIR).join("lib.rs"), source).expect("código del crate");
+        base
+    }
+
+    /// El crate se identifica por el nombre de su paquete, no por el de su carpeta: un
+    /// feature que se usa y que el paquete raíz activa por ese nombre es alcanzable.
+    #[test]
+    fn used_feature_is_matched_by_package_name() {
+        let base = workspace_with_renamed_crate(
+            "native = []\n",
+            "#[cfg(feature = \"native\")]\nfn gated() {}\n",
+        );
+        let reachable = BTreeSet::from(["product-audio/native".to_string()]);
+        assert!(verify_used_features_reachable(base.path(), &reachable).is_ok());
+        assert!(verify_used_features_reachable(base.path(), &BTreeSet::new()).is_err());
+    }
+
+    /// Pedir un feature que el crate no declara es un error aunque su carpeta no se llame
+    /// como el paquete.
+    #[test]
+    fn undeclared_feature_is_reported_by_package_name() {
+        let base = workspace_with_renamed_crate("native = []\n", "");
+        let declared = BTreeSet::from(["product-audio/native".to_string()]);
+        let missing = BTreeSet::from(["product-audio/absent".to_string()]);
+        assert!(verify_reachable_are_declared(base.path(), &declared).is_ok());
+        assert!(verify_reachable_are_declared(base.path(), &missing).is_err());
     }
 
     /// La tabla se lee sin arrastrar la sección vecina: una clave repetida fuera

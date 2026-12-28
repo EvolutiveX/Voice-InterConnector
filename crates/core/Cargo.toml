@@ -17,7 +17,7 @@ anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 num_cpus = "1"
-avi-term = { path = "../avi-term" }
+avi-term = { path = "../term" }
 
 [features]
 # Expone la distancia entre palabras con la que las pruebas de los motores miden
@@ -27,4 +27,4 @@ test-support = []
 [dev-dependencies]
 # Solo para los tests: expone la guarda que serializa las pruebas que comparten
 # el registro de ejecución.
-avi-term = { path = "../avi-term", features = ["test-support"] }
+avi-term = { path = "../term", features = ["test-support"] }

@@ -582,7 +582,7 @@ async fn synthesize_emits_contract_ndjson_stream() {
 #[ignore = "requiere Parakeet"]
 async fn transcribe_long_audio_transcribes_in_one_pass() {
     let state = resource_state();
-    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../avi-stt/tests/assets");
+    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../stt/tests/assets");
     let corpus = [
         "corpus_synthesis_16k.wav",
         "corpus_watermark_16k.wav",
@@ -647,7 +647,7 @@ async fn transcribe_audio_over_default_body_limit_is_accepted() {
     let state = resource_state();
     let sample = avi_audio::load_wav_48k_mono_pcm(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../avi-stt/tests/assets/parakeet_sample_16k.wav"),
+            .join("../stt/tests/assets/parakeet_sample_16k.wav"),
     )
     .expect("el WAV de muestra debe cargarse");
     let target_samples = 80 * 48_000;
@@ -692,7 +692,7 @@ async fn transcribe_emits_started_denoise_transcribe_result_in_order() {
     let state = resource_state();
     let pcm = avi_audio::load_wav_48k_mono_pcm(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../avi-stt/tests/assets/parakeet_sample_16k.wav"),
+            .join("../stt/tests/assets/parakeet_sample_16k.wav"),
     )
     .expect("el WAV de muestra debe cargarse");
     let audio_bytes: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
@@ -1157,7 +1157,7 @@ async fn voices_clone_daemon_precomputed_true() {
     let _engine = engine_exclusive().await;
     require_clone_binary();
     let wav = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../avi-stt/tests/assets/parakeet_sample_16k.wav");
+        .join("../stt/tests/assets/parakeet_sample_16k.wav");
     let audio_bytes = std::fs::read(&wav).expect("el WAV de muestra debe leerse");
     let name = format!("clone_warm_{}", std::process::id());
     // Voz previa con una locución grabada con su contenido.
@@ -2176,7 +2176,7 @@ async fn dub_emits_transcript_and_translation_in_order() {
     state.tts_engine.binary_path = Some(missing.clone());
     state.tts_engine.base_model_dir = Some(missing);
     prepare_shared_env();
-    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../avi-stt/tests/assets");
+    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../stt/tests/assets");
     let pcm = avi_audio::load_wav_48k_mono_pcm(assets.join("corpus_responses_16k.wav"))
         .expect("el WAV corpus debe cargarse");
     let audio: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
@@ -2321,7 +2321,7 @@ async fn dub_disconnect_cancels_the_engine_work() {
     let _engine = engine_exclusive().await;
     require_clone_binary();
     require_base_model();
-    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../avi-stt/tests/assets");
+    let assets = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../stt/tests/assets");
     let pcm = avi_audio::load_wav_48k_mono_pcm(assets.join("corpus_responses_16k.wav"))
         .expect("el WAV corpus debe cargarse");
     let audio: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();

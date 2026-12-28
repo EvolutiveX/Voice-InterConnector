@@ -282,7 +282,7 @@ function cpuTimes() {
 
 const control = process.argv.includes("--control");
 const synthetic = process.argv.includes("--synthetic");
-const sample = fileURLToPath(new URL("../../crates/avi-stt/tests/assets/corpus_synthesis_16k.wav", import.meta.url));
+const sample = fileURLToPath(new URL("../../crates/stt/tests/assets/corpus_synthesis_16k.wav", import.meta.url));
 const browser = await chromium.launch({
   channel: "chrome", headless: control || synthetic,
   args: synthetic ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",

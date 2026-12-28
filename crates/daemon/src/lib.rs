@@ -4473,11 +4473,11 @@ mod tests {
             include_str!("app/api.rs"),
             include_str!("app/session_channel.rs"),
             include_str!("app/video_channel.rs"),
-            include_str!("../../avi-session/src/lib.rs"),
-            include_str!("../../avi-session/src/segmenter.rs"),
-            include_str!("../../avi-session/src/events.rs"),
-            include_str!("../../avi-session/src/pipeline.rs"),
-            include_str!("../../avi-session/src/live.rs"),
+            include_str!("../../session/src/lib.rs"),
+            include_str!("../../session/src/segmenter.rs"),
+            include_str!("../../session/src/events.rs"),
+            include_str!("../../session/src/pipeline.rs"),
+            include_str!("../../session/src/live.rs"),
         ] {
             for line in source.lines() {
                 let Some((_, rest)) = line.split_once("\"message\":") else {
@@ -4508,11 +4508,11 @@ mod tests {
             include_str!("app/api.rs"),
             include_str!("app/session_channel.rs"),
             include_str!("app/video_channel.rs"),
-            include_str!("../../avi-session/src/lib.rs"),
-            include_str!("../../avi-session/src/segmenter.rs"),
-            include_str!("../../avi-session/src/events.rs"),
-            include_str!("../../avi-session/src/pipeline.rs"),
-            include_str!("../../avi-session/src/live.rs"),
+            include_str!("../../session/src/lib.rs"),
+            include_str!("../../session/src/segmenter.rs"),
+            include_str!("../../session/src/events.rs"),
+            include_str!("../../session/src/pipeline.rs"),
+            include_str!("../../session/src/live.rs"),
         ] {
             let production = source
                 .split("#[cfg(test)]")

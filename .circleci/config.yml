@@ -1927,7 +1927,7 @@ jobs:
             echo "[STEP] Instalar dependencias de sistema - FIN"
       # NOTA: sin libomp — con --features full este build sí compila ct2rs, que
       # usa OPENMP_RUNTIME=NONE en macOS (features por target en
-      # avi-translation/Cargo.toml): Apple clang no trae libomp y
+      # translation/Cargo.toml): Apple clang no trae libomp y
       # find_package(OpenMP REQUIRED) fallaba (#2/#4).
       - cargo_restore_caches:
           os: macos

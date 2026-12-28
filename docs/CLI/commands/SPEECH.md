@@ -70,7 +70,7 @@ ai-voice-interconnector speech list [--voice <nombre>]
 ```
 
 Lista los audios sintetizados persistidos en `SpeechStore`
-(`crates/avi-store`), local-only (brazo `List` de `SpeechCommands`).
+(`crates/store`), local-only (brazo `List` de `SpeechCommands`).
 
 | Flag | Tipo | Default | Descripción |
 |---|---|---|---|
@@ -160,14 +160,14 @@ Validaciones puras antes de despachar:
  p. ej. en un pipe o en CI): exit 2 `usage_error` ("`--mic` necesita
  `--duration` cuando no hay una terminal.").
 - `--mic` sin `--duration` **con TTY**: graba en modo **push-to-talk**
- (`crates/avi-audio`, primitiva de captura hasta Enter): al iniciar la
+ (`crates/audio`, primitiva de captura hasta Enter): al iniciar la
  grabación muestra por stderr la fila `● Grabando…  <t> · máximo m:ss · <medidor>
  · Enter para detener` (con el `●` en rojo; sin terminal, escribe una sola vez
  `● Grabando… · máximo m:ss`; nunca espera en silencio) y
  captura hasta que el usuario presiona Enter. Si el tramo más fuerte de la
  grabación no supera −43 dBFS, avisa que no se detectó voz y continúa. Hay un techo de seguridad
  configurable con la variable de entorno `AVI_PUSH_TO_TALK_MAX_SECS`
- (el default es el de [`push_to_talk_max_secs`](../../../crates/avi-audio/src/lib.rs) si no está definida): al alcanzarlo, detiene la grabación,
+ (el default es el de [`push_to_talk_max_secs`](../../../crates/audio/src/lib.rs) si no está definida): al alcanzarlo, detiene la grabación,
  avisa por stderr y devuelve lo grabado hasta ese punto con exit **0** (no es
  un error). Una variable definida que no sea un entero de segundos sin signo
  sale con exit 2 `usage_error` y un mensaje que la nombra. Si falla la lectura
@@ -175,7 +175,7 @@ Validaciones puras antes de despachar:
  fallos transitorios del motor no se registran en stderr y la captura continúa.
  panic por `duration` ausente: el modo push-to-talk cubre ese caso.
 - Duración del audio: el audio de entrada dura como máximo `MAX_TRANSCRIBE_AUDIO_SECS`
- ([`limits.rs`](../../../crates/avi-core/src/limits.rs)), igual en la
+ ([`limits.rs`](../../../crates/core/src/limits.rs)), igual en la
  vía local y en la del daemon. Un WAV que lo supera sale con exit 2
  `audio_too_long`; la duración se mide por la cabecera del WAV y luego por el
  PCM decodificado, y solo se admiten WAV. Con `--mic`, un `--duration` mayor
@@ -195,7 +195,7 @@ Despacho:
  exit 4 `model_missing` antes de instanciar nada); si el binario se compiló
  sin el feature `native-stt`, exit 1 `stt_unsupported`; si el feature está
  activo, limpia el audio (exit 4 `model_missing` si falta el modelo de
- limpieza), instancia `ParakeetEngine` (`crates/avi-stt/src/lib.rs`) y transcribe
+ limpieza), instancia `ParakeetEngine` (`crates/stt/src/lib.rs`) y transcribe
  con `avi_core::engine::transcribe_speech`, la misma función que usa el daemon;
  `--word-timestamps` solo decide si `words` se serializa.
 
@@ -312,7 +312,7 @@ el residente está listo. Nunca cierran la síntesis como hecha. Sin terminal so
 escribe el anuncio inicial de la etapa y sus latidos de 10 s.
 
 **Persistencia.** Todo audio sintetizado se guarda con `avi_store::persist_locution`
-(`crates/avi-store/src/lib.rs`), la única forma de escribir en `SpeechStore`, en
+(`crates/store/src/lib.rs`), la única forma de escribir en `SpeechStore`, en
 las dos rutas, con y sin `--play`. La CLI resuelve la identidad de la voz
 (`VoiceStore::resolve`: la ruta del `reference.qvoice` y su huella sha256) antes
 de sintetizar, y `persist_locution` la comprueba justo
@@ -371,7 +371,7 @@ ai-voice-interconnector speech say --text <texto> [--voice <nombre>] [--source-l
 Sintetiza y reproduce a la vez, en streaming, sin persistir en `SpeechStore` (no tiene `--label`): la voz empieza a sonar en cuanto hay audio suficiente, sin esperar a que termine la síntesis.
 El texto debe tener alguna letra o cifra y hasta 1000 caracteres Unicode (exit 2
 `empty_text` / `text_too_long`, validado antes de cualquier despacho). La
-síntesis directa se acota al presupuesto `synthesis_budget` ([`limits.rs`](../../../crates/avi-core/src/limits.rs)); al vencer, exit 1
+síntesis directa se acota al presupuesto `synthesis_budget` ([`limits.rs`](../../../crates/core/src/limits.rs)); al vencer, exit 1
 `synthesis_timeout`. Mismas reglas de `--source-language`/`--target-language`/`--temperature` que
 `synthesize`. No escribe ningún archivo: reproduce el audio según llega con
 `AudioService::stream_player`, que espera 300 ms de audio en cola antes de sonar y,
@@ -466,7 +466,7 @@ Validaciones puras (en este orden):
  al vencer). No hay panic por `duration` ausente en este caso.
 3. Si `--audio` apunta a un archivo inexistente: exit 3 `audio_not_found`.
 4. Duración del audio: el audio de entrada dura como máximo `MAX_DUB_AUDIO_SECS`
- ([`limits.rs`](../../../crates/avi-core/src/limits.rs)). Un WAV que
+ ([`limits.rs`](../../../crates/core/src/limits.rs)). Un WAV que
  lo supera, o un `--duration` mayor, sale con exit 2 `audio_too_long`;
  el push-to-talk se corta a ese máximo (además del techo
  `AVI_PUSH_TO_TALK_MAX_SECS`). La duración del `--audio` se mide por la
@@ -488,7 +488,7 @@ salen sin ella y los de recursos y de trabajo con ella.
 Despacho: si aplica, `dub_via_daemon` hace `POST /dub`
 consumiendo el stream NDJSON con un timeout de inactividad entre latidos
 (`STREAM_INACTIVITY_TIMEOUT`) y un deadline total failsafe
-(`STREAM_TOTAL_DEADLINE`, el techo `REQUEST_FAILSAFE` de [`limits.rs`](../../../crates/avi-core/src/limits.rs)).
+(`STREAM_TOTAL_DEADLINE`, el techo `REQUEST_FAILSAFE` de [`limits.rs`](../../../crates/core/src/limits.rs)).
 Todo error de la ruta (404 incluido) se traduce por su `reason` con la tabla
 única, sin degradar a otra vía: 404 `voice_not_found` sale con exit 3 y 404
 `model_missing` con exit 4. Un 404 sin `reason` ni `error` sale con exit 1
@@ -522,9 +522,9 @@ plano; la cancelación del trabajo en el motor solo aplica a la síntesis).
 El daemon limpia primero el audio recibido en `spawn_blocking` (latidos `"denoise"`), con una sesión propia del modelo por petición, así que dos peticiones no se esperan entre sí. La CLI lo muestra como la etapa `denoising` (`Eliminando el ruido…` y, al terminar, `Ruido eliminado`), igual que en la ruta directa, donde limpia el propio proceso. Después, para cada petición:
 1. Transcribe en `spawn_blocking` con el motor STT residente del estado de inferencia (fase `"transcribe"`) y, al terminar, emite `{"event":"transcript","text":"<transcripción>"}`.
 2. Si `source != target`, traduce en `spawn_blocking` con el motor CT2 residente del par; nunca carga modelos bajo demanda (latidos `"translate"`, con la misma segmentación de oraciones y párrafos, por lotes, que la ruta directa) y, al terminar, emite `{"event":"translation","text":"<texto traducido>"}`.
-3. Sintetiza bajo `state.synthesis_lock` (reloj de trabajo propio arrancado tras adquirir el lock) con `GenerationOptions::with_temperature` sobre `spawn_blocking`. Al entrar en la fase emite de inmediato un `progress` con la etapa real: `synthesis` si consigue el lock al instante; si no, `warming` (el daemon aún calienta el motor) o `queued` (otra síntesis retiene el lock) con latidos de esa etapa, y `progress{synthesis}` al obtenerlo. Si el motor debe arrancar un residente (primer uso, cambio de voz o residente degradado), emite `progress{loading_voice}` y los latidos pasan a esa etapa hasta que el residente está sano, momento en que vuelve `progress{synthesis}`; los latidos usan siempre la etapa vigente. El plazo es el presupuesto `synthesis_budget` ([`limits.rs`](../../../crates/avi-core/src/limits.rs)) del texto traducido, más un margen interno; si vence, emite evento `error` con `synthesis_timeout` y cancela el trabajo en el motor TTS residente, que queda caliente para la siguiente petición. Si el cliente se desconecta durante la síntesis, el trabajo se cancela igual.
+3. Sintetiza bajo `state.synthesis_lock` (reloj de trabajo propio arrancado tras adquirir el lock) con `GenerationOptions::with_temperature` sobre `spawn_blocking`. Al entrar en la fase emite de inmediato un `progress` con la etapa real: `synthesis` si consigue el lock al instante; si no, `warming` (el daemon aún calienta el motor) o `queued` (otra síntesis retiene el lock) con latidos de esa etapa, y `progress{synthesis}` al obtenerlo. Si el motor debe arrancar un residente (primer uso, cambio de voz o residente degradado), emite `progress{loading_voice}` y los latidos pasan a esa etapa hasta que el residente está sano, momento en que vuelve `progress{synthesis}`; los latidos usan siempre la etapa vigente. El plazo es el presupuesto `synthesis_budget` ([`limits.rs`](../../../crates/core/src/limits.rs)) del texto traducido, más un margen interno; si vence, emite evento `error` con `synthesis_timeout` y cancela el trabajo en el motor TTS residente, que queda caliente para la siguiente petición. Si el cliente se desconecta durante la síntesis, el trabajo se cancela igual.
 
-Antes del stream, un audio que supera `MAX_DUB_AUDIO_SECS` se rechaza con HTTP 400 `audio_too_long`; un texto traducido que supera `MAX_TEXT_LENGTH` ([`limits.rs`](../../../crates/avi-core/src/limits.rs)) emite un evento `error` `text_too_long`.
+Antes del stream, un audio que supera `MAX_DUB_AUDIO_SECS` se rechaza con HTTP 400 `audio_too_long`; un texto traducido que supera `MAX_TEXT_LENGTH` ([`limits.rs`](../../../crates/core/src/limits.rs)) emite un evento `error` `text_too_long`.
 
 Los eventos `transcript` y `translation` llevan exactamente las claves `event`, `text` y `schema_version`; `text` es contenido del usuario, no texto de interfaz. Salen antes del primer `audio`, de modo que el cliente muestra `Transcripción: …` y `Traducción: …` antes de que suene el doblaje. Son eventos aditivos: no cambian la versión del esquema del daemon y un cliente que no los conozca los ignora.
 
@@ -641,7 +641,7 @@ pregunta no se hace y el comando sale con `speech_not_found`. Al borrar, cierra 
 Conjunto cerrado `{es, en}` en todos los flags de idioma (`value_parser`
 de `clap`). Los únicos pares de
 traducción provisionados por `setup` son `es-en` y `en-es`
-(`crates/avi-shared/src/paths.rs`, `MODEL_REVISIONS`).
+(`crates/shared/src/paths.rs`, `MODEL_REVISIONS`).
 
 **Idioma de síntesis.** El idioma de destino (`--target-language`) es también el
 idioma que recibe el motor de síntesis, tanto en la CLI como en el daemon: el
@@ -684,8 +684,8 @@ Las esperas de la síntesis no son etapas propias, sino detalles de la fila de s
 | `usage_error` | 2 | `--skip-existing` con `--force` o con `--play`, falta `--audio`/`--mic`, `--audio` y `--mic` a la vez, `--duration` sin `--mic`, `--duration 0`, `--mic` sin `--duration` y sin TTY, `--temperature` fuera de rango, `--daemon` junto a `--no-daemon`, `--daemon`/`--no-daemon` en un subcomando que no los declara (`list`/`play`/`remove`) |
 | `empty_text` | 2 | El texto a sintetizar no tiene letras ni cifras |
 | `empty_transcript` | 2 | La transcripción (`transcribe`) o el doblaje (`dub`), directos o por el daemon, no reconocieron voz: la transcripción resultante está vacía |
-| `text_too_long` | 2 | El texto a sintetizar (o el traducido en `dub`) supera `MAX_TEXT_LENGTH` caracteres Unicode ([`limits.rs`](../../../crates/avi-core/src/limits.rs)) |
-| `audio_too_long` | 2 | El audio de `dub` supera `MAX_DUB_AUDIO_SECS`, o `--duration` lo supera; el de `transcribe` supera `MAX_TRANSCRIBE_AUDIO_SECS`, o `--duration` o `AVI_PUSH_TO_TALK_MAX_SECS` lo superan ([`limits.rs`](../../../crates/avi-core/src/limits.rs)) |
+| `text_too_long` | 2 | El texto a sintetizar (o el traducido en `dub`) supera `MAX_TEXT_LENGTH` caracteres Unicode ([`limits.rs`](../../../crates/core/src/limits.rs)) |
+| `audio_too_long` | 2 | El audio de `dub` supera `MAX_DUB_AUDIO_SECS`, o `--duration` lo supera; el de `transcribe` supera `MAX_TRANSCRIBE_AUDIO_SECS`, o `--duration` o `AVI_PUSH_TO_TALK_MAX_SECS` lo superan ([`limits.rs`](../../../crates/core/src/limits.rs)) |
 | `invalid_audio` | 2 | El audio no es un WAV decodificable, o está truncado (`--audio` de transcribe y dub); la referencia de `voice clone` no es un audio válido en un formato admitido (WAV, FLAC, MP3, Ogg Vorbis o M4A) |
 | `empty_audio` | 2 | La captura de micrófono (`--mic` de transcribe y dub) terminó sin ninguna muestra |
 | `invalid_voice_name` | 2 | El nombre de voz está vacío, tiene caracteres fuera de `[A-Za-z0-9._-]` o es `.` o `..` (todos los subcomandos que toman `--voice`) |
@@ -709,7 +709,7 @@ Las esperas de la síntesis no son etapas propias, sino detalles de la fila de s
 | `transcription_failed` | 10 | Fallo del motor Parakeet o de la captura no atribuible al entorno (la falta de micrófono o de backend sale con 3 y la captura vacía con 2; la lectura de un `--audio` ausente, corrupto o con error de E/S sale con 3, 2 y 1) |
 | `translation_failed` | 9 | Fallo del motor CT2 |
 | `synthesis_failed` / `playback_failed` | 1 | Fallo del motor Qwen3-TTS (incluida una entrega cortada a mitad) o de una reproducción no atribuible al entorno (la falta de salida o de backend sale con 3). Un fallo con la voz ya sonando corta la reproducción |
-| `synthesis_timeout` | 1 | La síntesis superó su presupuesto (`synthesis_budget`, [`limits.rs`](../../../crates/avi-core/src/limits.rs)) |
+| `synthesis_timeout` | 1 | La síntesis superó su presupuesto (`synthesis_budget`, [`limits.rs`](../../../crates/core/src/limits.rs)) |
 | `io_error` | 1 | Fallo de E/S al leer el WAV (`--audio` de transcribe y dub, referencia de `voice clone`) |
 
 ---

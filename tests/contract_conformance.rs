@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 /// Fuente única de los códigos de salida: el enum y su única traducción de `reason`.
-const EXIT_CODES_SOURCE: &str = "crates/avi-core/src/exit_codes.rs";
+const EXIT_CODES_SOURCE: &str = "crates/core/src/exit_codes.rs";
 
 /// Documentos que llevan una tabla de códigos de salida con su constante.
 const EXIT_CODE_TABLE_DOC: (&str, &str) = ("docs/CLI/README.md", "ExitCode::");
@@ -39,12 +39,12 @@ const STATUS_BY_COMMAND: [(&str, &[&str], &str); 20] = [
     (
         "setup",
         &["completed", "already_provisioned", "cancelled"],
-        "crates/avi-lifecycle/src/setup.rs",
+        "crates/lifecycle/src/setup.rs",
     ),
     (
         "self install",
         &["installed", "repaired", "cancelled"],
-        "crates/avi-lifecycle/src/install.rs",
+        "crates/lifecycle/src/install.rs",
     ),
     (
         "self update",
@@ -69,7 +69,7 @@ const STATUS_BY_COMMAND: [(&str, &[&str], &str); 20] = [
     (
         "cleanup",
         &["cleanup_complete", "planned", "cancelled"],
-        "crates/avi-lifecycle/src/cleanup.rs",
+        "crates/lifecycle/src/cleanup.rs",
     ),
     (
         "self uninstall",
@@ -80,7 +80,7 @@ const STATUS_BY_COMMAND: [(&str, &[&str], &str); 20] = [
             "uninstalled",
             "removal_scheduled",
         ],
-        "crates/avi-lifecycle/src/uninstall.rs",
+        "crates/lifecycle/src/uninstall.rs",
     ),
     (
         "speech synthesize",
@@ -407,7 +407,7 @@ fn production_sources() -> Vec<(PathBuf, String)> {
     }
     files
         .into_iter()
-        .filter(|f| !f.ends_with("avi-core/src/exit_codes.rs"))
+        .filter(|f| !f.ends_with("core/src/exit_codes.rs"))
         .map(|f| {
             let text = std::fs::read_to_string(&f)
                 .unwrap_or_else(|e| panic!("no se pudo leer {}: {e}", f.display()));
@@ -573,7 +573,7 @@ fn emitted_reasons() -> Vec<(String, String)> {
             }
         }
         let mut constructors = vec!["LifecycleError::new("];
-        if file.contains("avi-lifecycle") {
+        if file.contains("lifecycle") {
             constructors.push("Self::new(");
         }
         for constructor in constructors {

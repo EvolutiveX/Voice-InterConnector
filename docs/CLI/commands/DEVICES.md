@@ -7,9 +7,9 @@ complejidad: sin subcomandos, sin argumentos posicionales, no modifica estado
 y no depende del daemon.
 
 Implementación: `handle_devices` (`src/main.rs`), que delega el informe a
-`avi_audio::get_devices_json` (`crates/avi-audio/src/lib.rs`), apoyado en
+`avi_audio::get_devices_json` (`crates/audio/src/lib.rs`), apoyado en
 `AudioService::list_output_devices`, `AudioService::default_input` y
-`AudioService::default_output` (`crates/avi-audio/src/lib.rs`).
+`AudioService::default_output` (`crates/audio/src/lib.rs`).
 
 ---
 
@@ -33,10 +33,10 @@ despachado en `main` (`src/main.rs`) con `Some(Commands::Devices) => handle_devi
 La enumeración usa un único backend multiplataforma: **`cpal`** (sin
 ramificación por sistema operativo).
 
-`AudioService::list_output_devices` (`crates/avi-audio/src/lib.rs`):
+`AudioService::list_output_devices` (`crates/audio/src/lib.rs`):
 
 1. Obtiene el host por defecto de `cpal` (`cpal::default_host()`,
-   `crates/avi-audio/src/lib.rs`).
+   `crates/audio/src/lib.rs`).
 2. Itera `host.output_devices()`; si la llamada falla, `list_output_devices`
    devuelve `Err` (no hay dispositivo "Default" sintético ni lista vacía en su
    lugar). Un host sin dispositivos devuelve una lista vacía, que no es un error.
@@ -74,7 +74,7 @@ Ningún valor se inventa: lo que el backend no expone queda como `null` en
 handle_devices(json_mode)
     │
     ▼
-avi_audio::get_devices_json()          ← crates/avi-audio/src/lib.rs
+avi_audio::get_devices_json()          ← crates/audio/src/lib.rs
     │  AudioService::new() → list_output_devices(), default_input(), default_output()
     │  mapea cada AudioDevice a {"id", "name", "latency": latency_ms / 1000.0},
     │  con "name" y "latency" a null cuando el backend no los expone, y cada
@@ -94,9 +94,9 @@ Fuente: `handle_devices` (`src/main.rs`).
 
 Con `--json`, `handle_devices` emite con `emit_raw_json` el objeto que devuelve
 `get_devices_json` (`src/main.rs`). `emit_raw_json`
-(`crates/avi-core/src/json_emitter.rs`) inyecta `schema_version` sobre el
+(`crates/core/src/json_emitter.rs`) inyecta `schema_version` sobre el
 objeto antes de serializar (`with_schema_version`,
-`crates/avi-core/src/json_emitter.rs`).
+`crates/core/src/json_emitter.rs`).
 
 ```json
 {
@@ -117,9 +117,9 @@ objeto antes de serializar (`with_schema_version`,
 | `default_output` | objeto o `null` | Salida predeterminada que usaría la reproducción; `null` si el sistema no tiene ninguna |
 | `default_output.name` | string o `null` | Nombre de la salida predeterminada; `null` si el backend no lo expone |
 | `devices` | array de objetos | Lista de dispositivos de salida enumerados por `cpal` |
-| `devices[].id` | integer | Índice secuencial 0-based asignado durante la iteración de `host.output_devices()` (`crates/avi-audio/src/lib.rs`) |
+| `devices[].id` | integer | Índice secuencial 0-based asignado durante la iteración de `host.output_devices()` (`crates/audio/src/lib.rs`) |
 | `devices[].name` | string o `null` | Nombre de la descripción del dispositivo (`DeviceDescription::name`); `null` si el backend no lo expone |
-| `devices[].latency` | number o `null` | Latencia estimada **en segundos** (`latency_ms / 1000.0`, `crates/avi-audio/src/lib.rs`); `null` si no se puede estimar. En salida texto se reconvierte a milisegundos para mostrarse |
+| `devices[].latency` | number o `null` | Latencia estimada **en segundos** (`latency_ms / 1000.0`, `crates/audio/src/lib.rs`); `null` si no se puede estimar. En salida texto se reconvierte a milisegundos para mostrarse |
 | `schema_version` | string | Inyectado por `emit_raw_json`/`with_schema_version` (ver [las dos versiones de esquema](../CONTRACT.md#las-dos-versiones-de-esquema)); no forma parte del payload que construye el handler |
 
 Nota de orden de claves: `with_schema_version` inserta `schema_version` en el

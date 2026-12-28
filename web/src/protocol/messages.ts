@@ -1,6 +1,6 @@
 // Catálogo v1 de mensajes JSON del protocolo de sesión y de vídeo.
 //
-// Espejo exacto de `crates/avi-session/src/events.rs`: discriminante `type` en
+// Espejo exacto de `crates/session/src/events.rs`: discriminante `type` en
 // cada mensaje, valores cerrados de los enumerados y muestras como enteros que
 // no superan `Number.MAX_SAFE_INTEGER`. Todo mensaje que no decodifica o
 // supera ese rango es un error del cliente que se muestra sin cerrar la

@@ -79,7 +79,7 @@ Para instalar, ver [Instalación en el README](README.md#instalación). Si traba
 | `silero-vad-v6.3` | `CristianRojaas/silero-vad-v6.3-onnx` | Detector de actividad vocal (VAD) de la sesión en vivo (copia sin cambios de Silero VAD v6.3, MIT) |
 
 Las revisiones están pineadas por commit hash en `MODEL_REVISIONS`
-(`crates/avi-shared/src/paths.rs`): mismo binario → mismos pesos. Tamaño de la descarga y detalle de cada modelo en [`setup`](docs/CLI/commands/SETUP.md); el espacio en disco, en [Requisitos del README](README.md#requisitos). Una descarga interrumpida no se reanuda: `setup` repite el archivo completo.
+(`crates/shared/src/paths.rs`): mismo binario → mismos pesos. Tamaño de la descarga y detalle de cada modelo en [`setup`](docs/CLI/commands/SETUP.md); el espacio en disco, en [Requisitos del README](README.md#requisitos). Una descarga interrumpida no se reanuda: `setup` repite el archivo completo.
 
 ```bash
 ai-voice-interconnector setup                        # descarga los 6 modelos (idempotente)
@@ -170,7 +170,7 @@ tolerar los que aún no conoce. La regla normativa está en
 [las dos versiones de esquema](docs/CLI/CONTRACT.md#las-dos-versiones-de-esquema).
 Son dos contratos independientes —el envelope de la CLI y el IPC del daemon— y suben por separado; el
 número de cada uno se lee de su propia constante, `CLI_SCHEMA_VERSION` y
-`DAEMON_SCHEMA_VERSION` (`crates/avi-core/src/json_emitter.rs`), y el historial de
+`DAEMON_SCHEMA_VERSION` (`crates/core/src/json_emitter.rs`), y el historial de
 subidas de cada uno vive en el [CHANGELOG](CHANGELOG.md).
 
 ### Salida en la terminal
@@ -758,7 +758,7 @@ puerta de calidad sobre lo que sonó.
 **Orígenes de voz:** todas las voces viven en `data_dir()/voices/<nombre>/`, en
 un único nivel.
 - **Fábrica**: `default`, clonada, cuyo `reference.qvoice` va embebido en el
-  binario (`crates/avi-store/assets/default/`) y se materializa en el primer uso.
+  binario (`crates/store/assets/default/`) y se materializa en el primer uso.
   No se puede eliminar.
 - **Usuario**: voces registradas con `voice clone` (`reference.qvoice`).
   `voice clone --force` con el nombre de una voz existente, de fábrica incluida,

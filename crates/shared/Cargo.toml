@@ -14,7 +14,7 @@ description = "Fuente única pura del bundle, las rutas y los pines (sin red ni 
 
 [dependencies]
 # Estado de la línea de fase y avisos que `console` reexporta.
-avi-term = { path = "../avi-term" }
+avi-term = { path = "../term" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 directories = "5.0"

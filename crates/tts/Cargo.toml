@@ -16,13 +16,13 @@ anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 hound = "3"
-avi-core = { path = "../avi-core" }
-avi-store = { path = "../avi-store" }
-avi-shared = { path = "../avi-shared" }
-avi-process = { path = "../avi-process" }
-avi-audio = { path = "../avi-audio" }
+avi-core = { path = "../core" }
+avi-store = { path = "../store" }
+avi-shared = { path = "../shared" }
+avi-process = { path = "../process" }
+avi-audio = { path = "../audio" }
 tempfile = "3"
 
 [dev-dependencies]
 # Solo para los tests: siembra modelos completos sin descargar nada.
-avi-store = { path = "../avi-store", features = ["test-support"] }
+avi-store = { path = "../store", features = ["test-support"] }

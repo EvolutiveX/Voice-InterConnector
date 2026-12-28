@@ -439,7 +439,7 @@ async fn clone_via_daemon(
 
 ### 10.1 Pruebas unitarias PCM y WAV
 
-- `crates/avi-audio/src/lib.rs`: round-trip PCM→WAV verifica cabecera (16 kHz y 24 kHz)/mono/int16 y muestras; la guarda vacía se prueba sin dispositivo.
+- `crates/audio/src/lib.rs`: round-trip PCM→WAV verifica cabecera (16 kHz y 24 kHz)/mono/int16 y muestras; la guarda vacía se prueba sin dispositivo.
 - `src/main.rs`: recorte a `30 * sample_rate` muestras (24 kHz y 48 kHz), exacto sin cambio y menor sin padding; round-trip PCM→WAV→base64 a 24 kHz y benchmark de 30 s informativo ignorado.
 
 ### 10.2 Pruebas de parser e integración (`tests/cli_golden.rs`)
@@ -502,7 +502,7 @@ La matriz se ejecuta en cada host y plataforma accesibles con micrófono, modelo
 - `AI-Voice-InterConnector/docs/CLI/CONTRACT.md` §3 (Grupo speech y voice) y §12 (Contratos externos).
 - `AI-Voice-InterConnector/docs/CLI/commands/VOICE.md` — Comando `voice clone`.
 - `AI-Voice-InterConnector/docs/CLI/commands/SPEECH.md` — Implementación de `--mic` en `transcribe` y `dub`.
-- `AI-Voice-InterConnector/crates/avi-audio/src/lib.rs` — Servicio de captura `AudioService`.
+- `AI-Voice-InterConnector/crates/audio/src/lib.rs` — Servicio de captura `AudioService`.
 - `EvolutiveX-Agents/docs/specs/VOICE_CLONING.md` — Especificación contraparte desde la perspectiva del plugin.
 - [Qwen3-TTS (QwenLM)](https://github.com/QwenLM/Qwen3-TTS) — Modo `x_vector_only_mode` y clonación «de 3 segundos».
 - [Alibaba Cloud Model Studio: voice cloning](https://www.alibabacloud.com/help/en/model-studio/qwen-tts-voice-cloning) — Requisitos del audio de referencia: 10-20 s recomendados, máximo 60 s y al menos 5 s de lectura continua.

@@ -157,7 +157,7 @@ function Initialize-Run {
     $script:Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..\..')).Path
     if($env:AVI_NO_SETUP){throw 'BLOCKED: AVI_NO_SETUP ya está definido externamente; no se continúa con entorno de bootstrap ambiguo.'}
     foreach($variable in @('AVI_INSTALL_DIR','AVI_BIN_DIR','AVI_DATA_DIR','AVI_CACHE_DIR','HF_HUB_CACHE','HF_HOME','AVI_DAEMON_PORT','AVI_DOWNLOAD_BASE_URL','AVI_VERSION','AVI_YES','AVI_NO_MODIFY_PATH','QWEN3_TTS_BIN','QWEN3_TTS_BASE_MODEL_DIR')){if([Environment]::GetEnvironmentVariable($variable)){throw "BLOCKED: $variable altera versión, rutas, motor, confirmación automática o transporte de esta corrida."}}
-    foreach ($relative in @('SKILL.md', 'src\main.rs', 'Cargo.toml', 'tests\golden\cli_version.json', 'assets\audios\Speech Sampler.wav', 'crates\avi-stt\tests\assets\parakeet_sample_16k.wav', 'packaging\bootstrap\install.ps1')) {
+    foreach ($relative in @('SKILL.md', 'src\main.rs', 'Cargo.toml', 'tests\golden\cli_version.json', 'assets\audios\Speech Sampler.wav', 'crates\stt\tests\assets\parakeet_sample_16k.wav', 'packaging\bootstrap\install.ps1')) {
         $path = if ($relative -eq 'SKILL.md') { Join-Path $PSScriptRoot "..\$relative" } else { Join-Path $script:Root $relative }
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Falta la entrada requerida: $path" }
     }
@@ -769,7 +769,7 @@ function Run-E2E {
     $script:CacheDir=Join-Path $env:LOCALAPPDATA 'ai-voice-interconnector\cache'
     $script:ModelsDir=Join-Path $script:CacheDir 'models'
     $script:Reference=(Resolve-Path -LiteralPath (Join-Path $script:Root 'assets\audios\Speech Sampler.wav')).Path
-    $sttSample=(Resolve-Path -LiteralPath (Join-Path $script:Root 'crates\avi-stt\tests\assets\parakeet_sample_16k.wav')).Path
+    $sttSample=(Resolve-Path -LiteralPath (Join-Path $script:Root 'crates\stt\tests\assets\parakeet_sample_16k.wav')).Path
 
     Invoke-Step '01-release' {
         $tag=(& git -C $script:Root describe --tags --abbrev=0 2>$null).Trim();if($LASTEXITCODE -ne 0){throw 'No se pudo resolver el tag más reciente.'}
@@ -1015,7 +1015,7 @@ function Run-E2E {
         $directClone=Invoke-Cli @('speech','synthesize','--text','Hola clon','--label','e2e_direct_clone','--voice','mi_voz','--no-daemon') 'synth-force-direct-clone' -Json;Assert-True ($directClone.Payload.status -eq 'synthesized') 'ForceDirect synthesis de voz clonada falló.';Assert-Wav ([IO.Path]::GetFullPath([string]$directClone.Payload.audio_path))
         $cross=Invoke-Cli @('speech','synthesize','--text','Hola mundo','--label','e2e_direct_cross','--voice','default','--source-language','es','--target-language','en','--temperature','0.7','--no-daemon') 'synth-direct-cross' -Json;Assert-True ($cross.Payload.status -eq 'synthesized') 'Síntesis directa cross-language falló.';Assert-Wav ([IO.Path]::GetFullPath([string]$cross.Payload.audio_path))
         Assert-Wav $script:WavShortClone
-        $nativeStt=Test-NativeSttCapability -AudioPath (Join-Path $script:Root 'crates\avi-stt\tests\assets\parakeet_sample_16k.wav')
+        $nativeStt=Test-NativeSttCapability -AudioPath (Join-Path $script:Root 'crates\stt\tests\assets\parakeet_sample_16k.wav')
         $parakeetAvailable=Test-PinnedModel 'parakeet-tdt-v3'
         if($nativeStt -and $parakeetAvailable){
             foreach($sample in @(@{name='default';path=$script:WavShortDefault;text='Hola mundo'},@{name='clone';path=$script:WavShortClone;text='Hola mundo'})){$stt=Invoke-Cli @('speech','transcribe','--audio',$sample.path,'--source-language','es','--no-daemon') ('08-synthesis-wer-'+$sample.name) -Json;Assert-PayloadSchema $stt.Payload;Assert-True ($stt.Payload.source_language -eq 'es' -and ![string]::IsNullOrWhiteSpace($stt.Payload.text)) 'STT WER devolvió vacío o idioma de origen incorrecto.';$wer=Get-Wer $sample.text $stt.Payload.text;$result=[pscustomobject]@{reference=$sample.text;transcript=$stt.Payload.text;wer=$wer;audio=$sample.path};$script:WerResults.Add($result);Assert-True ($wer -le 0.25) ('WER {0} supera 0.25.' -f $wer);Set-SubcaseResult ('08-synthesis-wer-'+$sample.name) 'PASS' -Command ($script:Bin+' speech transcribe --audio '+$sample.path) -ExitCode $stt.ExitCode -Payload $result -Evidence @($stt.StdoutPath,$stt.StderrPath);Save-Event @{type='wer';reference=$sample.text;transcript=$stt.Payload.text;wer=$wer;audio=$sample.path}}

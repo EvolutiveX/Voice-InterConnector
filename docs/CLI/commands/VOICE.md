@@ -9,9 +9,9 @@ rechaza como argumento desconocido (exit 2 `usage_error`), igual que
 `speech list`/`speech play`/`speech remove`.
 
 Implementación: `handle_voice` (`src/main.rs`), apoyado en `avi-store`
-(`crates/avi-store/src/lib.rs`: `VoiceStore`, `FACTORY_VOICES`,
+(`crates/store/src/lib.rs`: `VoiceStore`, `FACTORY_VOICES`,
 `is_factory_name`) y, en la ruta daemon, `clone_via_daemon` (`src/main.rs`)
-contra `voices_clone_handler` (`crates/avi-daemon/src/lib.rs`).
+contra `voices_clone_handler` (`crates/daemon/src/lib.rs`).
 
 ---
 
@@ -100,13 +100,13 @@ Capturar PCM (mic) a 48 kHz, recortar a 30 s y codificar WAV mono int16
 
 La duración `0` y `--mic` sin duración fuera de TTY producen exit 2 `usage_error`; más de 30 s produce exit 2 `audio_too_long`. Un archivo de referencia inexistente produce exit 3 `audio_not_found` en la invocación, en las dos rutas y también con `--force`, antes que la voz existente y sin línea de contexto. Sin `--force`, una colisión del `VoiceStore` se detecta con cualquier fuente antes de abrir el micrófono o leer la referencia, en las dos rutas, con exit 6 `voice_exists`, también sin línea de contexto; la línea se escribe después, antes de la confirmación de `--force` y de cualquier recurso. El daemon conserva su propia comprobación (`409`) como defensa.
 
-**Re-clonar reemplaza la voz y sus audios sintetizados.** Los audios de `speech/<voz>/` se grabaron con el contenido anterior de la voz, así que `--force` los borra junto con él. Si la voz sobrescrita tiene audios sintetizados, la CLI aplica la misma confirmación que `voice remove` antes de capturar o clonar, en las dos rutas: imprime a stderr el plan (la voz y sus audios sintetizados, con rutas y tamaños) y, con terminal, pregunta `¿Sobrescribir la voz <nombre> y borrar sus N audios sintetizados? [s/N]`. Sin terminal exige `--yes`; sin él sale con exit 2 `confirmation_required` y no cambia nada. Responder que no sale con exit 0 y es un cierre especial: tras el separador, el propio comando escribe `Cancelado; no se ha borrado nada.` por stderr, sin cuerpo; con `--json` emite `{"status": "cancelled", "name": "<nombre>", "removed_speech": [], "stages": []}` más las claves comunes. El daemon no confirma nada: la confirmación es de la CLI. El reemplazo lo hace `avi_store::replace_voice` (`crates/avi-store/src/lib.rs`), con el orden preparar la referencia nueva → leer las etiquetas → borrar `speech/<voz>/` → publicar la referencia: si algo falla antes de publicar, queda la voz anterior sin audios sintetizados, y nunca la voz nueva con audios de la anterior. El envelope informa las etiquetas borradas en `removed_speech`.
+**Re-clonar reemplaza la voz y sus audios sintetizados.** Los audios de `speech/<voz>/` se grabaron con el contenido anterior de la voz, así que `--force` los borra junto con él. Si la voz sobrescrita tiene audios sintetizados, la CLI aplica la misma confirmación que `voice remove` antes de capturar o clonar, en las dos rutas: imprime a stderr el plan (la voz y sus audios sintetizados, con rutas y tamaños) y, con terminal, pregunta `¿Sobrescribir la voz <nombre> y borrar sus N audios sintetizados? [s/N]`. Sin terminal exige `--yes`; sin él sale con exit 2 `confirmation_required` y no cambia nada. Responder que no sale con exit 0 y es un cierre especial: tras el separador, el propio comando escribe `Cancelado; no se ha borrado nada.` por stderr, sin cuerpo; con `--json` emite `{"status": "cancelled", "name": "<nombre>", "removed_speech": [], "stages": []}` más las claves comunes. El daemon no confirma nada: la confirmación es de la CLI. El reemplazo lo hace `avi_store::replace_voice` (`crates/store/src/lib.rs`), con el orden preparar la referencia nueva → leer las etiquetas → borrar `speech/<voz>/` → publicar la referencia: si algo falla antes de publicar, queda la voz anterior sin audios sintetizados, y nunca la voz nueva con audios de la anterior. El envelope informa las etiquetas borradas en `removed_speech`.
 
 **La muestra siempre se limpia.** No hay opción para pedirlo ni para evitarlo: la huella vocal se extrae de la muestra limpia, a 24 kHz. La limpieza la hace una sola vez el proceso que clona (la CLI en la ruta local, el daemon en la otra), a 48 kHz y con el mismo modelo que el resto de comandos. Medido con 15 personas y 8 ruidos reales a 5 dB, la voz creada desde una muestra ruidosa calla del todo en las pausas y se parece más a la que saldría de la muestra sin ruido en los 15 casos; con muestras ya limpias, la diferencia es menor que la que hay entre dos grabaciones de la misma persona. Si la grabación suena apagada, recupera además la claridad del habla media para que la voz creada no salga velada; una muestra que ya suena clara no cambia. Si falta el modelo de limpieza, el comando sale con exit 4 `model_missing` y no clona con la muestra sin limpiar.
 
 `route_to_daemon` (`src/main.rs`): `ForceDaemon` siempre delega (el POST
 falla con `daemon_unreachable` si no hay daemon corriendo); `ForceDirect`
-nunca delega; `Auto` delega solo si `GET /health` responde dentro del plazo de la sonda del daemon (`PROBE_TIMEOUT`, `crates/avi-lifecycle/src/daemon_stop.rs`).
+nunca delega; `Auto` delega solo si `GET /health` responde dentro del plazo de la sonda del daemon (`PROBE_TIMEOUT`, `crates/lifecycle/src/daemon_stop.rs`).
 
 **Precarga en caliente (warm-on-clone), solo en la ruta daemon.** El campo
 `precomputed` del envelope depende de la ruta: la **ruta daemon** dispara, tras
@@ -134,20 +134,20 @@ clonado: el daemon no expone ninguna ruta aparte para precargar voces.
 
 Con `force: true` el daemon reemplaza la voz y sus audios sintetizados; la CLI ya resolvió la confirmación antes de enviar la petición. El daemon limpia siempre el ruido de la referencia antes de clonar.
 
-La referencia dura como máximo `MAX_CLONE_REFERENCE_SECS` ([`limits.rs`](../../../crates/avi-core/src/limits.rs)). En ruta daemon la CLI conserva el archivo de referencia intacto y envía el WAV generado desde PCM de micrófono en memoria; el daemon decodifica la referencia para medir su duración y aplica el límite de cuerpo con `body_limit_for` ([`limits.rs`](../../../crates/avi-core/src/limits.rs)), dimensionado por el peor caso sin comprimir de un formato admitido, y un exceso de cuerpo recibe 413 aunque dure menos. La ruta de archivo conserva su orden de validaciones actual; la duración del micrófono se valida antes de resolver destino y capturar.
+La referencia dura como máximo `MAX_CLONE_REFERENCE_SECS` ([`limits.rs`](../../../crates/core/src/limits.rs)). En ruta daemon la CLI conserva el archivo de referencia intacto y envía el WAV generado desde PCM de micrófono en memoria; el daemon decodifica la referencia para medir su duración y aplica el límite de cuerpo con `body_limit_for` ([`limits.rs`](../../../crates/core/src/limits.rs)), dimensionado por el peor caso sin comprimir de un formato admitido, y un exceso de cuerpo recibe 413 aunque dure menos. La ruta de archivo conserva su orden de validaciones actual; la duración del micrófono se valida antes de resolver destino y capturar.
 
-`voices_clone_handler` (`crates/avi-daemon/src/lib.rs`):
+`voices_clone_handler` (`crates/daemon/src/lib.rs`):
 
 1. `VoiceName::parse(name)` → `400` `invalid_voice_name` si falla (también con `.` o `..`), antes de tocar ningún almacén; una voz de fábrica (`is_factory_name`) → `400` `cannot_clone_default`, también con `force`.
 2. `!force && voice_store.exists(name)` → `409` `voice_exists`.
 3. Falta `audio_b64` → `400` `usage_error`; no decodifica base64 → `400` `invalid_audio`; la referencia no es un audio válido en un formato admitido → `400` `invalid_audio`; la referencia supera `MAX_CLONE_REFERENCE_SECS` (medida decodificándola) → `400` `audio_too_long`.
 4. `tts_engine.base_model_dir` ausente (Base de clonado no provisionado) → `404` `model_missing`.
 5. Tras superar las validaciones baratas anteriores, el handler abre una respuesta streaming NDJSON (`application/x-ndjson`) emitiendo el evento inicial `{"event":"started", "name": "..."}`, sin `operation` ni `message`: el cliente es el dueño de los textos y anuncia «Enviando al daemon…» por su cuenta.
-6. El daemon emite `{"event":"progress", "stage":"denoise"}` y limpia la referencia. El clonado pesado corre en `spawn_blocking(avi_tts::clone_voice)` envuelto en `with_heartbeats`: el daemon emite latidos periódicos (`{"event":"heartbeat", "stage":"clone"}`) con la cadencia de `STREAM_HEARTBEAT` (`crates/avi-daemon/src/lib.rs`). Si el cliente se desconecta, el daemon descarta el resultado; el clonado termina en segundo plano. Si falla el propio clonado o el guardado, emite `{"event":"error", "reason":"voice_clone_failed", "message": "..."}` (la referencia ya se validó decodificándola antes de clonar).
+6. El daemon emite `{"event":"progress", "stage":"denoise"}` y limpia la referencia. El clonado pesado corre en `spawn_blocking(avi_tts::clone_voice)` envuelto en `with_heartbeats`: el daemon emite latidos periódicos (`{"event":"heartbeat", "stage":"clone"}`) con la cadencia de `STREAM_HEARTBEAT` (`crates/daemon/src/lib.rs`). Si el cliente se desconecta, el daemon descarta el resultado; el clonado termina en segundo plano. Si falla el propio clonado o el guardado, emite `{"event":"error", "reason":"voice_clone_failed", "message": "..."}` (la referencia ya se validó decodificándola antes de clonar).
 7. Al completar el clonado, `avi_store::replace_voice(voice_store, speech_store, name, tmp_qvoice)` persiste `reference.qvoice` (único archivo que el motor consulta; sin copia de los WAV de entrada) y borra los audios sintetizados del contenido anterior, si los había; antes de ello emite `{"event":"progress", "stage":"save"}`.
 8. Lanza en segundo plano el warm-on-clone de la voz recién clonada (`warm_voice_engine`), sin emitir ningún evento de progreso porque la precarga no ha terminado, y emite el evento final `{"event":"result", "name": "...", "speech": "...", "precomputed": true, "removed_speech": ["<etiqueta>", ...]}` + `schema_version`. El calentamiento (acotado por el arranque del residente más el presupuesto del testigo) no bloquea el flujo: `precomputed: true` significa «precarga en caliente iniciada».
 
-El cliente (`clone_via_daemon`) consume el stream mediante `consume_ndjson_stream` con un timeout de inactividad entre latidos (`STREAM_INACTIVITY_TIMEOUT`) y un deadline failsafe (`STREAM_TOTAL_DEADLINE`, el `REQUEST_FAILSAFE` de [`limits.rs`](../../../crates/avi-core/src/limits.rs)), mapeando `reason` a exit code con la tabla única
+El cliente (`clone_via_daemon`) consume el stream mediante `consume_ndjson_stream` con un timeout de inactividad entre latidos (`STREAM_INACTIVITY_TIMEOUT`) y un deadline failsafe (`STREAM_TOTAL_DEADLINE`, el `REQUEST_FAILSAFE` de [`limits.rs`](../../../crates/core/src/limits.rs)), mapeando `reason` a exit code con la tabla única
 `ExitCode::from_reason`, tanto en las respuestas no 2xx como en los eventos
 `error` del stream:
 
@@ -166,7 +166,7 @@ El cliente (`clone_via_daemon`) consume el stream mediante `consume_ndjson_strea
 
 ## `voice list`
 
-Siempre local: no declara `--daemon` ni `--no-daemon`. Delega en `VoiceStore::list()` (`crates/avi-store/src/lib.rs`):
+Siempre local: no declara `--daemon` ni `--no-daemon`. Delega en `VoiceStore::list()` (`crates/store/src/lib.rs`):
 escanea `<data_dir>/voices/`, marca `is_factory` con `is_factory_name` y
 ordena fábrica primero (`default`), luego clonadas
 alfabéticamente. `ensure_initialized()` materializa la voz de fábrica (y el
@@ -202,7 +202,7 @@ Siempre local: no declara `--daemon` ni `--no-daemon`. Flujo
    `Cancelado; no se ha borrado nada.` por stderr, sin cuerpo, y con `--json` emite
    `status: "cancelled"` con `stages: []`. Si confirma, la etapa única `removing` no deja
    su línea y el cierre es `✓ Voz <nombre> borrada en <total>`.
-5. `avi_store::remove_voice` (`crates/avi-store/src/lib.rs`) borra primero el
+5. `avi_store::remove_voice` (`crates/store/src/lib.rs`) borra primero el
    namespace de audios sintetizados de la voz y después su directorio del registro, de modo
    que una interrupción entre ambos pasos nunca deja audios sintetizados de una voz
    inexistente. Es el mismo criterio de propiedad que `cleanup --voices`, que
@@ -225,17 +225,17 @@ Siempre local: no declara `--daemon` ni `--no-daemon`. Flujo
 iniciado; completitud en `GET /health`) y `false` en la ruta local (motor
 efímero, sin residente que calentar). `schema_version` (cada contrato con su versión, ver
 [las dos versiones de esquema](../CONTRACT.md#las-dos-versiones-de-esquema)) lo añade `emit_raw_json`
-(`crates/avi-core/src/json_emitter.rs`) en el CLI, y `with_sv` en las respuestas
+(`crates/core/src/json_emitter.rs`) en el CLI, y `with_sv` en las respuestas
 del daemon.
 
 ---
 
 ## Almacenamiento
 
-`VoiceStore` (`crates/avi-store/src/lib.rs`) usa un único nivel físico en
+`VoiceStore` (`crates/store/src/lib.rs`) usa un único nivel físico en
 `<data_dir>/voices/<nombre>/`, sin separación fábrica/usuario en disco: la
 voz de fábrica (`FACTORY_VOICES = ["default"]`,
-`crates/avi-store/src/lib.rs`) se materializa como directorio normal en
+`crates/store/src/lib.rs`) se materializa como directorio normal en
 `ensure_initialized()`, y `is_factory_name` es lo único que la distingue de
 una voz clonada al listar, al intentar eliminarlas o al clonar sobre ellas.
 `ensure_initialized()` corre en cada resolución de voz y deja el
@@ -253,7 +253,7 @@ temporal y renombrado.
 El audio de entrada (`--speech-reference`) se consume
 para producir el perfil y no se copia al almacén: `reference.qvoice` es lo
 único que el motor de síntesis consulta
-(`VoiceStore::resolve`, `crates/avi-store/src/lib.rs`, que lo devuelve como
+(`VoiceStore::resolve`, `crates/store/src/lib.rs`, que lo devuelve como
 `VoiceReference` con su huella sha256): sin él, `avi_tts::resolve_voice_engine`
 no encuentra la voz (`voice_not_found`). Toda voz se sintetiza con el modelo
 Base (`qwen3-tts-0.6b-base`), que aplica la huella de timbre y el arranque de la voz y deja la
@@ -266,7 +266,7 @@ clonada de `assets/audios/Speech Sampler.wav` (~10 s), sin idioma declarado. Clo
 de nuevo esa grabación da el mismo timbre, pero no el mismo archivo.
 Toda voz habla `es` y `en`: el idioma viaja siempre en la petición.
 
-`avi_store::replace_voice` (`crates/avi-store/src/lib.rs`) prepara la referencia
+`avi_store::replace_voice` (`crates/store/src/lib.rs`) prepara la referencia
 en un temporal y la publica con `rename` (sin dejar un `.qvoice` parcial ante
 fallo a mitad de copia).
 

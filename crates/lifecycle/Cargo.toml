@@ -21,13 +21,13 @@ faults = []
 # Fuente unica de rutas y de recursos del producto. Aporta `hf-hub`, que es
 # exactamente lo que impide que `xtask` dependa de el: los tipos del manifiesto
 # de bundle viven en `avi-shared` (crate puro) y no en este crate.
-avi-store = { path = "../avi-store" }
+avi-store = { path = "../store" }
 # Tipos del bundle y parseo del manifiesto como fuente única, sin red.
-avi-shared = { path = "../avi-shared" }
+avi-shared = { path = "../shared" }
 # Núcleo de presentación: formatos, etapas y el indicador de fases.
-avi-term = { path = "../avi-term" }
+avi-term = { path = "../term" }
 # Identidad de proceso (hora de creación e imagen) que el pidfile registra.
-avi-process = { path = "../avi-process" }
+avi-process = { path = "../process" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 anyhow = "1.0"
@@ -57,14 +57,14 @@ same-file = "1"
 # Las pruebas del crate afirman el código de salida de cada `reason` con la tabla
 # única `ExitCode::from_reason` de `avi-core`, en lugar de guardar un entero propio
 # en el error.
-avi-core = { path = "../avi-core" }
+avi-core = { path = "../core" }
 # Expone la guarda que serializa las pruebas que comparten el registro de
 # ejecución.
-avi-term = { path = "../avi-term", features = ["test-support"] }
+avi-term = { path = "../term", features = ["test-support"] }
 # Directorios de trabajo de las pruebas con dueño que los borra al soltarse.
 tempfile = "3"
 # Sembrador de ficheros de modelo con la estructura real de la caché HF.
-avi-store = { path = "../avi-store", features = ["test-support"] }
+avi-store = { path = "../store", features = ["test-support"] }
 # Las pruebas de la traducción de fallos de descarga construyen el `HFError` que
 # devuelve la descarga. Es la misma versión exacta, parcheada, que ya compila
 # `avi-store`, así que no añade otra copia.

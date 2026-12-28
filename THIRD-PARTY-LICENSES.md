@@ -13,7 +13,7 @@ copyright y los componentes que no vienen de Cargo. La columna «Familia» del i
 normalización para agrupar; la columna «Licencia (metadato)» es el dato declarado por cada
 crate y prevalece en caso de duda. El resto del documento está escrito a mano.
 
-> Nota: los pesos de modelos no se empaquetan en el binario; van, vía `setup`, a la raíz de modelos **exclusiva de la aplicación** —`models_cache_dir()` en `crates/avi-shared/src/paths.rs`—: `%LOCALAPPDATA%\ai-voice-interconnector\cache\models` en Windows, `~/Library/Caches/ai-voice-interconnector/models` en macOS y `$XDG_CACHE_HOME/ai-voice-interconnector/models` en Linux. La caché compartida de HuggingFace solo se usa si quien instala define `HF_HUB_CACHE` o `HF_HOME`.
+> Nota: los pesos de modelos no se empaquetan en el binario; van, vía `setup`, a la raíz de modelos **exclusiva de la aplicación** —`models_cache_dir()` en `crates/shared/src/paths.rs`—: `%LOCALAPPDATA%\ai-voice-interconnector\cache\models` en Windows, `~/Library/Caches/ai-voice-interconnector/models` en macOS y `$XDG_CACHE_HOME/ai-voice-interconnector/models` en Linux. La caché compartida de HuggingFace solo se usa si quien instala define `HF_HUB_CACHE` o `HF_HOME`.
 
 ---
 

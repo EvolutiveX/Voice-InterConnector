@@ -29,24 +29,24 @@ tracing = "0.1"
 # `termination` añade SIGTERM y SIGHUP a Ctrl+C: el handler del CLI sale con
 # contrato ante cualquier señal de terminación, no solo ante Ctrl+C.
 ctrlc = { version = "3.4", features = ["termination"] }
-avi-core = { path = "crates/avi-core" }
-avi-audio = { path = "crates/avi-audio" }
-avi-tts = { path = "crates/avi-tts" }
-avi-store = { path = "crates/avi-store" }
-avi-daemon = { path = "crates/avi-daemon" }
-avi-process = { path = "crates/avi-process" }
-avi-stt = { path = "crates/avi-stt" }
-avi-translation = { path = "crates/avi-translation" }
-avi-session = { path = "crates/avi-session" }
+avi-core = { path = "crates/core" }
+avi-audio = { path = "crates/audio" }
+avi-tts = { path = "crates/tts" }
+avi-store = { path = "crates/store" }
+avi-daemon = { path = "crates/daemon" }
+avi-process = { path = "crates/process" }
+avi-stt = { path = "crates/stt" }
+avi-translation = { path = "crates/translation" }
+avi-session = { path = "crates/session" }
 # Motor del ciclo de vida del usuario: `self install`, `self uninstall`,
 # `cleanup` y la sección de ciclo de vida de `doctor`. **Sin el feature `faults`**,
 # que solo se activa en los builds de prueba de más abajo, de modo que el binario
 # distribuido no contiene el punto de inyección de fallo.
-avi-lifecycle = { path = "crates/avi-lifecycle" }
-avi-shared = { path = "crates/avi-shared" }
+avi-lifecycle = { path = "crates/lifecycle" }
+avi-shared = { path = "crates/shared" }
 # Núcleo de presentación en terminal: arranque de consola (secuencias ANSI) y ayuda de
 # la CLI en español, compartidos con `xtask`, color, formatos y etapas.
-avi-term = { path = "crates/avi-term", features = ["cli"] }
+avi-term = { path = "crates/term", features = ["cli"] }
 # Limpieza de ruido DPDFNet de todo audio que entra y subcomando `speech
 # denoise`. Solo existen con `native-denoise`, que el paquete de producto activa
 # mediante `full`.
@@ -83,23 +83,23 @@ windows-sys = { version = "0.52", features = ["Win32_System_Console", "Win32_Fou
 [dev-dependencies]
 hound = "3"
 # Solo para los tests: el servidor de pruebas de `cli_golden` se monta con
-# `#[path]` desde `avi-lifecycle/tests/support/release_server.rs` y construye
+# `#[path]` desde `lifecycle/tests/support/release_server.rs` y construye
 # los bundles `.zip` y `.tar.gz` del servidor falso con estas crates.
 tar = "0.4"
 flate2 = "1.0"
 zip = { version = "2.4", default-features = false, features = ["deflate-flate2", "flate2"] }
 # Solo para los tests: expone el generador de WAV de frecuencia nula.
-avi-audio = { path = "crates/avi-audio", features = ["test-support"] }
+avi-audio = { path = "crates/audio", features = ["test-support"] }
 # Solo para los tests: expone la guarda que serializa las pruebas que comparten
 # el registro de ejecución.
-avi-term = { path = "crates/avi-term", features = ["test-support"] }
+avi-term = { path = "crates/term", features = ["test-support"] }
 # Solo para los tests: expone el sembrador de ficheros de modelo con la
 # estructura real de la caché HF.
-avi-store = { path = "crates/avi-store", features = ["test-support"] }
+avi-store = { path = "crates/store", features = ["test-support"] }
 # Solo para los tests: habilita el feature `faults` del motor, de modo que
 # `cargo test --all` disponga del punto de inyección de fallo sin que
 # `cargo build --release` lo lleve.
-avi-lifecycle = { path = "crates/avi-lifecycle", features = ["faults"] }
+avi-lifecycle = { path = "crates/lifecycle", features = ["faults"] }
 # Solo para los tests: `start_paused` detiene el reloj de tokio, de modo que
 # las pruebas de temporización no dependen de la carga de la máquina.
 tokio = { version = "1.35", features = ["test-util"] }

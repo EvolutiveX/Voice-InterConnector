@@ -14,7 +14,7 @@ Funcionalidades pedidas o diseñadas que se dejaron para más adelante, con lo n
 
 ### Qué es
 
-Hoy cada voz exige un residente propio: `start_resident` (`crates/avi-tts/src/lib.rs`) lanza el motor con `--load-voice <voz>` y, si la siguiente síntesis pide otra voz, AVI detiene ese residente y arranca otro, con el evento `progress{loading_voice}` y el detalle `cargando la voz` de la fila de síntesis. La funcionalidad consiste en que un único residente atienda todas las voces y la voz viaje en cada petición.
+Hoy cada voz exige un residente propio: `start_resident` (`crates/tts/src/lib.rs`) lanza el motor con `--load-voice <voz>` y, si la siguiente síntesis pide otra voz, AVI detiene ese residente y arranca otro, con el evento `progress{loading_voice}` y el detalle `cargando la voz` de la fila de síntesis. La funcionalidad consiste en que un único residente atienda todas las voces y la voz viaje en cada petición.
 
 ### Por qué no se hace ahora
 
@@ -39,12 +39,12 @@ De la entrada «Selección de voz por petición en el servidor HTTP» del backlo
 
 ### Lo que falta por analizar
 
-- **Migración del almacén** al formato plano en las instalaciones existentes: nombres de los temporales (`crates/avi-shared/src/staging_names.rs`), recuperación (`crates/avi-lifecycle/src/recovery.rs`) y el cambio del valor de `speech` en `voice clone --json`, que lee el plugin.
+- **Migración del almacén** al formato plano en las instalaciones existentes: nombres de los temporales (`crates/shared/src/staging_names.rs`), recuperación (`crates/lifecycle/src/recovery.rs`) y el cambio del valor de `speech` en `voice clone --json`, que lee el plugin.
 - **Reemplazo atómico** de `voices/<nombre>.qvoice` al re-clonar mientras el residente puede estar leyéndolo, sobre todo en Windows.
 
 ### Trabajo que supone
 
-- `crates/avi-store/src/lib.rs`: `VoiceStore` con el formato plano (`list`, `exists`, `find_reference`, `resolve`, `remove`, `ensure_initialized`, `stage_reference`), más los temporales y la recuperación.
-- `crates/avi-tts/src/lib.rs`: el residente único (`start_resident` y el camino de cambio de voz), `build_tts_body` con `voice` y `SynthesisStep::LoadingVoice` → `SynthesisStep::StartingEngine`.
-- El renombrado de `loading_voice` en el daemon (`StepSignal` en `crates/avi-daemon/src/lib.rs`), la CLI (`src/main.rs`) y `SYNTHESIS_LOADING_VOICE_DETAIL` (`crates/avi-term/src/stage.rs`), con sus pruebas.
+- `crates/store/src/lib.rs`: `VoiceStore` con el formato plano (`list`, `exists`, `find_reference`, `resolve`, `remove`, `ensure_initialized`, `stage_reference`), más los temporales y la recuperación.
+- `crates/tts/src/lib.rs`: el residente único (`start_resident` y el camino de cambio de voz), `build_tts_body` con `voice` y `SynthesisStep::LoadingVoice` → `SynthesisStep::StartingEngine`.
+- El renombrado de `loading_voice` en el daemon (`StepSignal` en `crates/daemon/src/lib.rs`), la CLI (`src/main.rs`) y `SYNTHESIS_LOADING_VOICE_DETAIL` (`crates/term/src/stage.rs`), con sus pruebas.
 - Documentación: `docs/CLI/CONTRACT.md`, `docs/CLI/commands/` (`DAEMON`, `SPEECH`, `VOICE`, `SETUP`), `docs/DESIGN.md`, `docs/specs/VOICE_CLONING.md`, `docs/MANUAL-VALIDATION.md` y `USAGE.md`, y el CHANGELOG.

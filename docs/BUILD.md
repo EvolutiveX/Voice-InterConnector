@@ -282,7 +282,7 @@ consola no queda alterada al salir.
 
 El motor STT Parakeet consume **ONNX Runtime** a través del crate `ort`, en la
 versión exacta y con la feature **`load-dynamic`** que declara
-[`crates/avi-stt/Cargo.toml`](../crates/avi-stt/Cargo.toml): no
+[`crates/stt/Cargo.toml`](../crates/stt/Cargo.toml): no
 enlaza nada en build-time ni requiere una `.lib`, y **el build local/CI de la app
 no necesita compilar ni tener presente ONNX Runtime**. Por eso las cuatro
 arquitecturas compilan `--features full` sin ningún paso previo de ONNX Runtime.
@@ -443,7 +443,7 @@ descomprimir el artefacto en cada corrida, y la URL fijada se comprueba en la
 primera corrida tras cambiar `packaging/pins.json` o tras expirar la caché.
 
 `version` y `voice list` **no cargan el modelo** (las voces de fábrica viajan
-embebidas en el binario vía `crates/avi-store/assets/`), así que el chequeo es
+embebidas en el binario vía `crates/store/assets/`), así que el chequeo es
 de segundos.
 
 Queda **manual** (requiere modelo, audio real y hardware por SO): `doctor`,
@@ -500,7 +500,7 @@ exFAT o algunos recursos de red), se copia el blob y el disco se duplica. La des
 hace el propio binario.
 
 Qué modelos se descargan, de qué repo y en qué revisión lo fija `MODEL_REVISIONS` en
-[`crates/avi-shared/src/paths.rs`](../crates/avi-shared/src/paths.rs): un `&[ModelPin]`
+[`crates/shared/src/paths.rs`](../crates/shared/src/paths.rs): un `&[ModelPin]`
 con `name`, `repo`, `revision` y `approx_bytes` (tamaño medido de la descarga, del que sale
 la cifra que anuncia `setup`). Actualizar una revisión es una acción deliberada y auditable,
 y obliga a revisar también su tamaño. El comportamiento de `setup` ante cada modelo está en
@@ -560,15 +560,15 @@ reconvertir desde el checkpoint Marian con ese mismo comando y publicar una revi
   bytes de red, el progreso visible y el latido del watchdog siguen a la red y no
   al escritor. La prueba
   `received_bytes_lead_the_written_ones_in_the_visible_progress`
-  (`crates/avi-store/src/lib.rs`) fija el cálculo.
+  (`crates/store/src/lib.rs`) fija el cálculo.
 - **Licencia y avisos:** la copia incluye el texto de Apache-2.0
   (`LICENSE-APACHE`) y marca con `// Patch:` cada comentario o código
   modificado en los archivos tocados (`vendor/hf-hub-*/src/cache/storage.rs`,
   `vendor/hf-hub-*/src/repository/download.rs`, `vendor/hf-hub-*/src/client.rs`,
   `vendor/hf-hub-*/src/xet.rs` y `vendor/hf-hub-*/src/progress.rs`).
-- **Cobertura:** la prueba `crates/avi-store/tests/hf_cache_layout.rs` descarga un
+- **Cobertura:** la prueba `crates/store/tests/hf_cache_layout.rs` descarga un
   archivo desde un servidor local y afirma que puntero y blob son el mismo
-  archivo. La prueba `crates/avi-store/tests/hub_client_anonymous.rs` descarga con
+  archivo. La prueba `crates/store/tests/hub_client_anonymous.rs` descarga con
   `HF_TOKEN`, `HF_TOKEN_PATH` y un archivo `token` presentes y afirma que ninguna
   petición lleva `Authorization`.
 
@@ -576,11 +576,11 @@ reconvertir desde el checkpoint Marian con ese mismo comando y publicar una revi
 
 La aplicación decide su caché (no depende del
 fallback de `hf-hub`, que en Windows sin `HOME` caería en `<unidad>:\tmp`):
-`models_cache_dir()` (`crates/avi-shared/src/paths.rs`) fija por defecto una raíz
+`models_cache_dir()` (`crates/shared/src/paths.rs`) fija por defecto una raíz
 **exclusiva de la aplicación** —la columna de modelos de la tabla siguiente—, y solo la
 sustituye por la del usuario cuando este define `HF_HUB_CACHE` o, en su defecto,
 `HF_HOME/hub`, que es lo que resuelve `shared_hf_root()`
-(`crates/avi-shared/src/paths.rs`). `AVI_CACHE_DIR` designa el contenedor exclusivo de caché (modelos en
+(`crates/shared/src/paths.rs`). `AVI_CACHE_DIR` designa el contenedor exclusivo de caché (modelos en
 `$AVI_CACHE_DIR/models`, scratch en `$AVI_CACHE_DIR/tmp`) y tiene precedencia
 sobre ambas, lo que permite aislar una prueba aunque el entorno tenga un
 `HF_HOME` global. El cliente de

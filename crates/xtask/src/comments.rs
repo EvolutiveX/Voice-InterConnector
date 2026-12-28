@@ -306,7 +306,7 @@ mod tests {
     }
 
     fn line_locator() -> String {
-        ["crates/avi-store/src/lib", ".rs", ":", "660"].concat()
+        ["crates/store/src/lib", ".rs", ":", "660"].concat()
     }
 
     /// Raíz del repositorio, para comprobar el control contra el árbol real.

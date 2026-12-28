@@ -141,11 +141,11 @@ packaging/bootstrap/install.{sh,ps1}                  doctor · bootstrap
                                    cleanup · setup · doctor
                                         │
                                         ▼
-                            crates/avi-lifecycle ──► crates/avi-shared (rutas canónicas)
+                            crates/lifecycle ──► crates/shared (rutas canónicas)
 ```
 
-- **`crates/avi-lifecycle`** concentra el motor: detección de target, resolución y descarga de releases, verificación SHA-256, extracción, reemplazo transaccional, integración de PATH por SO, recibo, bloqueo, recuperación, plan de desinstalación y de limpieza. La lógica de `uninstall` y `cleanup` vive aquí; el binario principal solo cablea los subcomandos.
-- **`crates/avi-shared`** es la fuente única de rutas; `avi-store`, `avi-lifecycle`, `avi-daemon`, `avi-tts` y la CLI la consumen directamente, sin reexportaciones intermedias.
+- **`crates/lifecycle`** concentra el motor: detección de target, resolución y descarga de releases, verificación SHA-256, extracción, reemplazo transaccional, integración de PATH por SO, recibo, bloqueo, recuperación, plan de desinstalación y de limpieza. La lógica de `uninstall` y `cleanup` vive aquí; el binario principal solo cablea los subcomandos.
+- **`crates/shared`** es la fuente única de rutas; `avi-store`, `avi-lifecycle`, `avi-daemon`, `avi-tts` y la CLI la consumen directamente, sin reexportaciones intermedias.
 - **`crates/xtask`** delega en el binario del producto por invocación de proceso. Así no arrastra dependencias de red ni TLS (el tiempo de compilación de `xtask` precede a toda tarea de desarrollo) y no replica rutas.
 
 ### 5.3 Organización del repositorio

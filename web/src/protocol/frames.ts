@@ -1,7 +1,7 @@
 // Tramas binarias del protocolo v1: enteros little-endian sobre DataView y
 // PCM de 16 bits con signo, también little-endian. El navegador codifica las
 // que envía y decodifica la que recibe, con el formato de
-// `crates/avi-session/src/events.rs`:
+// `crates/session/src/events.rs`:
 // - audio.in  (tipo 1, se envía): seq u32, primera muestra u64, PCM16.
 // - audio.out (tipo 2, se recibe): segmento u32, seq u32, PCM16.
 // - video.chunk (tipo 3, se envía): seq u32, bytes.

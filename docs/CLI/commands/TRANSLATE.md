@@ -7,8 +7,8 @@ motor CT2 local si el daemon no está activo o `--no-daemon` lo fuerza.
 Implementación: `handle_translate` (`src/main.rs`), despacho al daemon vía
 `translate_via_daemon` (`src/main.rs`) y `route_to_daemon`
 (`src/main.rs`), motor CT2 local en `avi-translation`
-(`crates/avi-translation/src/lib.rs`), endpoint del daemon
-`translate_handler` (`crates/avi-daemon/src/lib.rs`).
+(`crates/translation/src/lib.rs`), endpoint del daemon
+`translate_handler` (`crates/daemon/src/lib.rs`).
 
 ---
 
@@ -111,17 +111,17 @@ entrada, y el envelope lleva `status: "translated"`, sin `context`, `total_ms`,
 Sin daemon activo (o con `--no-daemon`), la traducción corre en el propio
 proceso CLI:
 
-- `ModelStore::is_provisioned("opus-mt-tc-big-<par>")` (`crates/avi-store`) exige
+- `ModelStore::is_provisioned("opus-mt-tc-big-<par>")` (`crates/store`) exige
   que cada fichero del pin del snapshot esté presente y pese
   más de 0 bytes (`config.json`, `model.bin`, `shared_vocabulary.json`,
   `source.spm`, `target.spm`). El motor lee el modelo directo del snapshot
   (`ModelStore::new().model_dir("opus-mt-tc-big-<par>")`).
-- `avi_translation::translate` (`crates/avi-translation/src/lib.rs`)
+- `avi_translation::translate` (`crates/translation/src/lib.rs`)
   segmenta el texto jerárquicamente con `HierarchicalSegmenter`
   (`avi-core::engine`), agrupa las oraciones de cada párrafo en lotes de a lo
-  sumo `MAX_SENTENCES_PER_BATCH = 10` (`crates/avi-translation/src/lib.rs`)
+  sumo `MAX_SENTENCES_PER_BATCH = 10` (`crates/translation/src/lib.rs`)
   y traduce cada lote con una única llamada a `translate_batch`.
-- `Ct2TranslationEngine` (`crates/avi-translation/src/lib.rs`) envuelve
+- `Ct2TranslationEngine` (`crates/translation/src/lib.rs`) envuelve
   `ct2rs::Translator` sobre el modelo OPUS-MT tc-big publicado ya convertido a CT2 int8
   (`ComputeType::INT8`), con el haz de búsqueda fijado explícitamente a 1: el
   tokenizador SentencePiece añade la marca de fin de frase al codificar el
@@ -129,7 +129,7 @@ proceso CLI:
   quitando la marca final.
 - El reensamblado une las oraciones de cada párrafo con espacio y los párrafos
   entre sí con `"\n\n"`, preservando la separación de la entrada
-  (`crates/avi-translation/src/lib.rs`).
+  (`crates/translation/src/lib.rs`).
 
 Sin el feature de compilación `native-translation`, la rama local devuelve
 `Err(ExitCode::Error, "translation_unsupported", …)` sin intentar cargar
@@ -142,7 +142,7 @@ ningún modelo (`src/main.rs`).
 `translate_via_daemon` (`src/main.rs`) hace `POST /translate` con
 `{text, source_language, target_language}` y usa el mismo criterio que `speech transcribe`: un timeout de conexión de 500 ms y el plazo global (failsafe) del cliente, sin tope total más corto; un error de conexión mapea
 a `ExitCode::DaemonUnreachable` (`daemon_unreachable`). El endpoint
-`translate_handler` (`crates/avi-daemon/src/lib.rs`) replica la misma
+`translate_handler` (`crates/daemon/src/lib.rs`) replica la misma
 validación (`empty_text` → 400,
 `model_missing` → 404 si el modelo se borra tras arrancar) y traduce con el
 motor CT2 residente del par, cargado obligatoriamente antes de servir peticiones, con la misma segmentación (oraciones y párrafos, por lotes) que la ruta directa: la misma entrada se traduce igual por las dos rutas.
@@ -164,7 +164,7 @@ de los motores residentes de inferencia.
 
 | Clave | Tipo | Significado |
 |---|---|---|
-| `schema_version` | string | Inyectada por `with_schema_version`/`emit_raw_json` (`crates/avi-core/src/json_emitter.rs`); ver [las dos versiones de esquema](../CONTRACT.md#las-dos-versiones-de-esquema) |
+| `schema_version` | string | Inyectada por `with_schema_version`/`emit_raw_json` (`crates/core/src/json_emitter.rs`); ver [las dos versiones de esquema](../CONTRACT.md#las-dos-versiones-de-esquema) |
 | `status` | string | Siempre `"translated"` |
 | `translated` | string | Texto traducido (o el texto de entrada en passthrough) |
 | `source_language` | string | Valor de `--source-language` tal como se pasó |

@@ -19,16 +19,16 @@ tokio = { version = "1.35", features = ["full"] }
 tokio-stream = "0.1"
 axum = { version = "0.7", features = ["ws"] }
 getrandom = "0.3"
-avi-audio = { path = "../avi-audio" }
-avi-core = { path = "../avi-core" }
-avi-process = { path = "../avi-process" }
-avi-session = { path = "../avi-session" }
-avi-shared = { path = "../avi-shared" }
-avi-term = { path = "../avi-term" }
-avi-store = { path = "../avi-store" }
-avi-stt = { path = "../avi-stt" }
-avi-tts = { path = "../avi-tts" }
-avi-translation = { path = "../avi-translation", optional = true }
+avi-audio = { path = "../audio" }
+avi-core = { path = "../core" }
+avi-process = { path = "../process" }
+avi-session = { path = "../session" }
+avi-shared = { path = "../shared" }
+avi-term = { path = "../term" }
+avi-store = { path = "../store" }
+avi-stt = { path = "../stt" }
+avi-tts = { path = "../tts" }
+avi-translation = { path = "../translation", optional = true }
 # Limpieza de ruido DPDFNet de todo audio que entra. Sin el feature, las
 # operaciones que la necesitan responden `denoise_unsupported` y nunca siguen con
 # el audio sin limpiar.
@@ -65,6 +65,6 @@ http-body-util = "0.1"
 tokio-tungstenite = "0.24"
 # Sembrador de modelos con la estructura real del almacén, para la prueba del
 # arranque con un modelo opcional ausente.
-avi-store = { path = "../avi-store", features = ["test-support"] }
+avi-store = { path = "../store", features = ["test-support"] }
 # Limpiador que devuelve el audio sin cambios, para las sesiones de prueba.
-avi-core = { path = "../avi-core", features = ["test-support"] }
+avi-core = { path = "../core", features = ["test-support"] }

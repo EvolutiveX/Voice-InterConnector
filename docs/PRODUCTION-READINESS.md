@@ -29,7 +29,7 @@ Do not rely on remembered file lists, test counts, or commit hashes from any pri
 4. `packaging/bootstrap/` (`install.sh`, `install.ps1` — the only code that runs before the binary exists), `packaging/bundle-manifest.json`, `packaging/pins.json`, and every module under `crates/xtask/src/` as declared in its `main.rs` — again read the declarations rather than a remembered list, which already went stale once: it omitted `publish`, `ui`, `pins`, `headers`, `comments`, `language`, `features`, `first_party`, `alsa_symbols` and `test_registry`.
 5. `.circleci/config.yml`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`.
 6. `tests/` in full (`cli_golden.rs`, `self_install_contract.rs`, `contract_conformance.rs`, `bootstrap/`) — map which modules/branches have coverage and which do not; get the actual current test count from the suite, never from memory. Check `cargo xtask` gates (`doctor`, `language`, `comments`, `pins`, `features`, `licenses --check`).
-7. `LICENSE`, `THIRD-PARTY-LICENSES.md`, `SOURCE-OFFER.md`, `crates/avi-store/assets/`.
+7. `LICENSE`, `THIRD-PARTY-LICENSES.md`, `SOURCE-OFFER.md`, `crates/store/assets/`.
 
 For each dimension below, the guiding double question is: (a) what is **verifiably** production-ready, and (b) what gap, fragility, or debt remains? A documentation claim is not evidence; a code citation is.
 <!-- </method> -->
@@ -37,13 +37,13 @@ For each dimension below, the guiding double question is: (a) what is **verifiab
 <!-- <dimensions> -->
 ## Dimensions to audit
 
-1. **CLI robustness and error handling.** Failure paths of every command (invalid input, corrupt/missing files, permissions, disk full, Ctrl+C mid-synthesis or mid-download, partial/corrupt model download, corrupted HuggingFace cache). Are error messages actionable and in a consistent language? Are exit codes coherent and documented for a programmatic consumer (subprocess from other languages — the central use case)? Check against `docs/CLI/CONTRACT.md` §9 and `crates/avi-core/src/exit_codes.rs`.
+1. **CLI robustness and error handling.** Failure paths of every command (invalid input, corrupt/missing files, permissions, disk full, Ctrl+C mid-synthesis or mid-download, partial/corrupt model download, corrupted HuggingFace cache). Are error messages actionable and in a consistent language? Are exit codes coherent and documented for a programmatic consumer (subprocess from other languages — the central use case)? Check against `docs/CLI/CONTRACT.md` §9 and `crates/core/src/exit_codes.rs`.
 
 2. **Programmatic contract.** Stability and completeness of `--json` outputs (does every command that needs it offer it? is the schema stable and documented in `docs/CLI/CONTRACT.md` and `USAGE.md`?), correct streams (stdout vs. stderr), behavior without a TTY, with pipes, and with non-UTF-8 locales/encodings (especially Windows consoles). Is `CLI_SCHEMA_VERSION` vs `DAEMON_SCHEMA_VERSION` respected?
 
 3. **Daemon.** Lifecycle under adverse conditions (port 8765 already in use, orphaned daemon after a crash, stale PID file, two concurrent instances, concurrent synthesis requests, model memory under prolonged use). Local HTTP endpoint security (loopback-only? any exposure risk?). CLI-daemon concurrency (two simultaneous `say` calls; `lifecycle_locked` behavior during `self`/`cleanup` operations).
 
-4. **Model and on-disk state management.** Real idempotency of `setup`, detection of a corrupt or incompatible cached model version (pinned `MODEL_REVISIONS` in `crates/avi-shared/src/paths.rs`), updating the model on a new pin, offline behavior, insufficient disk space, and cleanup (is there a documented deprovisioning path for the model and user data via `cleanup`/`self uninstall`?).
+4. **Model and on-disk state management.** Real idempotency of `setup`, detection of a corrupt or incompatible cached model version (pinned `MODEL_REVISIONS` in `crates/shared/src/paths.rs`), updating the model on a new pin, offline behavior, insufficient disk space, and cleanup (is there a documented deprovisioning path for the model and user data via `cleanup`/`self uninstall`?).
 
 5. **Real cross-platform compatibility** (beyond any already-audited UX equivalence): path assumptions (spaces, accents, OneDrive, non-standard HOME, XDG on Linux), permissions (per-user vs. per-machine install on Windows, `HKCU` handling), Apple Silicon vs. Intel, declared vs. actual minimum OS versions (glibc ≥ 2.28 per `packaging/bundle-manifest.json`, Windows 10 1903+ for the UTF-8 manifest), and hardware (CPU-only behavior on machines with little RAM; does documented performance match the worst case?).
 

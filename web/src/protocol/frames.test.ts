@@ -1,5 +1,5 @@
 // Tramas binarias contra los vectores byte a byte del catálogo del servidor
-// (`crates/avi-session/src/events.rs`).
+// (`crates/session/src/events.rs`).
 
 import { describe, expect, it } from "vitest";
 import { decodeAudioOut, encodeAudioIn, encodeVideoChunk, FrameDecodeError } from "./frames";

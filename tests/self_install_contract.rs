@@ -11,7 +11,7 @@
 //! ### Por qué este archivo existe y no está en `cli_golden.rs`
 //!
 //! La comprobación desde el motor ya la cubre
-//! `crates/avi-lifecycle/tests/acceptance.rs::criterion_6_setup_failure_keeps_install`: el
+//! `crates/lifecycle/tests/acceptance.rs::criterion_6_setup_failure_keeps_install`: el
 //! programa queda instalado, el estado del desenlace es un fallo de provisión y
 //! `Outcome::lifecycle_error()` da `setup_failed` con el 11 de la tabla cerrada. Lo que **no**
 //! se puede observar desde el motor es el `reason` del envelope ni el **código de salida del
@@ -58,7 +58,7 @@ use std::process::Command;
 
 /// Direcciones de red de las pruebas, compartidas con las de `avi-lifecycle`:
 /// la única definición del endpoint que cierra cada conexión.
-#[path = "../crates/avi-lifecycle/tests/support/net.rs"]
+#[path = "../crates/lifecycle/tests/support/net.rs"]
 #[allow(dead_code)]
 mod net;
 

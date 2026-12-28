@@ -18,12 +18,12 @@ anyhow = "1.0"
 regex = "1.10"
 serde_json = "1.0"
 # Tipos del bundle y pines desde la fuente única, sin red ni TLS.
-avi-shared = { path = "../avi-shared" }
+avi-shared = { path = "../shared" }
 # Arranque de consola, formato de tamaños y ayuda de la CLI en español,
 # compartidos con el producto.
-avi-term = { path = "../avi-term", features = ["cli"] }
+avi-term = { path = "../term", features = ["cli"] }
 # Primitivas de proceso compartidas con el producto, sin red.
-avi-process = { path = "../avi-process" }
+avi-process = { path = "../process" }
 zip = { version = "2.4", default-features = false, features = ["deflate"] }
 tar = "0.4"
 flate2 = "1.1"
@@ -31,8 +31,8 @@ flate2 = "1.1"
 tempfile = "3"
 # Versión vigente del envelope `--json` de la CLI, que el humo de
 # `xtask package` exige a `version --json` del binario empaquetado.
-avi-core = { path = "../avi-core" }
-avi-store = { path = "../avi-store" }
+avi-core = { path = "../core" }
+avi-store = { path = "../store" }
 # Lectura de ELF, Mach-O y PE para la auditoría de dependencias del bundle
 # (`xtask deps`): librerías importadas, versiones de símbolos y versión mínima
 # de macOS, igual en local que en la CI. Solo lectura, sin escritura de objetos.

@@ -226,7 +226,7 @@ versión mayor sea 0, lo que el integrador necesita saber de cada versión es es
   se entera.
 - **`schema_version` y la versión del paquete son contratos distintos.** Cada
   esquema (`CLI_SCHEMA_VERSION` y `DAEMON_SCHEMA_VERSION`, en
-  `crates/avi-core/src/json_emitter.rs`) solo sube cuando cambia la forma del
+  `crates/core/src/json_emitter.rs`) solo sube cuando cambia la forma del
   JSON que describe, con el criterio de las reglas de compatibilidad de
   [`docs/CLI/CONTRACT.md`](CLI/CONTRACT.md). Un cambio incompatible que no toca la
   forma del JSON, como el código de salida de una situación existente, sube el

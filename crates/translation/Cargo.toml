@@ -12,7 +12,7 @@ license = "MPL-2.0"
 publish = false
 
 [dependencies]
-avi-core = { path = "../avi-core" }
+avi-core = { path = "../core" }
 anyhow = "1.0"
 sentencepiece = { version = "0.13", optional = true }
 
@@ -44,14 +44,14 @@ native-translation = ["dep:ct2rs", "dep:sentencepiece"]
 [dev-dependencies]
 # Solo para los tests: distancia entre palabras con la que se mide la fidelidad
 # de la traducción.
-avi-core = { path = "../avi-core", features = ["test-support"] }
+avi-core = { path = "../core", features = ["test-support"] }
 # Lectura del corpus de referencia de traducción (pares {input, expected} en
 # JSON).
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 # Carpeta de los modelos reales que cargan las pruebas.
-avi-store = { path = "../avi-store", features = ["test-support"] }
+avi-store = { path = "../store", features = ["test-support"] }
 # Nombre único del modelo de traducción por par en los tests.
-avi-shared = { path = "../avi-shared" }
+avi-shared = { path = "../shared" }
 # Directorios de prueba con dueño: se borran al soltarse.
 tempfile = "3"

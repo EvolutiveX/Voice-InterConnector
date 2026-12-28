@@ -2,7 +2,7 @@
 
 Provisiona el runtime: descarga los modelos pinneados desde HuggingFace Hub, incluidos los modelos de traducción, que ya vienen convertidos. Es **idempotente**: una segunda ejecución con todo presente no descarga nada.
 
-**Implementación:** el motor es el módulo `setup` de `avi-lifecycle` (`crates/avi-lifecycle/src/setup.rs`), que aplica la semántica de provisión —selección de modelos, idempotencia por presencia del snapshot, re-descarga de `--force-update` sobre la selección y validación de cada modelo por presencia de sus ficheros—. En `src/main.rs` quedan solo `handle_setup` y el envelope `--json`, porque el parseo de la CLI y el emisor no viven en ese crate.
+**Implementación:** el motor es el módulo `setup` de `avi-lifecycle` (`crates/lifecycle/src/setup.rs`), que aplica la semántica de provisión —selección de modelos, idempotencia por presencia del snapshot, re-descarga de `--force-update` sobre la selección y validación de cada modelo por presencia de sus ficheros—. En `src/main.rs` quedan solo `handle_setup` y el envelope `--json`, porque el parseo de la CLI y el emisor no viven en ese crate.
 
 ---
 
@@ -42,7 +42,7 @@ La traducción es **obligatoria**: `setup` siempre provisiona `opus-mt-tc-big-es
 
 ## Modelos provisionados (`MODEL_REVISIONS`)
 
-Cada modelo se fija por **commit hash** de HuggingFace, así que un push upstream no se propaga a los usuarios. Los seis repositorios son propios, también los de modelos ajenos que no se modifican: así, que un tercero borre el suyo no impide instalar el programa. Fuente: `crates/avi-shared/src/paths.rs`, donde cada entrada (`ModelPin`) lleva el nombre lógico, el repo, la revisión y el tamaño aproximado de su descarga.
+Cada modelo se fija por **commit hash** de HuggingFace, así que un push upstream no se propaga a los usuarios. Los seis repositorios son propios, también los de modelos ajenos que no se modifican: así, que un tercero borre el suyo no impide instalar el programa. Fuente: `crates/shared/src/paths.rs`, donde cada entrada (`ModelPin`) lleva el nombre lógico, el repo, la revisión y el tamaño aproximado de su descarga.
 
 | Nombre lógico | Repo HF | Rol |
 |---|---|---|
@@ -55,7 +55,7 @@ Cada modelo se fija por **commit hash** de HuggingFace, así que un push upstrea
 
 Todos los modelos se provisionan siempre: no hay selección opcional.
 
-**Tamaño.** El tamaño de cada descarga es el `approx_bytes` de su `ModelPin` en [`MODEL_REVISIONS`](../../../crates/avi-shared/src/paths.rs). El tamaño se escribe en escala decimal y con un decimal separado por coma. El párrafo de apertura anuncia el total de la selección completa, en dos líneas fijas que caben en cualquier terminal; la segunda es la misma frase del tamaño que cierra el párrafo de la re-descarga:
+**Tamaño.** El tamaño de cada descarga es el `approx_bytes` de su `ModelPin` en [`MODEL_REVISIONS`](../../../crates/shared/src/paths.rs). El tamaño se escribe en escala decimal y con un decimal separado por coma. El párrafo de apertura anuncia el total de la selección completa, en dos líneas fijas que caben en cualquier terminal; la segunda es la misma frase del tamaño que cierra el párrafo de la re-descarga:
 
 ```
 Esta aplicación necesita 6 modelos de IA que colaboran en distintas funciones;
@@ -77,7 +77,7 @@ El watchdog interno de `cargo xtask bootstrap` recibe un latido separado (`AVI_S
 El espacio en disco coincide con la descarga: `hf-hub` publica cada archivo de `snapshots/` como enlace simbólico en Unix y como enlace duro en Windows, así que el blob no se duplica. Si el sistema de archivos no admite enlaces duros (FAT32, exFAT o algunos recursos de red), `hf-hub` copia el blob y el espacio en disco se duplica.
 **Descarga interrumpida.** `hf-hub` no reanuda por `Range`: una descarga interrumpida se repite completa desde el primer byte del archivo afectado.
 
-**Dónde se descargan.** A la **caché exclusiva de la aplicación**, no a la caché HF del usuario: `models_cache_dir()` ([`paths.rs`](../../../crates/avi-shared/src/paths.rs)); la ruta por sistema operativo está en la [arquitectura](../../DESIGN.md#arquitectura). La razón es que el borrado pueda ser de directorio entero sin tocar nada ajeno. **Si el usuario define `HF_HUB_CACHE` o `HF_HOME`, esa raíz pasa a ser compartida** y se respeta su elección: entonces `cleanup --model` limita el alcance a lo atribuible a la aplicación (solo los repos fijados y sus bloqueos, nunca `xet` ni el `.locks` completo) y `doctor` lo dice con `models.shared_root`.
+**Dónde se descargan.** A la **caché exclusiva de la aplicación**, no a la caché HF del usuario: `models_cache_dir()` ([`paths.rs`](../../../crates/shared/src/paths.rs)); la ruta por sistema operativo está en la [arquitectura](../../DESIGN.md#arquitectura). La razón es que el borrado pueda ser de directorio entero sin tocar nada ajeno. **Si el usuario define `HF_HUB_CACHE` o `HF_HOME`, esa raíz pasa a ser compartida** y se respeta su elección: entonces `cleanup --model` limita el alcance a lo atribuible a la aplicación (solo los repos fijados y sus bloqueos, nunca `xet` ni el `.locks` completo) y `doctor` lo dice con `models.shared_root`.
 
 **Caché de Xet.** En una raíz exclusiva, `ModelStore::new()` fija `HF_XET_CACHE` al subdirectorio `xet` de esa raíz antes de construir el cliente. `AVI_CACHE_DIR` mantiene ese aislamiento aun con `HF_HOME` o `HF_HUB_CACHE` definidos. Si se usa una raíz compartida, la aplicación no cambia `HF_XET_CACHE`.
 

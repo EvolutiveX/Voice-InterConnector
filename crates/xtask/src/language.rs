@@ -54,7 +54,7 @@ const MIN_SEGMENT: usize = 3;
 ///
 /// `media` tampoco entra, por la misma regla: es inglés válido y el árbol lo
 /// usa como tal en el tipo `MediaSourceStream` de symphonia, que el clonado sí
-/// enlaza. Meterlo daba falsos positivos en `crates/avi-audio/src/reference.rs`;
+/// enlaza. Meterlo daba falsos positivos en `crates/audio/src/reference.rs`;
 /// cualquier identificador español de verdad con ese segmento sigue siendo
 /// visible en contexto, pero el término técnico de la biblioteca no es deuda.
 ///

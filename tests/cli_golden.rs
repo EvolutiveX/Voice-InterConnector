@@ -43,7 +43,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-#[path = "../crates/avi-lifecycle/tests/support/release_server.rs"]
+#[path = "../crates/lifecycle/tests/support/release_server.rs"]
 mod release_server;
 use release_server::FakeReleaseServer;
 
@@ -270,7 +270,7 @@ fn port_open(port: u16) -> bool {
 // (`IsolatedInstance`: puerto efímero + `AVI_DATA_DIR` propio + evento de
 // readiness) y su propio apagado con cero huérfanos verificados a nivel SO.
 // Los tests de contrato puro no heredan este andamiaje: viven en
-// `crates/avi-daemon/tests/golden.rs`.
+// `crates/daemon/tests/golden.rs`.
 //
 // Presupuesto explícito por test:
 // techo = `REQUEST_FAILSAFE` del cliente HTTP del daemon (240 s por petición).
@@ -1514,7 +1514,7 @@ fn speech_transcribe_with_audio_matches_contract() {
             "transcribe",
             "--no-daemon",
             "--audio",
-            "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+            "crates/stt/tests/assets/parakeet_sample_16k.wav",
             "--source-language",
             "es",
         ],
@@ -4632,7 +4632,7 @@ mod tts {
             .ensure_initialized()
             .expect("voces de fábrica inicializadas");
         create_utterance(&inst, "default", "ocupada");
-        let wav = "crates/avi-stt/tests/assets/parakeet_sample_16k.wav";
+        let wav = "crates/stt/tests/assets/parakeet_sample_16k.wav";
         for route in ["--no-daemon", "--daemon"] {
             let synthesize = |voice: &'static str, label: &'static str| {
                 vec![
@@ -5392,7 +5392,7 @@ mod tts {
             .expect("voces de fábrica inicializadas");
         create_utterance(&inst, "default", "canary");
         let before = filesystem_snapshot(&inst.dir);
-        let wav = "crates/avi-stt/tests/assets/parakeet_sample_16k.wav";
+        let wav = "crates/stt/tests/assets/parakeet_sample_16k.wav";
         for name in [".", "..", "../voices/default"] {
             let mut cases: Vec<Vec<&str>> = vec![
                 vec!["voice", "remove", "--name", name, "--yes"],
@@ -5796,7 +5796,7 @@ mod tts {
                 "dub",
                 "--no-daemon",
                 "--audio",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
                 "--source-language",
                 "es",
                 "--target-language",
@@ -6143,7 +6143,7 @@ mod tts {
                 "--source-language",
                 "es",
                 "--audio",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ]);
             let (code, actual) = run_json_env(&args, &inst.contract_args());
             assert_eq!(code, 4, "{actual}");
@@ -6244,7 +6244,7 @@ mod tts {
                 "--name",
                 &name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &inst.args(),
         );
@@ -6419,7 +6419,7 @@ mod tts {
                 "--name",
                 &name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &a,
         );
@@ -6488,7 +6488,7 @@ mod tts {
                 "--name",
                 &name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &inst.contract_args(),
         );
@@ -6527,7 +6527,7 @@ mod tts {
                 "--name",
                 name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &envs,
         );
@@ -6629,7 +6629,7 @@ mod tts {
                 "--name",
                 &name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ])
             .envs(envs)
             .stdin(std::process::Stdio::null())
@@ -6758,7 +6758,7 @@ mod tts {
                 "--name",
                 &name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ])
             .envs(envs)
             .stdin(std::process::Stdio::null())
@@ -6799,7 +6799,7 @@ mod tts {
                 "--name",
                 "voz invalida",
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &a,
         );
@@ -6821,7 +6821,7 @@ mod tts {
         let sources: [&[&str]; 2] = [
             &[
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &["--mic", "--duration", "1"],
         ];
@@ -9057,7 +9057,7 @@ mod tts {
         let name = unique_label("clone_daemon");
         // El exit 0 es «secuencia completa hasta el evento final» (`started` →
         // latidos → `result` con `precomputed: true` = precarga iniciada). El orden de eventos se
-        // afirma en `crates/avi-daemon/tests/golden.rs`
+        // afirma en `crates/daemon/tests/golden.rs`
         // (`voices_clone_daemon_precomputed_true`); aquí se verifica el
         // contrato final a través del stream, sin cota de 1500 ms.
         let t0 = std::time::Instant::now();
@@ -9070,7 +9070,7 @@ mod tts {
                 "--name",
                 &name,
                 "--speech-reference",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
             ],
             &a,
         );
@@ -9117,7 +9117,7 @@ mod tts {
         let a = inst.args();
         let name = unique_label("reclone");
         let first = "assets/audios/Speech Sampler.wav";
-        let second = "crates/avi-stt/tests/assets/parakeet_sample_16k.wav";
+        let second = "crates/stt/tests/assets/parakeet_sample_16k.wav";
         let clone = |route: &str, reference: &str, force: bool| {
             let mut args = vec![
                 "--json",
@@ -9266,7 +9266,7 @@ mod tts {
                 "dub",
                 "--daemon",
                 "--audio",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
                 "--source-language",
                 "es",
                 "--target-language",
@@ -9326,7 +9326,7 @@ mod tts {
                 "dub",
                 "--daemon",
                 "--audio",
-                "crates/avi-stt/tests/assets/parakeet_sample_16k.wav",
+                "crates/stt/tests/assets/parakeet_sample_16k.wav",
                 "--source-language",
                 "en",
                 "--target-language",
