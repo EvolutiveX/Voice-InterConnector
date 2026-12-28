@@ -254,6 +254,12 @@ cargo xtask cut X.Y.Z   # valida, ejecuta las puertas y escribe los seis archivo
 El comando deja el árbol con seis archivos modificados y nada más: revisa el
 diff, en especial el CHANGELOG, antes de publicar.
 
+**Primera versión de un repositorio.** Sin ningún tag no hay versión anterior con
+la que comparar: `cut` acepta cualquier versión canónica y el CHANGELOG la enlaza
+a la página de su Release (`releases/tag/vX.Y.Z`) en lugar de a una comparación.
+Si el CHANGELOG ya tiene versiones publicadas, la falta de tags es del clon y el
+corte aborta: tráelos con `git fetch --tags`.
+
 `cut` **no** crea commits, tags ni pushes. Valida en memoria los seis archivos
 antes de tocar el disco: la versión canónica `X.Y.Z`, mayor que el último tag
 alcanzable; el árbol y el índice limpios, archivos no rastreados incluidos;

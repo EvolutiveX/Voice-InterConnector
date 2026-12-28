@@ -67,8 +67,10 @@ pub(crate) struct CutPlan {
 /// El estado del repositorio que la prevalidación necesita, resuelto una vez para
 /// que el cálculo y la validación trabajen sobre la misma foto.
 pub(crate) struct RepoState {
-    pub last_tag: String,
+    /// Versión del último tag; `None` si el repositorio aún no tiene ninguno.
+    pub last_tag: Option<String>,
     pub porcelain: String,
+    /// Commits posteriores al último tag, o todos si no hay ninguno.
     pub commits_since_tag: usize,
     pub changelog: String,
     pub date: String,
@@ -148,18 +150,27 @@ pub(crate) fn prevalidate(version: &str, state: &RepoState) -> Result<()> {
             version
         );
     };
-    let Some(ultima) = parse_version(state.last_tag.trim_start_matches('v')) else {
-        bail!(
-            "el último tag '{}' no es X.Y.Z canónico; no se puede comparar la versión",
-            state.last_tag
-        );
-    };
-    if new_version <= ultima {
-        bail!(
-            "la versión {} no es mayor que el último tag v{}",
-            version,
-            state.last_tag
-        );
+    match &state.last_tag {
+        Some(last) => {
+            let Some(last_version) = parse_version(last) else {
+                bail!(
+                    "el último tag '{last}' no es X.Y.Z canónico; no se puede comparar la versión"
+                );
+            };
+            if new_version <= last_version {
+                bail!("la versión {version} no es mayor que el último tag v{last}");
+            }
+        }
+        // Sin tags solo puede ser la primera versión. Si el CHANGELOG ya tiene
+        // alguna publicada, a este clon le faltan los tags.
+        None => {
+            let published = Regex::new(r"(?m)^## \[\d+\.\d+\.\d+\]")?;
+            if published.is_match(&state.changelog) {
+                bail!(
+                    "CHANGELOG.md tiene versiones publicadas, pero el repositorio no tiene ningún tag: tráelos con `git fetch --tags` antes del corte"
+                );
+            }
+        }
     }
     if !state.porcelain.trim().is_empty() {
         bail!(
@@ -168,10 +179,7 @@ pub(crate) fn prevalidate(version: &str, state: &RepoState) -> Result<()> {
         );
     }
     if state.commits_since_tag == 0 {
-        bail!(
-            "no hay commits desde el tag v{} — el rango está vacío; commitea antes del corte",
-            state.last_tag
-        );
+        bail!("no hay commits desde el último tag — el rango está vacío; commitea antes del corte");
     }
     check_curated(&state.changelog)
 }
@@ -235,8 +243,12 @@ pub(crate) fn plan_cut(root: &Path, version: &str, state: &RepoState) -> Result<
         expected: offer_expected,
     });
 
-    let changelog_expected =
-        promote_changelog_text(&state.changelog, version, &state.last_tag, &state.date)?;
+    let changelog_expected = promote_changelog_text(
+        &state.changelog,
+        version,
+        state.last_tag.as_deref(),
+        &state.date,
+    )?;
     files.push(PlannedFile {
         path: PathBuf::from("CHANGELOG.md"),
         original: state.changelog.clone(),
@@ -474,9 +486,13 @@ pub(crate) fn recover_at(reg: &Path) -> Result<ResumeOutcome> {
 
 /// Resuelve la foto del repositorio que la prevalidación y el cálculo comparten.
 fn load_state(root: &Path) -> Result<RepoState> {
-    let last = last_tag()?;
+    let last = last_tag(root)?;
     let porcelain = git(root, &["status", "--porcelain"])?;
-    let commits = git(root, &["rev-list", "--count", &format!("v{last}..HEAD")])?;
+    let range = match &last {
+        Some(last) => format!("v{last}..HEAD"),
+        None => "HEAD".to_string(),
+    };
+    let commits = git(root, &["rev-list", "--count", &range])?;
     let commits_since_tag = commits.trim().parse().unwrap_or(0);
     let changelog = std::fs::read_to_string(root.join("CHANGELOG.md"))?;
     let date = today_iso()?;
@@ -609,7 +625,7 @@ mod tests {
 
     fn state(last: &str, changelog: String) -> RepoState {
         RepoState {
-            last_tag: last.to_string(),
+            last_tag: Some(last.to_string()),
             porcelain: String::new(),
             commits_since_tag: 3,
             changelog,
@@ -794,6 +810,70 @@ mod tests {
             0,
             "ninguna puerta debe ejecutarse al prevalidar"
         );
+    }
+
+    /// CHANGELOG curado de un proyecto que aún no ha publicado ninguna versión.
+    fn first_changelog() -> String {
+        "# Changelog\n\n## Tabla de contenidos\n\n- [No publicado](#no-publicado)\n\n## [No publicado]\n\n- presentación del producto.\n"
+            .to_string()
+    }
+
+    /// Sin tags no hay versión anterior con la que comparar: vale cualquier versión
+    /// canónica, y las demás comprobaciones siguen en pie.
+    #[test]
+    fn first_cut_accepts_any_canonical_version() {
+        let mut first = state("0.50.0", first_changelog());
+        first.last_tag = None;
+        prevalidate("1.0.0", &first).unwrap();
+        prevalidate("0.1.0", &first).unwrap();
+        assert!(prevalidate("1.0", &first).is_err());
+        first.porcelain = " M src/main.rs\n".to_string();
+        assert!(prevalidate("1.0.0", &first).is_err());
+    }
+
+    /// Un CHANGELOG con versiones publicadas y ningún tag es un clon al que le faltan los
+    /// tags, no un proyecto nuevo: el corte se detiene en lugar de darlo por el primero.
+    #[test]
+    fn missing_tags_are_not_taken_for_a_first_cut() {
+        let mut without_tags = state("0.50.0", curated_changelog());
+        without_tags.last_tag = None;
+        let err = prevalidate("0.51.0", &without_tags).unwrap_err();
+        assert!(err.to_string().contains("git fetch --tags"), "{err}");
+    }
+
+    /// El plan de la primera versión enlaza a su propia página y queda validado.
+    #[test]
+    fn first_cut_plan_links_to_its_release() {
+        let root = repo_root();
+        let mut first = state("0.50.0", first_changelog());
+        first.last_tag = None;
+        let probe = probe_version(&root);
+        let plan = plan_cut(&root, &probe, &first).unwrap();
+        validate_plan(&plan).unwrap();
+        let changelog = &plan
+            .files
+            .last()
+            .expect("el CHANGELOG cierra el plan")
+            .expected;
+        assert!(
+            changelog.contains(&format!("/releases/tag/v{probe}")),
+            "{changelog}"
+        );
+    }
+
+    /// El estado se lee del repositorio indicado: con tag cuenta los commits posteriores;
+    /// sin ninguno, todos.
+    #[test]
+    fn state_reads_the_last_tag_when_there_is_one() {
+        let (_work, root, _, _) = isolated_cut_repo();
+        let tagged = load_state(&root).unwrap();
+        assert_eq!(tagged.last_tag.as_deref(), Some("0.50.0"));
+        assert_eq!(tagged.commits_since_tag, 0);
+
+        git(&root, &["tag", "-d", "v0.50.0"]);
+        let untagged = load_state(&root).unwrap();
+        assert_eq!(untagged.last_tag, None);
+        assert_eq!(untagged.commits_since_tag, 1);
     }
 
     #[test]

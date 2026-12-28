@@ -833,24 +833,27 @@ fn check_source_offer(version: &str) -> Result<()> {
     diff_source_offer(&current, &rendered).map_err(|msg| anyhow!(msg))
 }
 
-/// Reemplaza la versión en un archivo usando el regex con dos grupos de captura.
-/// Resuelve el último tag anotado en el repositorio.
-fn last_tag() -> Result<String> {
-    let output = doctor::probe_command("git")
-        .args(["describe", "--tags", "--abbrev=0"])
-        .output()?;
-    if !output.status.success() {
-        anyhow::bail!("no se pudo determinar el último tag con git describe");
+/// Último tag alcanzable desde `HEAD`, sin la `v`, o `None` si el repositorio no
+/// tiene ninguno.
+fn last_tag(root: &Path) -> Result<Option<String>> {
+    if publish::git(root, &["tag", "--list"])?.trim().is_empty() {
+        return Ok(None);
     }
-    let tag = String::from_utf8(output.stdout)?;
-    Ok(tag.trim().trim_start_matches('v').to_string())
+    let tag = publish::git(root, &["describe", "--tags", "--abbrev=0"])?;
+    Ok(Some(tag.trim().trim_start_matches('v').to_string()))
 }
 
 /// Transformación pura: renombra `## [No publicado]` → `## [version] — date`,
-/// actualiza su entrada de ToC y añade la definición de enlace de comparación.
+/// actualiza su entrada de ToC y añade la definición de enlace: a la comparación
+/// con la versión anterior o, en la primera versión, a la página de su Release.
 /// Falla ruidosamente si la sección ya fue promovida, si no existe `[No publicado]`
 /// o si su cuerpo conserva marcadores `<!-- TODO: curar -->`.
-fn promote_changelog_text(text: &str, version: &str, last: &str, date: &str) -> Result<String> {
+fn promote_changelog_text(
+    text: &str,
+    version: &str,
+    last: Option<&str>,
+    date: &str,
+) -> Result<String> {
     // Invariante: no promover dos veces sobre la misma versión. Anclado a inicio
     // de línea: una mención del literal en la prosa no debe contar como cabecera.
     let version_heading = format!("## [{}]", version);
@@ -899,13 +902,16 @@ fn promote_changelog_text(text: &str, version: &str, last: &str, date: &str) -> 
     result = result.replacen(toc_line, &new_toc_line, 1);
 
     // 3) Insertar la definición de enlace tras la última definición existente
-    // (las definiciones viven al final del archivo, en orden ascendente).
-    let link_def = format!(
-        "[{}]: https://github.com/{}/compare/v{}...v{}",
-        version, GITHUB_REPO, last, version
-    );
+    // (las definiciones viven al final del archivo, en orden ascendente). La
+    // primera va tras una línea en blanco: pegada al texto, Markdown la leería
+    // como parte del último párrafo.
+    let (target, separator) = match last {
+        Some(last) => (format!("compare/v{last}...v{version}"), "\n"),
+        None => (format!("releases/tag/v{version}"), "\n\n"),
+    };
+    let link_def = format!("[{version}]: https://github.com/{GITHUB_REPO}/{target}");
     result = result.trim_end().to_string();
-    result.push('\n');
+    result.push_str(separator);
     result.push_str(&link_def);
     result.push('\n');
 
@@ -997,11 +1003,12 @@ fn validate_changelog_text(text: &str, version: &str) -> Result<()> {
         );
     }
 
-    // 3) Definición de enlace de comparación de la versión.
+    // 3) Definición de enlace de la versión: de comparación, o a su Release si es
+    // la primera.
     let link_prefix = format!("[{}]: ", version);
     if !text.lines().any(|l| l.starts_with(&link_prefix)) {
         anyhow::bail!(
-            "falta la definición de enlace de comparación para [{}] en CHANGELOG.md (esperado `[{}]: …/compare/…`)",
+            "falta la definición de enlace de comparación para [{}] en CHANGELOG.md (esperado `[{}]: …/compare/…`, o `…/releases/tag/…` en la primera versión)",
             version,
             version
         );
@@ -3309,7 +3316,8 @@ mod tests {
     #[test]
     fn test_promote_changelog_happy_path() {
         let out =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         // Cabecera renombrada; la sección [No publicado] desaparece.
         assert!(out.contains("## [0.20.4] — 2026-09-24"));
         assert!(!out.contains("## [No publicado]"));
@@ -3324,12 +3332,30 @@ mod tests {
         assert!(out.contains("- algo curado a mano durante el desarrollo."));
     }
 
+    /// La primera versión no tiene con cuál compararse: enlaza a su página del Release. La
+    /// definición va tras una línea en blanco, porque pegada al texto Markdown la leería
+    /// como parte del último párrafo.
+    #[test]
+    fn test_promote_changelog_first_version() {
+        let first = "# Changelog\n\n## Tabla de contenidos\n\n- [No publicado](#no-publicado)\n\n## [No publicado]\n\n- presentación del producto.\n";
+        let out = promote_changelog_text(first, "1.0.0", None, "2026-12-28").unwrap();
+        assert!(
+            out.ends_with(
+                "- presentación del producto.\n\n[1.0.0]: https://github.com/EvolutiveX/Voice-InterConnector/releases/tag/v1.0.0\n"
+            ),
+            "{out}"
+        );
+        assert!(validate_changelog_text(&out, "1.0.0").is_ok());
+    }
+
     #[test]
     fn test_promote_changelog_fails_without_unreleased() {
         // Un CHANGELOG ya promovido no tiene sección [No publicado] que promover.
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
-        let err = promote_changelog_text(&promoted, "0.20.5", "0.20.4", "2026-09-25").unwrap_err();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
+        let err =
+            promote_changelog_text(&promoted, "0.20.5", Some("0.20.4"), "2026-09-25").unwrap_err();
         assert!(err.to_string().contains("No publicado"));
     }
 
@@ -3339,29 +3365,33 @@ mod tests {
             "- algo curado a mano durante el desarrollo.",
             "- algo a medias.  <!-- TODO: curar -->",
         );
-        let err = promote_changelog_text(&with_todo, "0.20.4", "0.20.3", "2026-09-24").unwrap_err();
+        let err =
+            promote_changelog_text(&with_todo, "0.20.4", Some("0.20.3"), "2026-09-24").unwrap_err();
         assert!(err.to_string().contains("TODO: curar"));
     }
 
     #[test]
     fn test_promote_changelog_fails_if_version_already_exists() {
         // La versión objetivo coincide con una sección de versión ya presente.
-        let err = promote_changelog_text(&sample_changelog(), "0.20.3", "0.20.2", "2026-09-24")
-            .unwrap_err();
+        let err =
+            promote_changelog_text(&sample_changelog(), "0.20.3", Some("0.20.2"), "2026-09-24")
+                .unwrap_err();
         assert!(err.to_string().contains("ya existe"));
     }
 
     #[test]
     fn test_validate_changelog_promoted_passes() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         assert!(validate_changelog_text(&promoted, "0.20.4").is_ok());
     }
 
     #[test]
     fn test_validate_changelog_fails_without_toc() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         let without_toc = promoted.replace("- [0.20.4 — 2026-09-24](#0204--2026-09-24)\n", "");
         let err = validate_changelog_text(&without_toc, "0.20.4").unwrap_err();
         assert!(err.to_string().contains("tabla de contenidos"));
@@ -3370,7 +3400,8 @@ mod tests {
     #[test]
     fn test_validate_changelog_fails_without_link() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         let without_link = promoted.replace(
             "[0.20.4]: https://github.com/EvolutiveX/Voice-InterConnector/compare/v0.20.3...v0.20.4\n",
             "",
@@ -3382,7 +3413,8 @@ mod tests {
     #[test]
     fn test_validate_changelog_fails_with_leftover_todo() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         let with_todo = promoted.replace(
             "- algo curado a mano durante el desarrollo.",
             "- algo a medias.  <!-- TODO: curar -->",
@@ -3394,7 +3426,8 @@ mod tests {
     #[test]
     fn test_validate_changelog_fails_with_leftover_unreleased() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         // Reintroducir una sección [No publicado] sin promover.
         let with_leftover = promoted.replace(
             "## [0.20.4] — 2026-09-24",
@@ -3415,7 +3448,7 @@ mod tests {
             "- redefine `release`: renombra la cabecera `## [No publicado]` a `## [X.Y.Z]`.",
         );
         let promoted =
-            promote_changelog_text(&with_prose, "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&with_prose, "0.20.4", Some("0.20.3"), "2026-09-24").unwrap();
         // La cabecera real se promovió; la mención en prosa se conserva intacta.
         assert!(promoted.contains("## [0.20.4] — 2026-09-24"));
         assert!(promoted.contains("renombra la cabecera `## [No publicado]`"));
@@ -3426,14 +3459,16 @@ mod tests {
     #[test]
     fn test_validate_changelog_anchors_passes_on_promoted() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         assert!(validate_changelog_anchors(&promoted).is_ok());
     }
 
     #[test]
     fn test_validate_changelog_anchors_fails_with_old_anchor_without_double_dash() {
         let promoted =
-            promote_changelog_text(&sample_changelog(), "0.20.4", "0.20.3", "2026-09-24").unwrap();
+            promote_changelog_text(&sample_changelog(), "0.20.4", Some("0.20.3"), "2026-09-24")
+                .unwrap();
         // Ancla que no coincide con la que GitHub asigna a la cabecera.
         let broken_anchor = promoted.replace(
             "- [0.20.4 — 2026-09-24](#0204--2026-09-24)",
