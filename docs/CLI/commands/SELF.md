@@ -331,7 +331,7 @@ Se reparará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   "install_dir": "%LOCALAPPDATA%\\Programs\\evolutivex-voice-interconnector",
   "models": "failed",
   "models_cause": {
-    "message": "dpdfnet2: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/5e68e31b36d366ae59db0edf3d204c29ee094490?recursive=true) (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/5e68e31b36d366ae59db0edf3d204c29ee094490?recursive=true)",
+    "message": "dpdfnet2: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/4ec3de99c11a7ea912c1f888baed39343de43bb4?recursive=true) (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/4ec3de99c11a7ea912c1f888baed39343de43bb4?recursive=true)",
     "reason": "network_error"
   },
   "path_integrated": false,
@@ -382,10 +382,10 @@ Se instalará evolutivex-voice-interconnector 1.0.0 (x86_64-pc-windows-msvc)
   [2/3] ✓ Instalación registrada       0,0 s
   [3/3] ● dpdfnet2 · descargando
   [3/3] ● dpdfnet2                     10,2 s · descargando · 0 B · 0 B/s
-2026-05-12T10:30:00.000000Z ERROR hf_hub::retry: retry exhausted url=https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/5e68e31b36d366ae59db0edf3d204c29ee094490?recursive=true max_attempts=5
+2026-05-12T10:30:00.000000Z ERROR hf_hub::retry: retry exhausted url=https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/4ec3de99c11a7ea912c1f888baed39343de43bb4?recursive=true max_attempts=5
   [3/3] ✗ dpdfnet2                     15,4 s
 ──────────────────────────────────────────────────
-Error: La provisión de modelos no se completó (network_error: dpdfnet2: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/5e68e31b36d366ae59db0edf3d204c29ee094490?recursive=true) (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/5e68e31b36d366ae59db0edf3d204c29ee094490?recursive=true)). El programa queda instalado en %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector y puedes reintentarlo con `evolutivex-voice-interconnector setup`.
+Error: La provisión de modelos no se completó (network_error: dpdfnet2: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/4ec3de99c11a7ea912c1f888baed39343de43bb4?recursive=true) (https://huggingface.co/api/models/EvolutiveX/dpdfnet2-48khz-hr-f16/tree/4ec3de99c11a7ea912c1f888baed39343de43bb4?recursive=true)). El programa queda instalado en %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector y puedes reintentarlo con `evolutivex-voice-interconnector setup`.
 Solución: Repite la descarga con `evolutivex-voice-interconnector setup`.
 ```
 

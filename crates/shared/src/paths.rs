@@ -367,7 +367,7 @@ pub const MODEL_REVISIONS: &[ModelPin] = &[
     ModelPin {
         name: "opus-mt-tc-big-es-en",
         repo: "EvolutiveX/opus-mt-tc-big-es-en-ct2-int8",
-        revision: "ef46e61af1021c16b0d6808935b8fe76ef477a03",
+        revision: "71f9279939c219a917a128a0e0fa620123406203",
         approx_bytes: 245_042_624,
         files: TRANSLATION_FILES,
         startup_optional: false,
@@ -375,7 +375,7 @@ pub const MODEL_REVISIONS: &[ModelPin] = &[
     ModelPin {
         name: "opus-mt-tc-big-en-es",
         repo: "EvolutiveX/opus-mt-tc-big-en-es-ct2-int8",
-        revision: "e0286eb9e04e953265a7c1f45562f7ee8d77a18c",
+        revision: "8147a9f799f3d210128b02fc4b0869baeaad7b62",
         approx_bytes: 245_366_199,
         files: TRANSLATION_FILES,
         startup_optional: false,
@@ -389,7 +389,7 @@ pub const MODEL_REVISIONS: &[ModelPin] = &[
     ModelPin {
         name: TRANSCRIPTION_MODEL,
         repo: "EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8",
-        revision: "6ef325bacbdbe0353e8f6b4a4cc641f0e00afa72",
+        revision: "d0a73451327953ca6eaeca71794ba3a86860400a",
         approx_bytes: 660_289_683,
         files: &[
             "encoder-model.int8.onnx",
@@ -408,7 +408,7 @@ pub const MODEL_REVISIONS: &[ModelPin] = &[
     ModelPin {
         name: DPDFNET_MODEL,
         repo: "EvolutiveX/dpdfnet2-48khz-hr-f16",
-        revision: "5e68e31b36d366ae59db0edf3d204c29ee094490",
+        revision: "4ec3de99c11a7ea912c1f888baed39343de43bb4",
         approx_bytes: 5_235_396,
         files: &[DPDFNET_MODEL_FILE],
         startup_optional: false,
@@ -420,7 +420,7 @@ pub const MODEL_REVISIONS: &[ModelPin] = &[
     ModelPin {
         name: CLONING_MODEL,
         repo: "EvolutiveX/qwen3-tts-12hz-0.6b-base",
-        revision: "25277e9aeb7606e16d508c7f434c72098fc7a8c2",
+        revision: "4993179c90db331cf3304040ee9f8bc48019c6e9",
         approx_bytes: 2_516_100_892,
         files: QWEN3_TTS_SNAPSHOT_FILES,
         startup_optional: false,
@@ -430,7 +430,7 @@ pub const MODEL_REVISIONS: &[ModelPin] = &[
     ModelPin {
         name: SILERO_VAD_MODEL,
         repo: "EvolutiveX/silero-vad-v6.3-onnx",
-        revision: "8460b1b6c74da5fa3ef0e33a4546348cfcd7e193",
+        revision: "daeabeeadd8b27318df29aaf1664cd94338d8b35",
         approx_bytes: 2_204_103,
         files: &[SILERO_VAD_MODEL_FILE],
         startup_optional: true,

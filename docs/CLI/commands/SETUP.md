@@ -373,9 +373,9 @@ Se volverán a descargar los 6 modelos y se detendrá el daemon si está en marc
 en total suman unos 3,7 GB de espacio en disco.
   [1/6] ● opus-mt-tc-big-es-en · descargando
   [1/6] ● opus-mt-tc-big-es-en 10,2 s · descargando · 0 B · 0 B/s
-2026-12-05T06:08:16.045986Z ERROR hf_hub::retry: retry exhausted url=https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true max_attempts=5
+2026-12-05T06:08:16.045986Z ERROR hf_hub::retry: retry exhausted url=https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/71f9279939c219a917a128a0e0fa620123406203?recursive=true max_attempts=5
   [1/6] ✗ opus-mt-tc-big-es-en 15,7 s
 ──────────────────────────────────────────────────
-Error: opus-mt-tc-big-es-en: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true) (https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/ef46e61af1021c16b0d6808935b8fe76ef477a03?recursive=true).
+Error: opus-mt-tc-big-es-en: HTTP request error: error sending request for url (https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/71f9279939c219a917a128a0e0fa620123406203?recursive=true) (https://huggingface.co/api/models/EvolutiveX/opus-mt-tc-big-es-en-ct2-int8/tree/71f9279939c219a917a128a0e0fa620123406203?recursive=true).
 Solución: Comprueba la conexión a Internet y repite la orden.
 ```

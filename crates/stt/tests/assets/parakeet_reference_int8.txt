@@ -1,5 +1,5 @@
 # Dorado de la referencia int8 del decodificador TDT.
-# Procedencia: EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8 rev 6ef325bacbdbe0353e8f6b4a4cc641f0e00afa72;
+# Procedencia: EvolutiveX/parakeet-tdt-0.6b-v3-onnx-int8 rev d0a73451327953ca6eaeca71794ba3a86860400a;
 # sha256 encoder 5fdac8d3..., decoder_joint 4182e087..., nemo128 ccf3ec81..., vocab d5854467...
 # Referencia: decodificador voraz independiente en Python (onnxruntime 1.28.0), 2026-12-23. Periodo fijo de 80 ms.
 # `human_reading_with_noise_16k`: lectura humana de «La Edad de Oro» de José Martí (LibriVox, dominio publico)
