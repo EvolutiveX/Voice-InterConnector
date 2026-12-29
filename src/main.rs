@@ -36,7 +36,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-const VERSION: &str = "0.54.0";
+const VERSION: &str = "1.0.0";
 
 /// Resuelve la dirección de escucha del daemon. Delega en la fuente única del
 /// protocolo —`EVOLUTIVEX_VOICE_INTERCONNECTOR_DAEMON_PORT` con reserva en `DEFAULT_ADDR`—, y solo convierte

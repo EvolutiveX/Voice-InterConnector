@@ -8,9 +8,9 @@ y el proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/), co
 
 ## Tabla de contenidos
 
-- [No publicado](#no-publicado)
+- [1.0.0 — 2026-12-28](#100--2026-12-28)
 
-## [No publicado]
+## [1.0.0] — 2026-12-28
 
 Trabajar con voz suele obligar a enviar grabaciones a un servicio en la nube, pagar por uso o tener una tarjeta gráfica. EvolutiveX Voice-InterConnector lo hace todo en tu equipo y con el procesador: transcribe, traduce, habla con tu voz y dobla en vivo, en español e inglés. Tras descargar los modelos funciona sin conexión.
 
@@ -39,3 +39,5 @@ Es la primera versión publicada con la marca EvolutiveX y continúa el desarrol
 - **Espacio:** los modelos ocupan unos 3,7 GB y se descargan una sola vez.
 - La voz la genera EvolutiveX Voice Engine 1.0.0, un programa aparte con licencia propietaria que se puede usar y redistribuir sin modificar.
 - **Sin FFmpeg.** El programa ya no trae ni necesita FFmpeg: la grabación, la exportación de sesiones y `speech denoise` usan código propio. Por eso `speech denoise` solo admite archivos WAV y MP4; la clonación de voces conserva WAV, MP3, M4A, FLAC y OGG.
+
+[1.0.0]: https://github.com/EvolutiveX/Voice-InterConnector/releases/tag/v1.0.0

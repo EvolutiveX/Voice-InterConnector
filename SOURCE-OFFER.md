@@ -1,13 +1,13 @@
 # Disponibilidad del código fuente (MPL-2.0 §3.2)
 
-**EvolutiveX Voice-InterConnector 0.54.0** se distribuye bajo la licencia
+**EvolutiveX Voice-InterConnector 1.0.0** se distribuye bajo la licencia
 **MPL-2.0** (ver `LICENSE`). Conforme a la sección 3.2 de la MPL-2.0,
 el código fuente correspondiente a esta versión exacta está disponible en:
 
 - **Código fuente (tarball del tag):**
-  <https://github.com/EvolutiveX/Voice-InterConnector/archive/refs/tags/v0.54.0.tar.gz>
-- **Release v0.54.0 (artefactos y notas):**
-  <https://github.com/EvolutiveX/Voice-InterConnector/releases/tag/v0.54.0>
+  <https://github.com/EvolutiveX/Voice-InterConnector/archive/refs/tags/v1.0.0.tar.gz>
+- **Release v1.0.0 (artefactos y notas):**
+  <https://github.com/EvolutiveX/Voice-InterConnector/releases/tag/v1.0.0>
 - **Repositorio:** <https://github.com/EvolutiveX/Voice-InterConnector>
 
 Las atribuciones de las dependencias redistribuidas están en
