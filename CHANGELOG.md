@@ -19,7 +19,7 @@ Es la primera versión publicada con la marca EvolutiveX y continúa el desarrol
 ### Añadido
 
 - **Doblaje en vivo.** `app` abre una interfaz en el navegador: hablas ante la cámara y te escuchas con otra voz o en el otro idioma. Al terminar puedes revisar la sesión y guardarla como vídeo MP4.
-- **Clonación de voz.** `voice clone` crea una voz con unos diez segundos de audio, de un archivo o del micrófono. Con ella puedes hablar en español y en inglés.
+- **Clonación de voz.** `voice clone` crea una voz con unos diez segundos de audio, de un archivo o del micrófono; al grabar en vivo, la interfaz muestra un texto guía con puntuación variada para leer con naturalidad. Con ella puedes hablar en español y en inglés.
 - **Síntesis.** `speech say` lee un texto en voz alta y `speech synthesize` lo guarda como audio. Hay una voz incluida, `default`.
 - **Transcripción y traducción.** `speech transcribe` pasa la voz a texto, con el tiempo de cada palabra si lo pides, y `translate` traduce textos.
 - **Doblaje de archivos.** `speech dub` transcribe una grabación, la traduce y la dice con la voz que elijas.

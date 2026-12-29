@@ -45,9 +45,9 @@ const ACCEPTED_AUDIO = ".wav,.flac,.mp3,.ogg,.m4a,audio/*";
  * máximo de grabación.
  */
 const SAMPLE_TEXT = [
-  "Hola, soy tu voz. Hoy quiero presentarme con calma, porque una buena muestra vale más que una larga.",
-  "¿Sabes qué es lo mejor? Que todo ocurre aquí, en tu equipo, sin enviar nada a ningún servidor.",
-  "Ahora viene lo importante: habla con naturalidad, respira entre frases y no fuerces la voz.",
+  "Mientras leo este texto, el sistema está grabando una nueva huella a partir de mi identidad vocal.",
+  "Luego, el sistema será capaz de utilizar esta huella para sintetizar frases artificialmente, conservando el timbre y prosodia de mi voz.",
+  "¿Qué idiomas soporta el sistema? Actualmente soporta español e inglés, pero próximamente, ¡se agregarán nuevos idiomas!",
 ].join("\n\n");
 
 /** Sesiones que se pueden abrir: las que aún se preparan se esperan en revisión. */
