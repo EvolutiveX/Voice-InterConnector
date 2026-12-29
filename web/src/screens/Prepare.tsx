@@ -39,6 +39,17 @@ const RECORD_MAX_MS = 30_000;
 const SAMPLE_RATE = 48_000;
 const ACCEPTED_AUDIO = ".wav,.flac,.mp3,.ogg,.m4a,audio/*";
 
+/**
+ * Texto guía al grabar la muestra por micrófono: puntuación variada para una
+ * prosodia rica. Corto a propósito: se lee en unos 15 segundos, dentro del
+ * máximo de grabación.
+ */
+const SAMPLE_TEXT = [
+  "Hola, soy tu voz. Hoy quiero presentarme con calma, porque una buena muestra vale más que una larga.",
+  "¿Sabes qué es lo mejor? Que todo ocurre aquí, en tu equipo, sin enviar nada a ningún servidor.",
+  "Ahora viene lo importante: habla con naturalidad, respira entre frases y no fuerces la voz.",
+].join("\n\n");
+
 /** Sesiones que se pueden abrir: las que aún se preparan se esperan en revisión. */
 const LISTED_STATUS: Record<string, string> = {
   finalized: "",
@@ -415,7 +426,12 @@ export function Prepare({ config, onStart, onOpenSession }: PrepareProps) {
                     <span>Subir archivo</span>
                   </label>
                 </div>
-                {phase === "recording" && <p role="status">Grabando la muestra…</p>}
+                {phase === "recording" && (
+                  <>
+                    <p role="status">Grabando la muestra… Lee el texto siguiente con naturalidad:</p>
+                    <blockquote class="sample-text">{SAMPLE_TEXT}</blockquote>
+                  </>
+                )}
                 {cloning && (
                   <p role="status" class="busy">
                     {phase === "processing"
