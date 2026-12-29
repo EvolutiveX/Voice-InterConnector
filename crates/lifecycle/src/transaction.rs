@@ -335,7 +335,6 @@ fn fix_permissions(program_dir: &Path, placed: &[String]) -> anyhow::Result<()> 
     for relative in placed {
         let path = program_dir.join(to_platform_path(relative));
         let permissions = if *relative == section.executable
-            || (relative == "ffmpeg" && section.required.contains(relative))
             || (relative == "evolutivex-voice-engine" && section.required.contains(relative))
         {
             0o755

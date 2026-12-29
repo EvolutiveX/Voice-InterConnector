@@ -9,7 +9,7 @@
 //!
 //! | Capa | Flag | Contenido | Mecanismo |
 //! |---|---|---|---|
-//! | Repositorio | `--repo` (por defecto) | `target/`, `ort-bundle/`, `ffmpeg-bundle/`, salidas de `package`, binario y objetos del motor y cobertura | `xtask` |
+//! | Repositorio | `--repo` (por defecto) | `target/`, `ort-bundle/`, salidas de `package`, binario y objetos del motor y cobertura | `xtask` |
 //! | Aplicación | `--app` | Instalación y estado del usuario | Delegado en `self uninstall --yes` (o `cleanup --all --yes` si el canal es `homebrew` o si `self uninstall` responde `not_installed`, porque sin recibo de instalación `cleanup --all` deja el estado en cero), ejecutado con el binario del repositorio |
 //! | Ambas | `--all` | Aplicación y después repositorio | Ídem |
 //!
@@ -93,7 +93,6 @@ impl Layer {
 const REPO_ENTRIES: &[&str] = &[
     "target",
     super::package::ORT_BUNDLE_REL,
-    super::package::FFMPEG_BUNDLE_REL,
     super::package::ENGINE_BUNDLE_REL,
     "artifacts",
     ".coverage",

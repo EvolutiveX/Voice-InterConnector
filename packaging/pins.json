@@ -2,17 +2,6 @@
   "rust": "1.96.0",
   "ort": "1.28.0",
   "ort_nupkg_sha256": "769d1d3ea8ab6cd69f737c9dd4d4462aa4ad0ccfa106eaf506efc40d7bead5db",
-  "ffmpeg": "9.0.2",
-  "ffmpeg_sha256": {
-    "x86_64-pc-windows-msvc": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
-    "x86_64-unknown-linux-gnu": "73e29a56974ae5a651133a04584c7483b21afe941e17dc91d79814a758b608d3",
-    "aarch64-unknown-linux-gnu": "6cad88ae5bcec356cfc5d7979a036cc4007128201928a0cf243df3db483276cc",
-    "aarch64-apple-darwin": "c8ed4c4e6978a03c485edbfe4e0a5dc2380f8a30bba5150531b31b094492d924"
-  },
-  "ffmpeg_source_sha256": {
-    "ffmpeg-9.0.2.tar.xz": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
-    "ffmpeg-builds-autobuild-2026-10-31-12-59.tar.gz": "3d82bbb1dd436116034bb4d945245e5550dff0d89db0094e9af90382527c2c17"
-  },
   "voice_engine": "1.0.0",
   "voice_engine_sha256": {
     "x86_64-pc-windows-msvc": "eb2a9a6fae07fd1ba603569c4cd4f5cf00deb92c5310e71372f32e263081cbee",

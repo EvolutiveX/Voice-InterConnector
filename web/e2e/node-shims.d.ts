@@ -30,10 +30,12 @@ declare module "node:child_process" {
   ): { stdout: Buffer; status: number | null };
 }
 
-/** Los métodos de `Buffer` que se usan sobre muestras de 16 bits. */
+/** Los métodos que se usan de `Buffer`. */
 interface Buffer {
   readonly length: number;
   indexOf(text: string): number;
+  includes(text: string): boolean;
+  toString(encoding: string): string;
   readInt16LE(offset: number): number;
   writeInt16LE(value: number, offset: number): number;
 }

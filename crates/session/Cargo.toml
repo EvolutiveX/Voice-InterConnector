@@ -16,6 +16,7 @@ anyhow = "1.0"
 evolutivex-voice-interconnector-core = { path = "../core" }
 evolutivex-voice-interconnector-audio = { path = "../audio" }
 evolutivex-voice-interconnector-store = { path = "../store" }
+evolutivex-voice-interconnector-video = { path = "../video" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
@@ -23,4 +24,6 @@ thiserror = "1.0"
 [dev-dependencies]
 # Solo para los tests: el limpiador que devuelve el audio sin cambios.
 evolutivex-voice-interconnector-core = { path = "../core", features = ["test-support"] }
+# Solo para los tests: escribe grabaciones con la forma de las del navegador.
+evolutivex-voice-interconnector-video = { path = "../video", features = ["test-support"] }
 tempfile = "3"

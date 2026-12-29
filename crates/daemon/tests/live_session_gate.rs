@@ -68,7 +68,7 @@
 //! reutilizan entre ejecuciones desde `EVOLUTIVEX_VOICE_INTERCONNECTOR_GATE_DIR`, una carpeta de fuera del
 //! repositorio.
 //!
-//! Comando (con `ORT_DYLIB_PATH`, `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` y `ffmpeg-bundle` en `PATH`):
+//! Comando (con `ORT_DYLIB_PATH` y `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`):
 //! `cargo test --release --locked -p evolutivex-voice-interconnector-daemon --features native-stt,native-translation --test live_session_gate -- --ignored --exact live_session_gate_synthetic_corpus --nocapture`
 
 #![cfg(all(feature = "native-stt", feature = "native-translation"))]
@@ -2263,7 +2263,7 @@ fn run_unpaced(
             voice_sha256: String::new(),
             status: SessionStatus::Recording,
             sample_rate: NATIVE_RATE,
-            video_mime: "video/webm".to_string(),
+            video_mime: "video/x-matroska".to_string(),
             created_at: String::new(),
             keep: false,
             versions: Vec::new(),

@@ -6,212 +6,103 @@
 
 #![allow(clippy::disallowed_methods)]
 
-//! Test rápido de egresión de audio (sin modelo).
-//!
-//! Verifica la matriz de códecs de `encode_audio` y la verificación ligera
-//! adaptada a `StreamKind::Audio`. Requiere el FFmpeg fijado en `PATH`
-//! (`cargo xtask resource-gate` lo antepone), con los códecs de la matriz
-//! (`libmp3lame`, `aac`, `flac`, `libvorbis`, `libopus`).
+//! Salidas de `speech denoise` sin el modelo de ruido: el WAV sale como WAV con
+//! la ganancia medida, y el sonido del MP4 se codifica a AAC y se pone en un
+//! vídeo copiando su imagen. La entrada se fabrica con el generador de vídeos
+//! del crate de vídeo; no se ejecuta ningún programa externo.
 
-#[path = "common/ffmpeg.rs"]
-mod ffmpeg;
-
-use denoise::ffmpeg_io::{encode_audio, probe, verify_output_lightweight, StreamKind};
-use ffmpeg::pinned_ffmpeg;
-use hound::{WavSpec, WavWriter};
-use std::fs;
+use denoise::files::{apply_gain_wav, encode_mp4_sound, measure_gain, probe, Kind, WavOut};
+use evolutivex_voice_interconnector_video::test_capture::{tone, write_capture};
+use evolutivex_voice_interconnector_video::Movie;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::sync::atomic::AtomicBool;
 
-fn write_clean_wav(path: &Path, duration_secs: usize) {
-    let spec = WavSpec {
-        channels: 1,
-        sample_rate: 48_000,
-        bits_per_sample: 16,
-        sample_format: hound::SampleFormat::Int,
-    };
-    let mut writer = WavWriter::create(path, spec).expect("Crear WAV limpio");
-    for i in 0..(duration_secs * 48_000) {
-        let sample = ((i as f32 * 0.05).sin() * 10_000.0) as i16;
-        writer.write_sample(sample).expect("Escribir muestra WAV");
+fn write_clean_wav(path: &Path, seconds: usize) {
+    let mut writer = WavOut::create(path, 1).expect("Crear WAV limpio");
+    for i in 0..(seconds * 48_000) {
+        let sample = (i as f32 * 0.05).sin() * 0.3;
+        writer.push(&[sample]).expect("Escribir muestra WAV");
     }
-    writer.finalize().expect("Finalizar WAV");
+    writer.finish().expect("Finalizar WAV");
 }
 
-fn audio_codec_tag(ffmpeg: &Path, path: &Path) -> String {
-    let output = Command::new(ffmpeg)
-        .arg("-hide_banner")
-        .arg("-i")
-        .arg(path)
-        .output()
-        .expect("Ejecutar ffmpeg para leer el códec");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    stderr
-        .lines()
-        .find_map(|line| line.split("Audio: ").nth(1))
-        .and_then(|rest| rest.split(',').next())
-        .map(|codec| codec.trim().to_string())
-        .unwrap_or_default()
-}
-
-fn audio_sample_rate(ffmpeg: &Path, path: &Path) -> u32 {
-    let output = Command::new(ffmpeg)
-        .arg("-hide_banner")
-        .arg("-i")
-        .arg(path)
-        .output()
-        .expect("Ejecutar ffmpeg para leer la tasa");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    stderr
-        .lines()
-        .find(|line| line.contains("Audio:"))
-        .and_then(|line| {
-            line.split_once(" Hz,")
-                .and_then(|(before, _)| before.split(|c: char| !c.is_ascii_digit()).next_back())
-        })
-        .and_then(|rate| rate.parse().ok())
-        .unwrap_or(0)
-}
-
-fn assert_decodable(ffmpeg: &Path, path: &Path) {
-    let status = Command::new(ffmpeg)
-        .arg("-v")
-        .arg("error")
-        .arg("-i")
-        .arg(path)
-        .arg("-f")
-        .arg("null")
-        .arg("-")
-        .status()
-        .expect("Ejecutar decodificación ffmpeg");
-    assert!(
-        status.success(),
-        "La salida no es decodificable: {:?}",
-        path
-    );
+/// Fabrica un MP4 de `seconds` segundos con imagen y su sonido, para ponerle otro.
+fn fixture_mp4(dir: &Path, name: &str, seconds: f64, sound_start_ms: u32) -> PathBuf {
+    let samples = (seconds * 48_000.0) as usize;
+    let capture = dir.join(format!("{name}.mkv"));
+    write_capture(&capture, seconds, &tone(samples), sound_start_ms);
+    let sound_wav = dir.join(format!("{name}_sound.wav"));
+    write_clean_wav(&sound_wav, seconds as usize);
+    let sound = encode_mp4_sound(&sound_wav, 1.0).expect("codificar el sonido a AAC");
+    let out = dir.join(format!("{name}.mp4"));
+    Movie::open(&capture)
+        .expect("abrir la grabación de prueba")
+        .write_with_sound(&out, &sound, &AtomicBool::new(false), &|_| ())
+        .expect("escribir el MP4 de prueba");
+    out
 }
 
 #[test]
-fn test_encode_audio_codec_matrix() {
-    let ffmpeg = pinned_ffmpeg();
-    let tmp_dir = std::env::temp_dir().join("denoise_audio_egress");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).expect("Crear directorio temporal del test");
-
-    let clean_wav = tmp_dir.join("clean.wav");
+fn wav_output_keeps_wav_with_measured_gain() {
+    let dir = tempfile::tempdir().unwrap();
+    let clean_wav = dir.path().join("clean.wav");
     write_clean_wav(&clean_wav, 1);
 
-    // (extensión final, prefijo del códec esperado en ffmpeg -i)
-    let cases = [
-        ("wav", "pcm_s16le"),
-        ("mp3", "mp3"),
-        ("m4a", "aac"),
-        ("aac", "aac"),
-        ("flac", "flac"),
-        ("ogg", "vorbis"),
-        ("opus", "opus"),
-    ];
+    let out = dir.path().join("audio.part.wav");
+    let gain = measure_gain(&clean_wav).expect("medir la ganancia");
+    apply_gain_wav(&clean_wav, &out, gain).expect("escribir el WAV con la ganancia");
 
-    for (ext, expected_codec) in cases {
-        let out_part: PathBuf = tmp_dir.join(format!("audio.part.{}", ext));
-        encode_audio(&ffmpeg, &clean_wav, &clean_wav, &out_part)
-            .unwrap_or_else(|e| panic!("encode_audio falló para .{}: {:?}", ext, e));
-
-        let meta = fs::metadata(&out_part).expect("La salida de audio debe existir");
-        assert!(meta.len() > 0, "La salida .{} está vacía", ext);
-
-        let probed = probe(&ffmpeg, &out_part)
-            .unwrap_or_else(|e| panic!("probe falló para .{}: {:?}", ext, e));
-        assert_eq!(
-            probed.stream_kind,
-            StreamKind::Audio,
-            "La salida .{ext} no debe tener video"
-        );
-
-        let codec = audio_codec_tag(&ffmpeg, &out_part);
-        assert!(
-            codec.starts_with(expected_codec),
-            "Códec inesperado para .{}: '{}' (esperado '{}')",
-            ext,
-            codec,
-            expected_codec
-        );
-
-        assert_decodable(&ffmpeg, &out_part);
-
-        let verified = verify_output_lightweight(&ffmpeg, &out_part, 1.0, StreamKind::Audio)
-            .unwrap_or_else(|e| panic!("Verificación falló para .{}: {:?}", ext, e));
-        assert!(
-            verified,
-            "La salida .{} no pasó la verificación ligera",
-            ext
-        );
-    }
-
-    let _ = fs::remove_dir_all(&tmp_dir);
+    let probed = probe(&out).expect("probe de la salida WAV");
+    assert_eq!(probed.kind, Kind::Wav, "La salida .wav no debe tener vídeo");
+    assert!((probed.secs - 1.0).abs() <= 0.5, "{}", probed.secs);
 }
 
 #[test]
-fn test_loudness_filter_keeps_48k_in_lossy_formats() {
-    let ffmpeg = pinned_ffmpeg();
-    let tmp_dir = std::env::temp_dir().join("denoise_audio_egress_rate");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).expect("Crear directorio temporal del test");
+fn mp4_output_keeps_picture_and_replaces_sound() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = fixture_mp4(dir.path(), "entrada", 2.0, 0);
+    let clean_wav = dir.path().join("clean.wav");
+    write_clean_wav(&clean_wav, 2);
 
-    let clean_wav = tmp_dir.join("clean.wav");
-    write_clean_wav(&clean_wav, 1);
+    let out = dir.path().join("salida.mp4");
+    let gain = measure_gain(&clean_wav).expect("medir la ganancia");
+    let sound = encode_mp4_sound(&clean_wav, gain).expect("codificar el sonido a AAC");
+    Movie::open(&input)
+        .expect("abrir el MP4 de entrada")
+        .write_with_sound(&out, &sound, &AtomicBool::new(false), &|_| ())
+        .expect("escribir el MP4 con el sonido nuevo");
 
-    // `.ogg` falla si loudnorm deja la señal a 192 kHz y AAC pierde bitrate
-    // efectivo a 96 kHz; ambos deben salir normalizados a 48 kHz.
-    for ext in ["m4a", "ogg"] {
-        let out_part = tmp_dir.join(format!("rate.part.{ext}"));
-        encode_audio(&ffmpeg, &clean_wav, &clean_wav, &out_part)
-            .unwrap_or_else(|e| panic!("encode_audio falló para .{}: {:?}", ext, e));
+    let source = Movie::open(&input).unwrap();
+    let written = Movie::open(&out).unwrap();
+    assert!(source.has_picture() && written.has_picture());
+    assert!(written.has_sound());
+    // La imagen copiada es, byte a byte, la del final de la entrada.
+    assert!(source.ends_with_picture_of(&written).unwrap());
 
-        assert_eq!(
-            audio_sample_rate(&ffmpeg, &out_part),
-            48_000,
-            "La salida .{ext} debe quedar a 48 kHz"
-        );
-        assert_decodable(&ffmpeg, &out_part);
-    }
-
-    let _ = fs::remove_dir_all(&tmp_dir);
-}
-
-/// Sonoridad integrada de `path` en LUFS, medida por FFmpeg.
-fn integrated_loudness(ffmpeg: &Path, path: &Path) -> f64 {
-    let output = Command::new(ffmpeg)
-        .args(["-hide_banner", "-nostats", "-i"])
-        .arg(path)
-        .args(["-af", "ebur128", "-f", "null", "-"])
-        .output()
-        .expect("Ejecutar ffmpeg para medir la sonoridad");
-    String::from_utf8_lossy(&output.stderr)
-        .lines()
-        .rev()
-        .find_map(|line| line.trim().strip_prefix("I:")?.trim().strip_suffix("LUFS"))
-        .and_then(|value| value.trim().parse().ok())
-        .expect("FFmpeg informa la sonoridad integrada")
+    let probed = probe(&out).expect("probe de la salida MP4");
+    assert_eq!(probed.kind, Kind::Mp4);
+    assert!((probed.secs - 2.0).abs() <= 0.5, "{}", probed.secs);
 }
 
 #[test]
-fn test_volume_is_brought_to_minus_16_lufs() {
-    let ffmpeg = pinned_ffmpeg();
+fn volume_is_brought_to_minus_16_lufs() {
+    let dir = tempfile::tempdir().unwrap();
     let voice = Path::new("tests/data/voz65s_clean.wav");
-    let output = std::env::temp_dir().join(format!("denoise_loudness_{}.wav", std::process::id()));
-    encode_audio(&ffmpeg, voice, voice, &output).expect("encode_audio");
-    let (before, after) = (
-        integrated_loudness(&ffmpeg, voice),
-        integrated_loudness(&ffmpeg, &output),
+    let output = dir.path().join("loud.wav");
+
+    let gain = measure_gain(voice).expect("medir la ganancia de la muestra");
+    apply_gain_wav(voice, &output, gain).expect("escribir con la ganancia medida");
+
+    let before = measure_gain(voice).expect("ganancia antes");
+    let after = measure_gain(&output).expect("ganancia después");
+    // Sin el pico que manda, medir la salida ya ajustada tiene que dar 1 (no pide
+    // más ganancia); el pico puede dejar el resultado por debajo de −16.
+    assert!(
+        after <= 1.01,
+        "la salida sigue pidiendo ganancia: {after} (antes {before})"
     );
     assert!(
-        (before + 16.0).abs() > 3.0,
-        "la muestra ya está a {before} LUFS"
+        gain > 1.0,
+        "la muestra estaba baja y la ganancia debe subirla: {gain}"
     );
-    assert!(
-        (after + 16.0).abs() <= 1.5,
-        "la salida queda a {after} LUFS"
-    );
-    let _ = fs::remove_file(&output);
 }

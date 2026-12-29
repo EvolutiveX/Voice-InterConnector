@@ -7,26 +7,24 @@
 //! Exportación de versiones desde el material persistido de una sesión.
 //!
 //! Todo plan produce una pista mono a 48 kHz con duración invariante para su
-//! selección final. La calibración compara el audio original guardado con la
-//! pista del vídeo y el grafo de FFmpeg recorta en el tiempo propio del
-//! vídeo, prolongando fotogramas en los extremos cuando hace falta. Al cerrar la
-//! sesión, esa misma calibración coloca la voz limpia en el vídeo en lugar del
-//! sonido del micrófono.
+//! selección final. Al cerrar la sesión, una calibración compara la voz guardada
+//! con el sonido de la captura del navegador y deja el vídeo en el reloj de esa
+//! voz, que sustituye al sonido del micrófono. Exportar es después recortar ese
+//! vídeo, copiando la imagen, y ponerle la pista de la versión.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use evolutivex_voice_interconnector_audio::AntialiasStreamResampler;
+use evolutivex_voice_interconnector_audio::{to_mono, AntialiasStreamResampler};
 use evolutivex_voice_interconnector_core::engine::{
     TranscriptWithWords, VoiceActivityDetector, WordTimestamp, SPEECH_THRESHOLD,
 };
 use evolutivex_voice_interconnector_core::{VoiceSelection, ENGINE_SAMPLE_RATE};
+use evolutivex_voice_interconnector_video::{Cut, Movie, VideoError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -303,21 +301,25 @@ fn resample(pcm: &[i16], from_rate: u32, to_rate: u32) -> Result<Vec<i16>, Expor
     let mut resampler =
         AntialiasStreamResampler::new(from_rate, to_rate).map_err(|_| failure("io_error"))?;
     let mut output = Vec::new();
-    let mut keep = |samples: Vec<f32>| {
-        output.extend(
-            samples
-                .iter()
-                .map(|s| (s * 32768.0).round().clamp(-32768.0, 32767.0) as i16),
-        );
-    };
     // Por bloques de un segundo: una sesión larga no cabe holgada en memoria en
     // coma flotante.
     for block in pcm.chunks(from_rate as usize) {
         let input: Vec<f32> = block.iter().map(|s| f32::from(*s) / 32768.0).collect();
-        keep(resampler.push(&input).map_err(|_| failure("io_error"))?);
+        output.extend(to_pcm(
+            &resampler.push(&input).map_err(|_| failure("io_error"))?,
+        ));
     }
-    keep(resampler.finish().map_err(|_| failure("io_error"))?);
+    output.extend(to_pcm(
+        &resampler.finish().map_err(|_| failure("io_error"))?,
+    ));
     Ok(output)
+}
+
+/// Pasa muestras en coma flotante a PCM de 16 bits con redondeo.
+fn to_pcm(samples: &[f32]) -> impl Iterator<Item = i16> + '_ {
+    samples
+        .iter()
+        .map(|s| (s * 32768.0).round().clamp(-32768.0, 32767.0) as i16)
 }
 
 fn round_samples(secs: f64) -> usize {
@@ -995,8 +997,9 @@ fn search_anchor(
     start: usize,
     window_len: usize,
 ) -> Option<(f64, f64)> {
-    let scaled =
-        |samples: &[i16]| -> Vec<f64> { samples.iter().map(|s| f64::from(*s) / 32768.0).collect() };
+    let scaled = |samples: &[i16]| -> Vec<f64> {
+        samples.iter().map(|s| f64::from(*s) / 32_768.0).collect()
+    };
     let x = scaled(&original[start..start + window_len]);
     let power: f64 = x.iter().map(|v| v * v).sum();
     if (power / window_len as f64).sqrt() < ANCHOR_MIN_RMS {
@@ -1056,15 +1059,6 @@ pub fn calibrate(original_16k: &[i16], video_audio_16k: &[i16]) -> Option<(f64, 
 /// Evento de `events.jsonl` con la calibración medida al cerrar la sesión.
 pub const ALIGNMENT_EVENT: &str = "video.aligned";
 
-/// Calibración que se anotó al cerrar la sesión, si consta.
-pub fn recorded_calibration(events: &[Value]) -> Option<(f64, f64)> {
-    let event = events
-        .iter()
-        .rev()
-        .find(|event| event["type"] == ALIGNMENT_EVENT)?;
-    Some((event["offset_secs"].as_f64()?, event["drift_ppm"].as_f64()?))
-}
-
 /// Lee un PCM mono de 16 bits.
 pub fn read_pcm(path: &Path) -> Result<Vec<i16>, ExportFailure> {
     let bytes = std::fs::read(path).map_err(|_| failure("io_error"))?;
@@ -1078,441 +1072,121 @@ fn pcm_from_bytes(bytes: &[u8]) -> Vec<i16> {
         .collect()
 }
 
-/// Ejecuta FFmpeg y devuelve lo que escribe en su salida estándar. Llama a
-/// `advanced` con cada lectura, para que quien espera sepa que avanza, y detiene
-/// el proceso si se activa `cancel`.
-fn ffmpeg_output(
-    ffmpeg: &Path,
-    args: &[String],
-    cancel: &AtomicBool,
-    advanced: &dyn Fn(),
-) -> Result<Vec<u8>, ExportFailure> {
-    use std::io::Read as _;
-    let mut child = Command::new(ffmpeg)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| failure("ffmpeg_failed"))?;
-    let mut stdout = child.stdout.take().expect("la salida está redirigida");
-    let mut bytes = Vec::new();
-    let mut buffer = [0u8; 8192];
-    let interrupted = loop {
-        if cancel.load(Ordering::SeqCst) {
-            break Some("interrupted");
-        }
-        match stdout.read(&mut buffer) {
-            Ok(0) => break None,
-            Ok(count) => {
-                bytes.extend_from_slice(&buffer[..count]);
-                advanced();
-            }
-            Err(_) => break Some("ffmpeg_failed"),
-        }
-    };
-    if interrupted.is_some() {
-        if let Err(error) = child.kill() {
-            eprintln!("No se pudo detener FFmpeg: {error}");
-        }
-    }
-    let status = child.wait().map_err(|_| failure("ffmpeg_failed"))?;
-    match interrupted {
-        Some(reason) => Err(failure(reason)),
-        None if status.success() => Ok(bytes),
-        None => Err(failure("ffmpeg_failed")),
+impl From<VideoError> for ExportFailure {
+    fn from(error: VideoError) -> Self {
+        failure(match error {
+            VideoError::Invalid(_) => "video_failed",
+            VideoError::Io(_) => "io_error",
+            VideoError::Cancelled => "interrupted",
+        })
     }
 }
 
 /// Sonido de un vídeo en PCM mono a 16 kHz, contado desde el inicio del vídeo: si
-/// el sonido empieza más tarde que la imagen, ese hueco es silencio.
-pub fn decode_video_audio(
-    ffmpeg: &Path,
-    video: &Path,
-    cancel: &AtomicBool,
-    advanced: &dyn Fn(),
-) -> Result<Vec<i16>, ExportFailure> {
-    let args = [
-        "-v",
-        "error",
-        "-i",
-        &video.to_string_lossy(),
-        "-af",
-        "aresample=async=1:first_pts=0",
-        "-f",
-        "s16le",
-        "-ac",
-        "1",
-        "-ar",
-        "16000",
-        "-",
-    ]
-    .map(str::to_string);
-    ffmpeg_output(ffmpeg, &args, cancel, advanced).map(|bytes| pcm_from_bytes(&bytes))
-}
-
-/// Huella de los fotogramas comprimidos de un vídeo, sin decodificarlos.
-fn picture_hash(ffmpeg: &Path, video: &Path, advanced: &dyn Fn()) -> Result<String, ExportFailure> {
-    let args = [
-        "-v",
-        "error",
-        "-progress",
-        "pipe:1",
-        "-i",
-        &video.to_string_lossy(),
-        "-map",
-        "0:v",
-        "-c",
-        "copy",
-        "-f",
-        "streamhash",
-        "-",
-    ]
-    .map(str::to_string);
-    let output = ffmpeg_output(ffmpeg, &args, &AtomicBool::new(false), advanced)?;
-    String::from_utf8_lossy(&output)
-        .lines()
-        .find(|line| line.starts_with("0,v,"))
-        .map(str::to_string)
-        .ok_or_else(|| failure("ffmpeg_failed"))
-}
-
-/// Frecuencia a la que se corrige la deriva: diez veces la de salida, para que el
-/// redondeo a un número entero de hercios no pase de una parte por millón.
-const DRIFT_RATE: u32 = 10 * TRACK_RATE;
-
-/// Argumentos de FFmpeg que unen a la imagen de `capture`, sin recodificarla, la
-/// voz limpia colocada en el tiempo del vídeo.
-fn clean_sound_args(
-    capture: &Path,
-    original: &Path,
-    native_rate: u32,
-    calibration: (f64, f64),
-    sound_secs: f64,
-    output: &Path,
-) -> Vec<String> {
-    let (a, drift_ppm) = calibration;
-    // `original = vídeo × (1 + deriva) + desfase`: primero se quita o se añade el
-    // desfase en el tiempo del original y después se corrige la velocidad.
-    let shift = (a.abs() * f64::from(native_rate)).round() as u64;
-    let place = if a >= 0.0 {
-        format!("atrim=start_sample={shift},asetpts=PTS-STARTPTS")
-    } else {
-        format!("adelay=delays={shift}S")
-    };
-    let played_rate = f64::from(DRIFT_RATE) / f64::from(TRACK_RATE)
-        * f64::from(native_rate)
-        * (1.0 + drift_ppm / 1_000_000.0);
-    let secs = fmt_secs(sound_secs);
-    let graph = format!(
-        "[1:a]{place},asetrate={},aresample={DRIFT_RATE},asetrate={TRACK_RATE},apad=whole_dur={secs},atrim=end={secs},asetpts=N/SR/TB[a]",
-        played_rate.round() as u64
-    );
-    [
-        "-y",
-        "-v",
-        "error",
-        "-progress",
-        "pipe:1",
-        "-i",
-        &capture.to_string_lossy(),
-        "-f",
-        "s16le",
-        "-ar",
-        &native_rate.to_string(),
-        "-ac",
-        "1",
-        "-i",
-        &original.to_string_lossy(),
-        "-filter_complex",
-        &graph,
-        "-map",
-        "0:v",
-        "-map",
-        "[a]",
-        "-c:v",
-        "copy",
-        "-c:a",
-        "libopus",
-        "-b:a",
-        "128k",
-        &output.to_string_lossy(),
-    ]
-    .map(str::to_string)
-    .to_vec()
+/// el sonido empieza más tarde que la imagen, ese hueco es silencio. Llama a
+/// `advanced` con cada bloque, para que quien espera sepa que avanza.
+pub fn decode_video_audio(video: &Movie, advanced: &dyn Fn()) -> Result<Vec<i16>, ExportFailure> {
+    if !video.has_sound() {
+        return Ok(Vec::new());
+    }
+    let mut reader = video.sound_reader()?;
+    let mut resampler = AntialiasStreamResampler::new(reader.rate(), CALIBRATION_RATE)
+        .map_err(|_| failure("io_error"))?;
+    let start = (video.sound_start_secs() * CALIBRATION_RATE_F).round() as i64;
+    let mut samples = vec![0; start.max(0) as usize];
+    while let Some(block) = reader.read()? {
+        let mono = to_mono(&block, reader.channels());
+        samples.extend(to_pcm(
+            &resampler.push(&mono).map_err(|_| failure("io_error"))?,
+        ));
+        advanced();
+    }
+    samples.extend(to_pcm(
+        &resampler.finish().map_err(|_| failure("io_error"))?,
+    ));
+    // Lo que la lista de edición oculta al principio no forma parte del vídeo.
+    samples.drain(..(-start).max(0).min(samples.len() as i64) as usize);
+    Ok(samples)
 }
 
 /// Prepara en `output` el vídeo de una sesión con la imagen de `capture` y la voz
 /// limpia de `original` en lugar del sonido del micrófono, que solo se usa para
-/// sincronizar. Devuelve la calibración medida, o `None` si no había señal
-/// suficiente y las dos grabaciones se han unido desde su inicio. El resultado
-/// se da por bueno si conserva la imagen intacta y todo el sonido.
+/// sincronizar. El vídeo queda en el reloj de la sesión: su segundo cero es el de
+/// la voz, y lo que se ajusta es cuándo se muestra cada fotograma.
+///
+/// Devuelve la calibración medida, o `None` si no había señal suficiente y las dos
+/// grabaciones se han unido desde su inicio. El resultado se da por bueno si
+/// conserva la imagen intacta.
 pub fn replace_sound(
-    ffmpeg: &Path,
     capture: &Path,
     original: &Path,
     native_rate: u32,
     output: &Path,
     advanced: &dyn Fn(),
 ) -> Result<Option<(f64, f64)>, ExportFailure> {
-    let cancel = AtomicBool::new(false);
-    let captured = decode_video_audio(ffmpeg, capture, &cancel, advanced)?;
+    let capture = Movie::open(capture)?;
+    let original = read_pcm(original)?;
     let calibration = calibrate(
-        &resample_to_16k(&read_pcm(original)?, native_rate)?,
-        &captured,
+        &resample_to_16k(&original, native_rate)?,
+        &decode_video_audio(&capture, advanced)?,
     );
-    let args = clean_sound_args(
-        capture,
-        original,
-        native_rate,
-        calibration.unwrap_or_default(),
-        captured.len() as f64 / CALIBRATION_RATE_F,
-        output,
-    );
-    ffmpeg_output(ffmpeg, &args, &cancel, advanced)?;
-    let written = decode_video_audio(ffmpeg, output, &cancel, advanced)?;
-    let complete = written.len().abs_diff(captured.len()) <= CALIBRATION_RATE as usize / 10
-        && picture_hash(ffmpeg, output, advanced)? == picture_hash(ffmpeg, capture, advanced)?;
-    if !complete {
-        return Err(failure("ffmpeg_failed"));
+    let (offset_secs, drift_ppm) = calibration.unwrap_or_default();
+    let speed = 1.0 + drift_ppm / 1_000_000.0;
+    let voice_secs = original.len() as f64 / f64::from(native_rate);
+    let cut = Cut {
+        start_secs: 0.0,
+        // La cámara sigue un momento después de cerrarse el micrófono.
+        length_secs: voice_secs.max(capture.picture_secs() * speed + offset_secs),
+        offset_secs,
+        speed,
+    };
+    let voice = resample(&original, native_rate, TRACK_RATE)?;
+    capture.write_cut(output, &cut, &voice, &AtomicBool::new(false), &|_| {
+        advanced();
+    })?;
+    if !capture.ends_with_picture_of(&Movie::open(output)?)? {
+        return Err(failure("video_failed"));
     }
     Ok(calibration)
 }
 
-fn fmt_secs(value: f64) -> String {
-    format!("{value:.6}")
-}
-
-/// Argumentos completos de FFmpeg para renderizar una versión.
-pub fn ffmpeg_args(
-    video: &Path,
-    wav: &Path,
-    output: &Path,
-    calibration: (f64, f64),
-    start_secs: f64,
-    duration_secs: f64,
-) -> Vec<String> {
-    let (a, drift_ppm) = calibration;
-    let factor = 1.0 + drift_ppm / 1_000_000.0;
-    let v0 = (start_secs - a) / factor;
-    let video_duration = duration_secs / factor;
-    let graph = if v0 >= 0.0 {
-        format!(
-            "[0:v]trim=start={}:end={},setpts='(PTS-{}/TB)*{}',tpad=stop_mode=clone:stop_duration={},trim=end={},setpts=PTS-STARTPTS,format=yuv420p[v];[1:a]atrim=end={},asetpts=PTS-STARTPTS,aresample=48000[a]",
-            fmt_secs(v0),
-            fmt_secs(v0 + video_duration),
-            fmt_secs(v0),
-            fmt_secs(factor),
-            fmt_secs(duration_secs),
-            fmt_secs(duration_secs),
-            fmt_secs(duration_secs)
-        )
-    } else {
-        let trim_end = (v0 + video_duration).max(1.0 / 30.0);
-        format!(
-            "[0:v]trim=start=0:end={},setpts='PTS*{}',tpad=start_mode=clone:start_duration={},tpad=stop_mode=clone:stop_duration={},trim=end={},setpts=PTS-STARTPTS,format=yuv420p[v];[1:a]atrim=end={},asetpts=PTS-STARTPTS,aresample=48000[a]",
-            fmt_secs(trim_end),
-            fmt_secs(factor),
-            fmt_secs(a - start_secs),
-            fmt_secs(duration_secs),
-            fmt_secs(duration_secs),
-            fmt_secs(duration_secs)
-        )
-    };
-    vec![
-        "-y".into(),
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "error".into(),
-        "-progress".into(),
-        "pipe:1".into(),
-        "-i".into(),
-        video.to_string_lossy().into_owned(),
-        "-i".into(),
-        wav.to_string_lossy().into_owned(),
-        "-filter_complex".into(),
-        graph,
-        "-map".into(),
-        "[v]".into(),
-        "-map".into(),
-        "[a]".into(),
-        "-c:v".into(),
-        "libx264".into(),
-        "-preset".into(),
-        "medium".into(),
-        "-crf".into(),
-        "18".into(),
-        "-c:a".into(),
-        "aac".into(),
-        "-b:a".into(),
-        "192k".into(),
-        "-movflags".into(),
-        "+faststart".into(),
-        output.to_string_lossy().into_owned(),
-    ]
-}
-
-fn write_wav(path: &Path, samples: &[i16]) -> std::io::Result<()> {
-    use std::io::Write;
-    let data_len = (samples.len() * 2) as u32;
-    let mut bytes = Vec::with_capacity(44 + samples.len() * 2);
-    bytes.extend_from_slice(b"RIFF");
-    bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
-    bytes.extend_from_slice(b"WAVEfmt ");
-    bytes.extend_from_slice(&16u32.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&1u16.to_le_bytes());
-    bytes.extend_from_slice(&TRACK_RATE.to_le_bytes());
-    bytes.extend_from_slice(&(TRACK_RATE * 2).to_le_bytes());
-    bytes.extend_from_slice(&2u16.to_le_bytes());
-    bytes.extend_from_slice(&16u16.to_le_bytes());
-    bytes.extend_from_slice(b"data");
-    bytes.extend_from_slice(&data_len.to_le_bytes());
-    for sample in samples {
-        bytes.extend_from_slice(&sample.to_le_bytes());
-    }
-    let mut file = std::fs::File::create(path)?;
-    file.write_all(&bytes)?;
-    file.sync_all()
-}
-
-/// Microsegundos ya codificados que declara una línea de `-progress`.
-fn encoded_micros(line: &str) -> Option<u64> {
-    line.strip_prefix("out_time_us=")?.trim().parse().ok()
-}
-
-/// Renderiza el MP4 de una versión en `dest_dir` e informa con `report` la
-/// parte ya codificada, de 0 a 1.
-// Firma ancha deliberada: cada argumento mapea 1:1 a un dato del render.
+/// Escribe el MP4 de una versión en `dest_dir`, con la imagen que tiene el vídeo
+/// de la sesión desde `start_secs`, e informa con `report` la parte ya escrita, de
+/// 0 a 1.
+// Firma ancha deliberada: cada argumento mapea 1:1 a un dato del vídeo.
 #[allow(clippy::too_many_arguments)]
 pub fn render_mp4(
-    ffmpeg: &Path,
     video: &Path,
     track: &TrackPlan,
     dest_dir: &Path,
     selection: &str,
     variant: &str,
     gid: &str,
-    calibration: (f64, f64),
     start_secs: f64,
     cancel: &AtomicBool,
     report: &dyn Fn(f64),
 ) -> Result<PathBuf, ExportFailure> {
     std::fs::create_dir_all(dest_dir).map_err(|_| failure("io_error"))?;
-    let work = dest_dir.join(format!(".evolutivex-voice-interconnector-tmp-{gid}"));
-    if let Err(error) = std::fs::remove_dir_all(&work) {
-        if error.kind() != std::io::ErrorKind::NotFound {
-            eprintln!(
-                "No se pudo borrar el temporal previo {}: {error}",
-                work.display()
-            );
-        }
-    }
-    std::fs::create_dir_all(&work).map_err(|_| failure("io_error"))?;
-    let outcome = render_in_work(
-        ffmpeg,
-        video,
-        track,
-        &work,
-        gid,
-        calibration,
+    let temp = dest_dir.join(format!(".evolutivex-voice-interconnector-tmp-{gid}.mp4"));
+    let destination = dest_dir.join(format!("{selection}-{variant}.mp4"));
+    let cut = Cut {
         start_secs,
-        cancel,
-        report,
-    );
-    let result = match outcome {
-        Ok(()) => {
-            let temp = work.join("output.mp4");
-            let destination = dest_dir.join(format!("{selection}-{variant}.mp4"));
-            std::fs::rename(&temp, &destination).map_err(|_| failure("io_error"))?;
-            Ok(destination)
-        }
-        Err(error) => Err(error),
+        length_secs: track.duration_secs,
+        offset_secs: 0.0,
+        speed: 1.0,
     };
-    if let Err(error) = std::fs::remove_dir_all(&work) {
-        eprintln!("No se pudo borrar el temporal {}: {error}", work.display());
-    }
-    result
-}
-
-// Firma ancha deliberada: cada argumento mapea 1:1 a un dato del render.
-#[allow(clippy::too_many_arguments)]
-fn render_in_work(
-    ffmpeg: &Path,
-    video: &Path,
-    track: &TrackPlan,
-    work: &Path,
-    _gid: &str,
-    calibration: (f64, f64),
-    start_secs: f64,
-    cancel: &AtomicBool,
-    report: &dyn Fn(f64),
-) -> Result<(), ExportFailure> {
-    let wav = work.join("track.wav");
-    write_wav(&wav, &track.samples).map_err(|_| failure("io_error"))?;
-    let temp = work.join("output.mp4");
-    let args = ffmpeg_args(
-        video,
-        &wav,
-        &temp,
-        calibration,
-        start_secs,
-        track.duration_secs,
-    );
-    let mut child = Command::new(ffmpeg)
-        .args(&args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|_| failure("ffmpeg_failed"))?;
-    // Un hilo vacía la salida de avance: el proceso se bloquearía si nadie la
-    // lee. Termina solo cuando el proceso la cierra.
-    let encoded = Arc::new(AtomicU64::new(0));
-    if let Some(stdout) = child.stdout.take() {
-        let encoded = encoded.clone();
-        std::thread::spawn(move || {
-            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if let Some(micros) = encoded_micros(&line) {
-                    encoded.store(micros, Ordering::Relaxed);
-                }
-            }
-        });
-    }
-    let total_micros = (track.duration_secs * 1_000_000.0).max(1.0);
-    let status = loop {
-        report(encoded.load(Ordering::Relaxed) as f64 / total_micros);
-        if cancel.load(Ordering::SeqCst) {
-            if let Err(error) = child.kill() {
-                eprintln!("No se pudo detener FFmpeg: {error}");
-            }
-            if let Err(error) = child.wait() {
-                eprintln!("No se pudo esperar a FFmpeg: {error}");
-            }
-            return Err(failure("interrupted"));
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => std::thread::sleep(Duration::from_millis(5)),
-            Err(_) => {
-                if let Err(error) = child.kill() {
-                    eprintln!("No se pudo detener FFmpeg: {error}");
-                }
-                if let Err(error) = child.wait() {
-                    eprintln!("No se pudo esperar a FFmpeg: {error}");
-                }
-                return Err(failure("ffmpeg_failed"));
+    let written = Movie::open(video)
+        .and_then(|movie| movie.write_cut(&temp, &cut, &track.samples, cancel, report))
+        .and_then(|()| Ok(std::fs::rename(&temp, &destination)?));
+    if let Err(error) = written {
+        if let Err(error) = std::fs::remove_file(&temp) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("No se pudo borrar el temporal {}: {error}", temp.display());
             }
         }
-    };
-    if !status.success() {
-        return Err(failure("ffmpeg_failed"));
+        return Err(error.into());
     }
-    let valid = std::fs::metadata(&temp).is_ok_and(|meta| meta.is_file() && meta.len() > 0);
-    if !valid {
-        return Err(failure("ffmpeg_failed"));
-    }
-    Ok(())
+    Ok(destination)
 }
 
 #[cfg(test)]
@@ -1522,7 +1196,7 @@ mod tests {
     use evolutivex_voice_interconnector_core::{
         SpeechSynthesizer, SynthesisRequest, SynthesisStep,
     };
-    use serde_json::json;
+    use evolutivex_voice_interconnector_video::test_capture::{tone, write_capture};
     use std::collections::VecDeque;
     use std::sync::atomic::AtomicBool;
 
@@ -1893,202 +1567,147 @@ mod tests {
         assert_eq!(calibrate(&original, &[]), None);
     }
 
-    #[test]
-    fn recorded_calibration_takes_the_last_one() {
-        let aligned =
-            |offset: f64| json!({"type": ALIGNMENT_EVENT, "offset_secs": offset, "drift_ppm": 2.0});
-        assert_eq!(
-            recorded_calibration(&[json!({"type": "session.ended"})]),
-            None
-        );
-        assert_eq!(
-            recorded_calibration(&[aligned(0.1), aligned(0.2), json!({"type": "x"})]),
-            Some((0.2, 2.0))
-        );
-    }
-
-    fn packaged_ffmpeg() -> PathBuf {
-        let name = if cfg!(windows) {
-            "ffmpeg.exe"
-        } else {
-            "ffmpeg"
-        };
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../ffmpeg-bundle")
-            .join(name)
-    }
-
     /// Escribe PCM mono de 16 bits.
     fn write_pcm(path: &Path, samples: &[i16]) {
         let bytes: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
         std::fs::write(path, bytes).unwrap();
     }
 
-    /// Graba como el navegador: imagen VP8 y el sonido indicado, a 16 kHz, que
-    /// empieza `audio_start` segundos después que la imagen.
-    fn record_capture(path: &Path, sound: &[i16], audio_start: f64) {
-        let (pcm, joined) = (path.with_extension("s16"), path.with_extension("mkv"));
-        write_pcm(&pcm, sound);
-        let secs = sound.len() / CALIBRATION_RATE as usize;
-        let encoded = Command::new(packaged_ffmpeg())
-            .args(["-y", "-v", "error", "-f", "lavfi", "-i"])
-            .arg(format!("testsrc=size=64x64:rate=10:duration={secs}"))
-            .args(["-f", "s16le", "-ar", "16000", "-ac", "1", "-i"])
-            .arg(&pcm)
-            .args(["-c:v", "libvpx", "-c:a", "libopus", "-b:a", "128k"])
-            .arg(&joined)
-            .status()
-            .unwrap();
-        // El retraso se aplica al copiar: al codificar se perdería.
-        let shifted = Command::new(packaged_ffmpeg())
-            .args(["-y", "-v", "error", "-i"])
-            .arg(&joined)
-            .args(["-itsoffset", &audio_start.to_string(), "-i"])
-            .arg(&joined)
-            .args(["-map", "0:v", "-map", "1:a", "-c", "copy"])
-            .arg(path)
-            .status()
-            .unwrap();
-        assert!(encoded.success() && shifted.success());
+    /// Graba como el navegador el sonido indicado, a 16 kHz, que empieza
+    /// `sound_start_ms` después que la imagen.
+    fn record_capture(path: &Path, sound: &[i16], sound_start_ms: u32) {
+        let secs = sound.len() as f64 / CALIBRATION_RATE_F;
+        let sound = resample(sound, CALIBRATION_RATE, TRACK_RATE).unwrap();
+        write_capture(path, secs, &sound, sound_start_ms);
     }
 
-    /// El vídeo preparado lleva la voz del original, en su sitio y con la deriva
-    /// corregida, y conserva la imagen intacta.
-    fn assert_sound_is_replaced_in_place(a: f64, drift: f64, audio_start: f64, rate: u32) {
-        let ffmpeg = packaged_ffmpeg();
+    /// El vídeo preparado queda en el reloj de la voz: la lleva desde su segundo
+    /// cero, sin desfase ni deriva, y conserva la imagen intacta.
+    fn assert_sound_is_replaced_in_place(a: f64, drift: f64, sound_start_ms: u32, rate: u32) {
         let dir = tempfile::tempdir().unwrap();
         let (capture, original, output) = (
-            dir.path().join("capture.webm"),
+            dir.path().join("capture.mkv"),
             dir.path().join("original.pcm"),
-            dir.path().join("video.webm"),
+            dir.path().join("video.mp4"),
         );
         let voice = calibration_signal(30);
         write_pcm(
             &original,
             &resample(&voice, CALIBRATION_RATE, rate).unwrap(),
         );
-        record_capture(&capture, &warped_video(&voice, a, drift), audio_start);
-        let advanced = AtomicU64::new(0);
-        let measured = replace_sound(&ffmpeg, &capture, &original, rate, &output, &|| {
-            advanced.fetch_add(1, Ordering::Relaxed);
+        record_capture(&capture, &warped_video(&voice, a, drift), sound_start_ms);
+        let advanced = std::cell::Cell::new(0);
+        let (offset, found_drift) = replace_sound(&capture, &original, rate, &output, &|| {
+            advanced.set(advanced.get() + 1);
         })
         .unwrap()
         .expect("hay señal");
-        // Un sonido que empieza más tarde que la imagen adelanta el original.
-        let expected = a - audio_start;
-        assert!((measured.0 - expected).abs() <= 0.002, "{measured:?}");
-        assert!((measured.1 - drift).abs() <= 30.0, "{measured:?}");
-        assert!(advanced.load(Ordering::Relaxed) > 0);
+        // Un sonido que empieza más tarde que la imagen adelanta el original, y Opus
+        // retrasa 2,5 ms lo que codifica.
+        let expected = a - f64::from(sound_start_ms) / 1_000.0 - 0.002_5;
+        assert!((offset - expected).abs() <= 0.001, "{offset}");
+        assert!((found_drift - drift).abs() <= 30.0, "{found_drift}");
+        assert!(advanced.get() > 0);
 
-        let sound = decode_video_audio(&ffmpeg, &output, &AtomicBool::new(false), &|| ()).unwrap();
+        let written = Movie::open(&output).unwrap();
+        let sound = decode_video_audio(&written, &|| ()).unwrap();
         let (offset, found_drift) = calibrate(&voice, &sound).expect("lleva la voz");
-        assert!(
-            (offset - measured.0).abs() <= 0.002,
-            "{offset} {measured:?}"
-        );
-        assert!((found_drift - measured.1).abs() <= 30.0, "{found_drift}");
+        assert!(offset.abs() <= 0.0002, "{offset}");
+        assert!(found_drift.abs() <= 5.0, "{found_drift}");
+        let picture_end = 30.0 * (1.0 + drift / 1_000_000.0) + expected;
+        let secs = written.picture_secs();
+        assert!((secs - picture_end.max(30.0)).abs() <= 0.005, "{secs}");
+        let capture = Movie::open(&capture).unwrap();
+        assert!(capture.ends_with_picture_of(&written).unwrap());
     }
 
     #[test]
-    #[ignore = "requiere el ffmpeg empaquetado"]
     fn sound_is_replaced_when_the_video_starts_later() {
-        assert_sound_is_replaced_in_place(0.437, -1200.0, 0.0, 48_000);
+        assert_sound_is_replaced_in_place(0.437, -1200.0, 0, 48_000);
     }
 
     #[test]
-    #[ignore = "requiere el ffmpeg empaquetado"]
     fn sound_is_replaced_when_the_video_starts_first() {
-        assert_sound_is_replaced_in_place(-0.312, 1167.0, 0.0, 48_000);
+        assert_sound_is_replaced_in_place(-0.312, 1167.0, 0, 48_000);
     }
 
     #[test]
-    #[ignore = "requiere el ffmpeg empaquetado"]
     fn sound_is_replaced_when_it_starts_after_the_picture() {
-        assert_sound_is_replaced_in_place(0.2, 0.0, 0.03, 44_100);
+        assert_sound_is_replaced_in_place(0.2, 0.0, 30, 44_100);
     }
 
     /// Sin voz no hay calibración y las dos grabaciones se unen desde su inicio;
     /// el sonido del micrófono desaparece igual. Una captura ilegible es un fallo.
     #[test]
-    #[ignore = "requiere el ffmpeg empaquetado"]
     fn silent_sessions_lose_the_microphone_sound_too() {
-        let ffmpeg = packaged_ffmpeg();
         let dir = tempfile::tempdir().unwrap();
         let (capture, original, output) = (
-            dir.path().join("capture.webm"),
+            dir.path().join("capture.mkv"),
             dir.path().join("original.pcm"),
-            dir.path().join("video.webm"),
+            dir.path().join("video.mp4"),
         );
-        record_capture(&capture, &calibration_signal(3), 0.0);
+        record_capture(&capture, &calibration_signal(3), 0);
         for samples in [vec![0; 144_000], Vec::new()] {
             write_pcm(&original, &samples);
-            let measured =
-                replace_sound(&ffmpeg, &capture, &original, 48_000, &output, &|| ()).unwrap();
+            let measured = replace_sound(&capture, &original, 48_000, &output, &|| ()).unwrap();
             assert_eq!(measured, None);
-            let sound =
-                decode_video_audio(&ffmpeg, &output, &AtomicBool::new(false), &|| ()).unwrap();
+            let sound = decode_video_audio(&Movie::open(&output).unwrap(), &|| ()).unwrap();
             assert!(sound.len().abs_diff(3 * 16_000) <= 1_600, "{}", sound.len());
             assert!(sound.iter().all(|s| s.abs() <= 2));
         }
 
         std::fs::write(&capture, b"esto no es un video").unwrap();
-        let broken = replace_sound(&ffmpeg, &capture, &original, 48_000, &output, &|| ());
-        assert_eq!(broken.unwrap_err().reason(), "ffmpeg_failed");
+        let broken = replace_sound(&capture, &original, 48_000, &output, &|| ());
+        assert_eq!(broken.unwrap_err().reason(), "video_failed");
     }
 
+    /// Una versión lleva la imagen de su tramo y su pista completa, aunque dure más
+    /// que el vídeo, y no deja temporales aunque se cancele.
     #[test]
-    fn encoded_micros_reads_only_the_progress_time() {
-        assert_eq!(encoded_micros("out_time_us=1500000"), Some(1_500_000));
-        assert_eq!(encoded_micros("out_time_us=N/A"), None);
-        assert_eq!(encoded_micros("frame=30"), None);
-    }
+    fn a_version_is_cut_from_the_session_video() {
+        let dir = tempfile::tempdir().unwrap();
+        let (capture, video) = (dir.path().join("capture.mkv"), dir.path().join("video.mp4"));
+        write_capture(&capture, 5.0, &tone(48_000), 0);
+        let original = dir.path().join("original.pcm");
+        write_pcm(&original, &vec![0; 240_000]);
+        replace_sound(&capture, &original, 48_000, &video, &|| ()).unwrap();
 
-    #[test]
-    fn ffmpeg_args_fix_trim_and_extension_branches() {
-        let args = ffmpeg_args(
-            Path::new("video.webm"),
-            Path::new("track.wav"),
-            Path::new("out.mp4"),
-            (-0.5, 1000.0),
-            2.0,
-            10.0,
-        );
-        let graph = args[args
-            .iter()
-            .position(|arg| arg == "-filter_complex")
-            .unwrap()
-            + 1]
-        .clone();
-        assert!(
-            graph.starts_with(
-                "[0:v]trim=start=2.497502:end=12.487512,setpts='(PTS-2.497502/TB)*1.001000'"
-            ),
-            "{graph}"
-        );
-        assert!(
-            graph.contains("tpad=stop_mode=clone:stop_duration=10.000000,trim=end=10.000000"),
-            "{graph}"
-        );
-        assert!(!args.iter().any(|arg| arg == "-shortest"));
+        let mut samples = vec![0i16; 144_000];
+        samples.extend(tone(24_000));
+        let track = TrackPlan {
+            duration_secs: samples.len() as f64 / 48_000.0,
+            samples,
+        };
+        let videos = dir.path().join("versiones");
+        let names = || -> Vec<String> {
+            let files = std::fs::read_dir(&videos).unwrap();
+            files
+                .map(|file| file.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        let render = |cancel: bool| {
+            render_mp4(
+                &video,
+                &track,
+                &videos,
+                "take-1",
+                "es",
+                "g1",
+                2.5,
+                &AtomicBool::new(cancel),
+                &|_| (),
+            )
+        };
+        assert_eq!(render(true).unwrap_err().reason(), "interrupted");
+        assert_eq!(names(), Vec::<String>::new());
+        let path = render(false).unwrap();
+        assert_eq!(names(), ["take-1-es.mp4"]);
 
-        let args = ffmpeg_args(
-            Path::new("video.webm"),
-            Path::new("track.wav"),
-            Path::new("out.mp4"),
-            (0.3, 0.0),
-            0.0,
-            10.0,
-        );
-        let graph = args[args
-            .iter()
-            .position(|arg| arg == "-filter_complex")
-            .unwrap()
-            + 1]
-        .clone();
-        assert!(graph.contains("trim=start=0:end=9.700000"), "{graph}");
-        assert!(
-            graph.contains("tpad=start_mode=clone:start_duration=0.300000"),
-            "{graph}"
-        );
+        let version = Movie::open(&path).unwrap();
+        assert!((version.picture_secs() - 3.5).abs() < 0.001);
+        let sound = decode_video_audio(&version, &|| ()).unwrap();
+        assert!(sound.len().abs_diff(56_000) <= 1_024, "{}", sound.len());
+        assert!(sound[..47_500].iter().all(|s| s.abs() <= 40));
+        assert!(sound[48_500..55_500].iter().any(|s| s.abs() > 8_000));
     }
 }

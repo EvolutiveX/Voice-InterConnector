@@ -195,9 +195,9 @@ Limpiar cuesta unos 0,06 s de un núcleo por segundo de audio en el equipo de re
 
 ### Archivos de audio y vídeo por CLI
 
-La única ruta pública de limpieza de archivos es `evolutivex-voice-interconnector speech denoise`. El subcomando local usa el pipeline DPDFNet del crate `denoise` para archivos de audio y para extraer, limpiar y remuxar la pista de audio de vídeo; copia el primer stream de vídeo sin procesar la imagen. No crea un endpoint del daemon ni un binario raíz paralelo.
+La única ruta pública de limpieza de archivos es `evolutivex-voice-interconnector speech denoise`. El subcomando local usa el pipeline DPDFNet del crate `denoise` para archivos WAV y para limpiar la pista de audio de MP4; copia la imagen sin procesarla. No crea un endpoint del daemon ni un binario raíz paralelo.
 
-El feature `native-denoise` contiene esta capacidad y forma parte de `full`. El modelo DPDFNet se provisiona con `setup`; FFmpeg se localiza desde el paquete verificado de Voice-InterConnector, nunca mediante una búsqueda de `PATH`: el ejecutable integrado debe declarar versión 6 o superior, con o sin el prefijo de `git describe` de los builds de Linux. La salida conserva los canales de la entrada, cada uno limpiado por separado, y su volumen se ajusta hacia −16 LUFS, el nivel habitual de la voz en la web; el códec y el bitrate dependen solo de la extensión.
+El feature `native-denoise` contiene esta capacidad y forma parte de `full`. El modelo DPDFNet se provisiona con `setup`. La lectura y la escritura de contenedores son código propio del crate `video`. La salida conserva el formato y los canales de la entrada, cada uno limpiado por separado, y su volumen se ajusta hacia −16 LUFS, el nivel habitual de la voz en la web.
 
 El `--json` global emite un único envelope con el resultado de cada archivo (`files`), el resumen del lote (`summary`) y las claves comunes del envelope, apto para scripting. La referencia de opciones, compatibilidad, errores y ejemplos está en [`docs/CLI/commands/SPEECH.md`](CLI/commands/SPEECH.md#speech-denoise) y el contrato normativo en [`docs/CLI/CONTRACT.md`](CLI/CONTRACT.md#speech-denoise-limpieza-local-de-archivos).
 

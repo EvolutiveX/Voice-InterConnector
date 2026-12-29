@@ -303,29 +303,16 @@ que `.cargo/config.toml` fija en `[env]` `ORT_DYLIB_PATH` al directorio
 `ort-bundle/` de la raíz (que asegura `cargo xtask bootstrap`): las pruebas con
 recursos y `cargo run` con STT la encuentran sin pasos manuales. Ese valor solo
 rige en los procesos que lanza cargo, no se incrusta en el binario distribuido,
-y una `ORT_DYLIB_PATH` exportada explícitamente lo sustituye. `cargo xtask
-bootstrap` deja además `ffmpeg-bundle/` con el FFmpeg fijado. La puerta de pruebas
+y una `ORT_DYLIB_PATH` exportada explícitamente lo sustituye. La puerta de pruebas
 con recursos (`cargo xtask cut` y `cargo xtask resource-gate`) asegura
 `ort-bundle/` en la versión fijada y exporta la ruta de su librería, junto con
 `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` apuntando al motor de `engine-bundle/` para que los hijos CLI
 lo resuelvan sin exigir un programa instalado.
 
-Las pruebas de `denoise` que invocan FFmpeg resuelven el ejecutable por
-`PATH`. Para ejecutarlas directamente desde el repositorio hay que tener el binario
-fijado y anteponerlo. `cargo xtask bootstrap` ya deja `ffmpeg-bundle/` con el
-artefacto que [`packaging/pins.json`](../packaging/pins.json) fija para el
-target del host, verificado con su SHA-256 y con el humo de versión y de los
-seis codificadores de la matriz de egresión; para un `cargo test` manual basta
-con anteponer ese directorio al `PATH`. La CI usa `cargo xtask ffmpeg --dest
-<directorio>`, que hace la misma operación en el directorio indicado e imprime
-la ruta del ejecutable resultante. Ambos caminos y `cargo xtask package` usan el
-mismo descargador, así que local y CI no pueden ejercitar artefactos distintos. La gate de `cargo xtask cut` y `cargo xtask resource-gate`, que la
-ejecuta sin cortar versión, hacen esto por sí mismas: aseguran el FFmpeg fijado,
-lo copian junto al binario de prueba de `target/debug` (la CLI solo lo busca
-junto a su ejecutable) y anteponen su carpeta al `PATH`. El paso manual solo
-hace falta para un `cargo test` lanzado a mano, y no basta para la prueba de
-`speech denoise` de la CLI, que exige FFmpeg junto al binario de prueba: esa
-prueba se ejecuta con `cargo xtask resource-gate`.
+Las pruebas de `denoise` no invocan programas externos: la lectura y la
+escritura de WAV y MP4 son código propio del crate `video`. La puerta de
+`cargo xtask cut` y `cargo xtask resource-gate` no necesita preparar nada para
+ellas más allá de los modelos provisionados.
 
 La batería completa la ejecuta la puerta de `cargo xtask cut` en dos fases: las
 pruebas ordinarias con `cargo nextest run --workspace --features full
@@ -375,7 +362,7 @@ librería dinámica junto al binario y con el nombre por defecto que busca `ort`
 Lo descarga un único descargador de `xtask`, que `cargo xtask package`,
 `cargo xtask bootstrap` y la puerta de pruebas con recursos (`cargo xtask cut` y
 `cargo xtask resource-gate`) invocan desde la misma función que asegura todos los recursos fijados
-(ONNX Runtime y FFmpeg), en los cuatro jobs. La descarga va por HTTPS (TLS ≥ 1.2) desde
+(ONNX Runtime), en los cuatro jobs. La descarga va por HTTPS (TLS ≥ 1.2) desde
 nuget.org y el paquete debe tener el SHA-256 que fija `pins.json` (clave
 `ort_nupkg_sha256`) y traer la librería esperada con tamaño mayor que cero; si
 no, el empaquetado falla. nuget.org no permite borrar paquetes, así que la
@@ -417,9 +404,8 @@ antes de publicar el artefacto, ejecuta en este orden:
 3. El humo de instalación: `self install --no-setup --no-modify-path --yes` del
    archivo empaquetado en un sandbox con las cuatro raíces reubicadas, y
    `--version` del binario instalado. Los cuatro builds comprueban además
-   `speech denoise --help`, el rechazo del alias raíz `denoise`, que el FFmpeg
-   instalado arranque (`-version` en Unix y Windows) y que `doctor --json` del
-   binario instalado dé por buenas las comprobaciones `onnx_runtime` y `ffmpeg`:
+   `speech denoise --help`, el rechazo del alias raíz `denoise` y que `doctor --json` del
+   binario instalado dé por buena la comprobación `onnx_runtime`:
    así un bundle de Windows o de macOS que no cargue ONNX Runtime falla en el
    pipeline y no en el primer comando del usuario. `doctor` sale con error sin
    modelos provisionados, por lo que se juzgan sus comprobaciones y no su código
@@ -428,19 +414,9 @@ antes de publicar el artefacto, ejecuta en este orden:
    que ejecuta también `evolutivex-voice-engine --self-test` del motor instalado y de la que
    depende la publicación; ver [RELEASING.md](RELEASING.md#2-automático-lo-que-hace-el-ci).
 
-Los dos jobs de prueba con FFmpeg (`test-shared-process` y `test-macos`)
-aprovisionan ese mismo FFmpeg antes de su suite, con `cargo xtask ffmpeg`: el
-pipeline no declara versión, URL ni hash, así que no puede divergir de
-`packaging/pins.json`. `ffmpeg-bundle/` se cachea por triple en esos dos jobs
-y en los cuatro builds, con una clave que depende
-de `packaging/pins.json` y, como toda clave de caché, de las rutas del job
-(CircleCI restaura en la ruta absoluta guardada): se restaura antes de su
-primer uso y se guarda después.
-Lo restaurado solo se reutiliza si su marcador `.ffmpeg-sha256` coincide con el
-SHA-256 fijado y el ejecutable pasa el humo de versión y de codificadores; si
-no, `xtask` lo descarga y lo verifica de nuevo. Así se evita descargar y
-descomprimir el artefacto en cada corrida, y la URL fijada se comprueba en la
-primera corrida tras cambiar `packaging/pins.json` o tras expirar la caché.
+Los dos jobs de prueba (`test-shared-process` y `test-macos`) no aprovisionan
+medios externos: las pruebas de `denoise` usan el lector y el escritor propios
+del crate `video`.
 
 `version` y `voice list` **no cargan el modelo** (las voces de fábrica viajan
 embebidas en el binario vía `crates/store/assets/`), así que el chequeo es

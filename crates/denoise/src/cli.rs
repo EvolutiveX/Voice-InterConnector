@@ -7,7 +7,7 @@
 //! Módulo `cli.rs` — parseo clap, expansión de entradas, resolución de salidas y reporte.
 
 use crate::errors::E;
-use crate::ffmpeg_io::{audio_encoding_for, find_bundled_ffmpeg, verify_ffmpeg};
+use crate::files::Kind;
 use crate::models::{resolve_model, DpdfModel};
 use evolutivex_voice_interconnector_core::exit_codes::{CliError, ExitCode};
 use evolutivex_voice_interconnector_core::json_emitter::emit_raw_json;
@@ -20,11 +20,46 @@ use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Extensiones de video soportadas (case-insensitive).
-pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mov", "mkv", "webm", "avi"];
+/// Extensiones de vídeo admitidas (sin distinguir mayúsculas): el MP4 es el único
+/// contenedor de vídeo que se sabe copiar sin recodificar.
+pub const VIDEO_EXTENSIONS: &[&str] = &["mp4"];
 
-/// Extensiones de audio soportadas (case-insensitive).
-pub const AUDIO_EXTENSIONS: &[&str] = &["wav", "mp3", "m4a", "aac", "flac", "ogg", "opus"];
+/// Extensiones de audio admitidas (sin distinguir mayúsculas): el WAV es el único
+/// formato de audio que se limpia y se devuelve igual.
+pub const AUDIO_EXTENSIONS: &[&str] = &["wav"];
+
+/// Extensiones de salida admitidas, según la clase de la entrada.
+pub fn output_extension(input: &Path) -> Option<&'static str> {
+    if is_video(input) {
+        Some(Kind::Mp4.extension())
+    } else if is_audio(input) {
+        Some(Kind::Wav.extension())
+    } else {
+        None
+    }
+}
+
+/// Comprueba que la salida de `name` conserva la clase de su entrada: un WAV sale
+/// como WAV y un MP4 como MP4. Devuelve el nombre con la extensión corregida si
+/// hace falta, o el error si no se puede.
+fn checked_output_name(input: &Path, name: &str) -> Result<String, E> {
+    let Some(expected) = output_extension(input) else {
+        return Err(E::EInvalidInput(format!(
+            "El formato de {} no es compatible; se admiten vídeo ({}) y audio ({}).",
+            input.display(),
+            VIDEO_EXTENSIONS.join(", "),
+            AUDIO_EXTENSIONS.join(", ")
+        )));
+    };
+    match Path::new(name).extension().and_then(|ext| ext.to_str()) {
+        Some(ext) if ext.eq_ignore_ascii_case(expected) => Ok(name.to_string()),
+        Some(ext) => Err(E::EInvalidInput(format!(
+            "La salida «{name}» cambia el formato: una entrada {} sale como .{expected}, no como .{ext}.",
+            if is_video(input) { "MP4" } else { "WAV" }
+        ))),
+        None => Ok(format!("{name}.{expected}")),
+    }
+}
 
 #[derive(clap::Args, Debug, Clone)]
 pub struct Cli {
@@ -194,18 +229,10 @@ pub fn is_supported_input(path: &Path) -> bool {
     is_video(path) || is_audio(path)
 }
 
-/// Extensión de salida por defecto para un medio: `.mp4` para video y la
-/// extensión original (normalizada a minúsculas) para audio.
 fn default_output_extension(input: &Path) -> String {
-    if is_video(input) {
-        "mp4".to_string()
-    } else {
-        input
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .map(|ext| ext.to_ascii_lowercase())
-            .unwrap_or_else(|| "wav".to_string())
-    }
+    output_extension(input)
+        .unwrap_or(Kind::Wav.extension())
+        .to_string()
 }
 
 /// Valida los caracteres permitidos en prefijos y sufijos: `[A-Za-z0-9._-]` y no `.` ni `..` exactos.
@@ -271,7 +298,7 @@ pub fn expand_inputs(
         } else if norm_input.is_file() {
             if !is_supported_input(&norm_input) {
                 return Err(E::EInvalidInput(format!(
-                    "El formato de {} no es compatible; se admiten video ({}) y audio ({}).",
+                    "El formato de {} no es compatible; se admiten vídeo ({}) y audio ({}).",
                     input.display(),
                     VIDEO_EXTENSIONS.join(", "),
                     AUDIO_EXTENSIONS.join(", ")
@@ -390,16 +417,7 @@ pub fn resolve_outputs(
         }
 
         let input = &expanded[0];
-        let base_ext = default_output_extension(input);
-        let final_name = match Path::new(name).extension().and_then(|ext| ext.to_str()) {
-            Some(ext)
-                if VIDEO_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str())
-                    || AUDIO_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()) =>
-            {
-                name.to_string()
-            }
-            _ => format!("{}.{}", name, base_ext),
-        };
+        let final_name = checked_output_name(input, name)?;
 
         let target_dir = match output_dir {
             Some(od) => normalize_lexical(od, cwd),
@@ -498,7 +516,7 @@ pub fn resolve_outputs(
     Ok(resolved_list)
 }
 
-/// Ejecuta el modo `--dry-run` puro sin I/O ni ffmpeg. Sin `--json` escribe el
+/// Ejecuta el modo `--dry-run` puro, sin leer el audio ni cargar el modelo. Sin `--json` escribe el
 /// plan por stdout, una línea por archivo; con `--json` emite un único
 /// envelope `planned` con `files`, `summary` y `context`, sin etapas. La
 /// cabecera y el cierre `Simulación completada` salen por stderr en los dos
@@ -560,9 +578,9 @@ fn run_dry_run(items: &[ResolvedItem], overwrite: bool, skip_existing: bool, jso
     }
 }
 
-/// Ejecuta la CLI de archivos con el FFmpeg integrado. `cancel_flag` conecta la
-/// cancelación con el handler del llamador, que la CLI raíz ya instaló y la
-/// biblioteca no debe duplicar.
+/// Ejecuta la CLI de archivos. `cancel_flag` conecta la cancelación con el
+/// handler del llamador, que la CLI raíz ya instaló y la biblioteca no debe
+/// duplicar.
 ///
 /// Un `Err` es un error de validación previo al lote: no se escribió ninguna
 /// línea y el llamador lo presenta. Los fallos dentro del lote salen como
@@ -609,9 +627,20 @@ pub fn execute(
     )
     .map_err(|e| usage_error(e.to_string()))?;
 
-    // El formato de cada salida se valida antes de la simulación y de ffmpeg.
+    // La clase de cada salida se comprueba contra su entrada antes de la simulación:
+    // un WAV no puede salir como MP4 ni al revés.
     for item in &resolved {
-        audio_encoding_for(&item.output).map_err(|e| usage_error(e.to_string()))?;
+        if output_extension(&item.input).is_none()
+            || output_extension(&item.output).is_none()
+            || output_extension(&item.input) != output_extension(&item.output)
+        {
+            let expected = default_output_extension(&item.input);
+            return Err(usage_error(format!(
+                "La salida {} no conserva el formato de {}: debe acabar en .{expected}.",
+                item.output.display(),
+                item.input.display()
+            )));
+        }
     }
 
     // Dry run
@@ -620,12 +649,7 @@ pub fn execute(
         return Ok(BatchOutcome::Done);
     }
 
-    // Localizar y verificar ffmpeg
-    let ffmpeg_bin = find_bundled_ffmpeg().map_err(|e| e.to_cli_error())?;
-    verify_ffmpeg(&ffmpeg_bin).map_err(|e| e.to_cli_error())?;
-
     let params = BatchParams {
-        ffmpeg: &ffmpeg_bin,
         resolve_model,
         overwrite: cli.overwrite,
         skip_existing: cli.skip_existing,
@@ -639,7 +663,6 @@ pub fn execute(
 
 /// Parámetros de ejecución para el procesamiento de lotes.
 pub struct BatchParams<'a> {
-    pub ffmpeg: &'a Path,
     /// Verifica y carga el modelo provisionado.
     pub resolve_model: fn() -> Result<DpdfModel, E>,
     pub overwrite: bool,
@@ -719,7 +742,6 @@ pub fn process_batch(items: &[ResolvedItem], params: &BatchParams) -> BatchOutco
 
         let start_time = std::time::Instant::now();
         let pipe_params = crate::pipeline::PipelineParams {
-            ffmpeg: params.ffmpeg,
             input: &item.input,
             output: &item.output,
             resolve_model: params.resolve_model,

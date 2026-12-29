@@ -134,7 +134,7 @@ mkdir evolutivex-voice-interconnector && tar -xzf "$F" -C evolutivex-voice-inter
 ./evolutivex-voice-interconnector/evolutivex-voice-interconnector self install
 ```
 
-El archivo trae, además del binario, el motor TTS, ONNX Runtime, FFmpeg y los avisos de licencia; por eso se extrae en un directorio propio, que puedes borrar después de `self install`.
+El archivo trae, además del binario, el motor TTS, ONNX Runtime y los avisos de licencia; por eso se extrae en un directorio propio, que puedes borrar después de `self install`.
 
 #### Primer arranque: SmartScreen / Gatekeeper
 
@@ -296,7 +296,7 @@ Un único binario Rust expone la CLI. La síntesis la hace el motor Qwen3-TTS, u
 
 ## Licencia
 
-Copyright © 2026 Cristián Rojas Arredondo — **MPL-2.0** ([LICENSE](LICENSE), avisos en [NOTICE](NOTICE)). El paquete incluye el motor de síntesis EvolutiveX Voice Engine, un programa aparte con licencia propietaria: se puede usar y redistribuir sin modificar, y su código no es público. Modelos descargados con `setup` bajo sus propias licencias: Qwen3-TTS y DPDFNet Apache-2.0; Parakeet TDT 0.6B v3 y el par de traducción OPUS-MT tc-big (Tatoeba-MT) CC-BY-4.0. Los avisos de licencia de las dependencias y de los componentes del paquete están en [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), y la disponibilidad de la fuente (MPL-2.0 §3.2), incluida la de FFmpeg, en [SOURCE-OFFER.md](SOURCE-OFFER.md).
+Copyright © 2026 Cristián Rojas Arredondo — **MPL-2.0** ([LICENSE](LICENSE), avisos en [NOTICE](NOTICE)). El paquete incluye el motor de síntesis EvolutiveX Voice Engine, un programa aparte con licencia propietaria: se puede usar y redistribuir sin modificar, y su código no es público. Modelos descargados con `setup` bajo sus propias licencias: Qwen3-TTS y DPDFNet Apache-2.0; Parakeet TDT 0.6B v3 y el par de traducción OPUS-MT tc-big (Tatoeba-MT) CC-BY-4.0. Los avisos de licencia de las dependencias y de los componentes del paquete están en [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md), y la disponibilidad de la fuente (MPL-2.0 §3.2) en [SOURCE-OFFER.md](SOURCE-OFFER.md).
 
 ## Comunidad y soporte
 

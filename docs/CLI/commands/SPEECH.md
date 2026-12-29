@@ -31,7 +31,7 @@ subcomandos delegables (`transcribe`, `synthesize`, `say` y `dub`), no de
 | `speech remove` | No | Sí |
 | `speech denoise` | No | Sí; archivos locales de audio/vídeo |
 
-`denoise` solo está disponible con `native-denoise`, incluido en `full`. Usa DPDFNet provisionado por `setup` y FFmpeg incluido en el paquete; no llama al daemon ni procesa la imagen del vídeo. `--json` global emite un único envelope con `status` (`completed`, o `planned` en la simulación), `files`, `summary` y las claves comunes. El modelo y FFmpeg tienen resolución única de Voice-InterConnector.
+`denoise` solo está disponible con `native-denoise`, incluido en `full`. Usa DPDFNet provisionado por `setup`; no llama al daemon ni procesa la imagen del vídeo. `--json` global emite un único envelope con `status` (`completed`, o `planned` en la simulación), `files`, `summary` y las claves comunes. El modelo tiene resolución única de Voice-InterConnector.
 
 **La limpieza de ruido no se pide.** `transcribe` y `dub` limpian siempre el audio de entrada antes de reconocerlo, igual en la ruta directa y en el daemon, con el mismo modelo y la misma configuración que `speech denoise`, la clonación de voces y la sesión en vivo. Se limpia a 48 kHz, y lo que llega al reconocedor es la señal limpia con un 30 % de la original, a 16 kHz: el reconocedor acierta más con esa mezcla que con cualquiera de las dos por separado. Limpiar añade unos 0,06 s por segundo de audio. Si la limpieza no está disponible, el comando falla y explica el motivo; nunca sigue con el audio sin limpiar.
 
@@ -98,13 +98,13 @@ línea `Solución:` remite a `speech remove`.
 
 ## `speech denoise`
 
-Limpia archivos locales de audio o la pista de audio de archivos de vídeo; la imagen del vídeo se conserva y no se procesa. Es una operación local-only: no envía rutas al daemon ni expone un endpoint genérico de limpieza.
+Limpia archivos WAV y la pista de audio de archivos MP4; la imagen del vídeo se conserva y no se procesa. Otros formatos se rechazan. Es una operación local-only: no envía rutas al daemon ni expone un endpoint genérico de limpieza.
 
 ```text
 evolutivex-voice-interconnector [--json] speech denoise <entrada>... [opciones]
 ```
 
-Requiere el feature `native-denoise` (incluido en `full`), el modelo DPDFNet provisionado con `evolutivex-voice-interconnector setup` y el FFmpeg verificado del paquete Voice-InterConnector. No busca FFmpeg en `PATH`. El binario integrado debe declarar versión 6 o superior en la primera línea de `ffmpeg -version`, con o sin el prefijo de `git describe` que anteponen los builds de Linux; una versión anterior, o una línea que no declare ninguna, se rechaza con un error que nombra lo que encontró y pide reinstalar el paquete. La comprobación `ffmpeg` de [`doctor`](DOCTOR.md) informa la línea de versión y la ruta del FFmpeg integrado.
+Requiere el feature `native-denoise` (incluido en `full`) y el modelo DPDFNet provisionado con `evolutivex-voice-interconnector setup`. La lectura y la escritura de contenedores son código propio, sin programas externos.
 
 | Opción | Función |
 |---|---|
@@ -118,11 +118,11 @@ Requiere el feature `native-denoise` (incluido en `full`), el modelo DPDFNet pro
 | `--verbose` | Aumenta el detalle de progreso |
 | `--json` global | Emite un único envelope en stdout (`status`, `files`, `summary`, `context`, `total_ms`, `stages` y `warnings`); la ejecución real publica el WAV/medio indicado por `output` |
 
-No hay ajustes de sonido: la limpieza tiene una sola configuración. La salida conserva todos los canales de la entrada, cada uno limpiado por separado, y su volumen se ajusta hacia −16 LUFS (objetivo, no garantía exacta) con picos de −1,5 dBTP como máximo. El códec y su bitrate dependen solo de la extensión del archivo de salida: WAV y FLAC sin pérdida, MP3, M4A y AAC a 320 kbps, Opus a 256 y Ogg Vorbis a 192. Para vídeo, se produce MP4 con el primer stream de vídeo copiado y audio limpio AAC.
+No hay ajustes de sonido: la limpieza tiene una sola configuración. La salida conserva el formato y todos los canales de la entrada, cada uno limpiado por separado, y su volumen se ajusta hacia −16 LUFS (objetivo, no garantía exacta) con picos de −1,5 dBTP como máximo. Para MP4, se produce un MP4 con la imagen copiada tal cual y el audio limpio en AAC a 320 kbps.
 
-Con Ctrl+C el proceso termina con el código de interrupción 130; el pipeline elimina temporales y no publica una salida parcial. **Límite verificado:** la señal se atiende al cerrar, no interrumpe el DSP en curso: en las corridas medidas con el paquete instalado el archivo se completó y publicó antes de salir con 130. Cada código de fallo es el que la tabla común de la CLI asigna al `reason` del error, igual que en el resto de comandos: entrada inválida, destino ya existente o entrada sin audio devuelven 2; una ruta de entrada que no existe devuelve 3 (`audio_not_found`), como en `transcribe` y `dub`; el modelo DPDFNet ausente devuelve 4 (`model_missing`); ORT no disponible, FFmpeg ausente o fallido y error de E/S devuelven 1. Toda cancelación sale con 130 (`interrupted`). En lotes, los resultados individuales conservan los estados `ok`/`skipped`/`failed`, y el lote sale con el código del `reason` de su error representativo: el primer fallo que no sea de la clase de entrada (código 2) o, si todos lo son, el primero. Así, un lote en el que falta el modelo sale con 4.
+Con Ctrl+C el proceso termina con el código de interrupción 130; el pipeline elimina temporales y no publica una salida parcial. **Límite verificado:** la señal se atiende al cerrar, no interrumpe el DSP en curso: en las corridas medidas con el paquete instalado el archivo se completó y publicó antes de salir con 130. Cada código de fallo es el que la tabla común de la CLI asigna al `reason` del error, igual que en el resto de comandos: entrada inválida, destino ya existente o entrada sin audio devuelven 2; una ruta de entrada que no existe devuelve 3 (`audio_not_found`), como en `transcribe` y `dub`; el modelo DPDFNet ausente devuelve 4 (`model_missing`); ORT no disponible y error de E/S devuelven 1. Toda cancelación sale con 130 (`interrupted`). En lotes, los resultados individuales conservan los estados `ok`/`skipped`/`failed`, y el lote sale con el código del `reason` de su error representativo: el primer fallo que no sea de la clase de entrada (código 2) o, si todos lo son, el primero. Así, un lote en el que falta el modelo sale con 4.
 
-Cada error se construye como un error común de la CLI, con un único mapeo de error a `reason`: entrada inválida o sin audio es `invalid_audio`, una ruta de entrada inexistente es `audio_not_found`, destino ya existente es `output_exists`, el modelo ausente es `model_missing`, el error de E/S es `io_error` y el resto `denoise_failed`. Los errores de validación previos al lote (un prefijo o sufijo inválido, entradas que no existen o ffmpeg ausente) salen como un único error `Error:` más `Solución:` en texto, o como un único envelope `{error, reason}` con `--json`; los de uso son `usage_error` (2). Si el lote falla en algún archivo, el envelope de error lleva además `files`, `summary`, `context`, `stages` (los archivos fallidos con `failed: true`) y `warnings`, y el comando sale con el código del lote.
+Cada error se construye como un error común de la CLI, con un único mapeo de error a `reason`: entrada inválida o sin audio es `invalid_audio`, una ruta de entrada inexistente es `audio_not_found`, destino ya existente es `output_exists`, el modelo ausente es `model_missing`, el error de E/S es `io_error` y el resto `denoise_failed`. Los errores de validación previos al lote (un prefijo o sufijo inválido o entradas que no existen) salen como un único error `Error:` más `Solución:` en texto, o como un único envelope `{error, reason}` con `--json`; los de uso son `usage_error` (2). Si el lote falla en algún archivo, el envelope de error lleva además `files`, `summary`, `context`, `stages` (los archivos fallidos con `failed: true`) y `warnings`, y el comando sale con el código del lote.
 
 **Salida en texto.**
 
@@ -132,7 +132,7 @@ Cada error se construye como un error común de la CLI, con un único mapeo de e
 - `--dry-run` escribe por stderr la cabecera `Eliminación de ruido · N archivos` y por stdout el plan, `<entrada> → <salida> (<se procesaría | se sobrescribiría | se omitiría | fallaría: ya existe la salida>)` por archivo, sin etapas, y cierra con `✓ Simulación completada · no se ha borrado nada`. Con `--json` emite el envelope `planned` con `files`, `summary` y `context`.
 - `--verbose` añade líneas de detalle atenuadas por stderr, y una salida duplicada se avisa con `Aviso:`. Los decimales llevan coma y no queda texto en inglés ni línea `Summary:`.
 
-Provisiona el modelo con `setup`; se usa el FFmpeg integrado. El único comando público para limpiar archivos es `speech denoise`.
+Provisiona el modelo con `setup`. El único comando público para limpiar archivos es `speech denoise`.
 
 ---
 

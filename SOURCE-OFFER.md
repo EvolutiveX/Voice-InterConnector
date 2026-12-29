@@ -37,40 +37,6 @@ El binario enlaza estos crates de terceros, también bajo MPL-2.0; su código fu
 - `symphonia-format-riff` 0.6.1: <https://crates.io/crates/symphonia-format-riff/0.6.1>
 - `symphonia-metadata` 0.6.1: <https://crates.io/crates/symphonia-metadata/0.6.1>
 
-## FFmpeg 9.0.2
-
-El paquete incluye **FFmpeg 9.0.2** como ejecutable independiente: la
-aplicación lo invoca como proceso y no lo enlaza con el binario principal. Los
-builds distribuidos son GPL-3.0-or-later. Su código fuente correspondiente está
-disponible en estos assets del release v0.54.0, verificados contra los
-hashes fijados en `packaging/pins.json`:
-
-- `ffmpeg-9.0.2.tar.xz`: <https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v0.54.0/ffmpeg-9.0.2.tar.xz>
-- `ffmpeg-builds-autobuild-2026-10-31-12-59.tar.gz`: <https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v0.54.0/ffmpeg-builds-autobuild-2026-10-31-12-59.tar.gz>
-
-Los binarios proceden de estos builds (Linux: build `n9.0.2-39-g7adfbe40dc` del
-release `autobuild-2026-10-31-12-59` de BtbN):
-
-- macOS ARM64: <https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip>
-- Linux ARM64: <https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linuxarm64-gpl-9.0.tar.xz>
-- Windows x64: <https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip>
-- Linux x64: <https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-9.0.tar.xz>
-
-La configuración con la que se compiló cada binario figura en estos assets del
-mismo release:
-
-- `ffmpeg-9.0.2-buildconf-aarch64-apple-darwin.txt`: <https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v0.54.0/ffmpeg-9.0.2-buildconf-aarch64-apple-darwin.txt>
-- `ffmpeg-9.0.2-buildconf-aarch64-unknown-linux-gnu.txt`: <https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v0.54.0/ffmpeg-9.0.2-buildconf-aarch64-unknown-linux-gnu.txt>
-- `ffmpeg-9.0.2-buildconf-x86_64-pc-windows-msvc.txt`: <https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v0.54.0/ffmpeg-9.0.2-buildconf-x86_64-pc-windows-msvc.txt>
-- `ffmpeg-9.0.2-buildconf-x86_64-unknown-linux-gnu.txt`: <https://github.com/EvolutiveX/Voice-InterConnector/releases/download/v0.54.0/ffmpeg-9.0.2-buildconf-x86_64-unknown-linux-gnu.txt>
-
-Alcance de las fuentes por plataforma:
-
-- macOS ARM64: el tarball upstream y la configuración de build como assets de este release. El proveedor del binario no publica sus scripts de build, y las bibliotecas que ese binario enlaza de forma estática no forman parte de estos assets: se ofrecen mediante la solicitud descrita al final de este documento.
-- Linux ARM64: el tarball upstream, los scripts de build del compilador y la configuración de build, todos como assets de este release.
-- Windows x64: el tarball upstream y la configuración de build como assets de este release. El proveedor del binario no publica sus scripts de build, y las bibliotecas que ese binario enlaza de forma estática no forman parte de estos assets: se ofrecen mediante la solicitud descrita al final de este documento.
-- Linux x64: el tarball upstream, los scripts de build del compilador y la configuración de build, todos como assets de este release.
-
 ## EvolutiveX Voice Engine 1.0.0
 
 El paquete incluye el motor de síntesis de voz **EvolutiveX Voice Engine

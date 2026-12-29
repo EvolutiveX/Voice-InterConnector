@@ -11,7 +11,10 @@ mod clarity;
 pub mod cli;
 pub mod df;
 pub mod errors;
-pub mod ffmpeg_io;
+pub mod files;
 pub mod models;
 pub mod pipeline;
 pub mod service;
+
+/// Sonoridad y pico con que se ajusta toda salida de `speech denoise`.
+pub use files::measure_gain;

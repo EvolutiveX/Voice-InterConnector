@@ -9,7 +9,6 @@ import {
   createGenerations,
   discardSession,
   fetchSessionBinary,
-  getSessionAlignment,
   getSessionDetail,
   keepSession,
   listGenerations,
@@ -20,7 +19,6 @@ import {
   type GenerationStatus,
   type GenerationVariant,
   type GenerationVersion,
-  type SessionAlignment,
   type SelectionCheck,
   type SessionDetail,
 } from "../protocol/api";
@@ -70,8 +68,6 @@ const STATUS_LABELS: Record<GenerationStatus, string> = {
   abandoned: "Abandonado",
 };
 
-const UNALIGNED: SessionAlignment = { offset_secs: 0, drift_ppm: 0 };
-
 /** Cada cuánto se pregunta si la sesión ya está lista. */
 const PREPARING_POLL_MS = 500;
 
@@ -82,8 +78,7 @@ const REASON_LABELS: Record<string, string> = {
   translation_failed: "falló la traducción",
   synthesis_failed: "falló la voz artificial",
   voice_not_found: "la voz de la sesión ya no existe",
-  calibration_failed: "no se pudo sincronizar el audio con el vídeo",
-  ffmpeg_failed: "no se pudo crear el archivo de vídeo",
+  video_failed: "no se pudo crear el archivo de vídeo",
 };
 
 export function Review({ config, sessionId, videoWarning, onDiscarded, onExit }: ReviewProps) {
@@ -104,12 +99,10 @@ export function Review({ config, sessionId, videoWarning, onDiscarded, onExit }:
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [forcePrompt, setForcePrompt] = useState(false);
   const autoDiscardDone = useRef(false);
-  const [alignment, setAlignment] = useState<SessionAlignment>(UNALIGNED);
-  const [alignmentFailed, setAlignmentFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerRef = useRef<HTMLDivElement | null>(null);
   const durationSecs = detail ? detail.final_sample / detail.sample_rate : 0;
-  const playback = usePlayback(videoRef, alignment, durationSecs);
+  const playback = usePlayback(videoRef, durationSecs);
 
   const refreshGenerations = useCallback(async () => {
     try {
@@ -195,23 +188,6 @@ export function Review({ config, sessionId, videoWarning, onDiscarded, onExit }:
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       setVideoUrl(null);
       setVideoFailed(false);
-    };
-  }, [config, sessionId, ready]);
-
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    getSessionAlignment(config, sessionId)
-      .then((found) => {
-        if (!cancelled) setAlignment(found);
-      })
-      .catch(() => {
-        if (!cancelled) setAlignmentFailed(true);
-      });
-    return () => {
-      cancelled = true;
-      setAlignment(UNALIGNED);
-      setAlignmentFailed(false);
     };
   }, [config, sessionId, ready]);
 
@@ -552,12 +528,6 @@ export function Review({ config, sessionId, videoWarning, onDiscarded, onExit }:
                 </p>
               )}
             </div>
-            {alignmentFailed && !videoFailed && (
-              <p class="muted small">
-                No se pudo sincronizar esta sesión: la onda puede ir unas décimas por delante del
-                vídeo.
-              </p>
-            )}
           </div>
         </div>
 

@@ -16,7 +16,7 @@ const DETAIL: SessionDetail = {
   voice: "default",
   input_language: "es",
   sample_rate: 48_000,
-  video_mime: "video/webm",
+  video_mime: "video/x-matroska",
   created_at: "2026-01-01T00:00:00Z",
   keep: false,
   final_sample: 480_000,

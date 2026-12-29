@@ -10,8 +10,8 @@
 //! día tras un `git pull`; si nada cambió, no hace trabajo. Los
 //! 5 pasos se ejecutan en orden y cada uno es no-op cuando su estado ya
 //! converge. `--system` es la única vía que ejecuta gestores con `sudo`/UAC,
-//! y solo por petición explícita (flag más confirmación). Las versiones de
-//! ONNX Runtime y FFmpeg salen de los pines y ambos se aseguran con
+//! y solo por petición explícita (flag más confirmación). La versión de
+//! ONNX Runtime sale de los pines y se asegura con
 //! `ensure_pinned_bundles` de `package.rs`: `bootstrap` no implementa su propia
 //! descarga.
 //! `--models` provisiona con `setup` del build local. Sin `rustup` (caso WSL),
@@ -184,23 +184,20 @@ pub fn run(system: bool, models: bool, yes: bool) -> Result<()> {
         }
     }
 
-    // Paso 3. Recursos fijados (ONNX Runtime, FFmpeg y motor TTS) con la misma
+    // Paso 3. Recursos fijados (ONNX Runtime y motor TTS) con la misma
     // función que la puerta y `package`; reutiliza los bundles frescos. Un
     // bundle que no estaba fresco antes de asegurarlo se descargó, y eso cuenta
     // como trabajo.
     let triple = super::package::host_triple()?;
-    let super::package::PinnedBundles {
-        ort,
-        ffmpeg,
-        engine,
-    } = super::package::pinned_bundles_status(&root, triple, &pins);
-    if !matches!(ort, Ok(true)) || !matches!(ffmpeg, Ok(true)) || !matches!(engine, Ok(true)) {
+    let super::package::PinnedBundles { ort, engine } =
+        super::package::pinned_bundles_status(&root, triple, &pins);
+    if !matches!(ort, Ok(true)) || !matches!(engine, Ok(true)) {
         worked = true;
     }
     super::package::ensure_pinned_bundles(&root, triple, &pins)?;
     println!(
-        "Paso 3/5 (recursos fijados): ONNX Runtime {} en ort-bundle/, FFmpeg {} en ffmpeg-bundle/ y motor evolutivex-voice-engine {} en engine-bundle/ asegurados.",
-        pins.ort, pins.ffmpeg, pins.voice_engine
+        "Paso 3/5 (recursos fijados): ONNX Runtime {} en ort-bundle/ y motor evolutivex-voice-engine {} en engine-bundle/ asegurados.",
+        pins.ort, pins.voice_engine
     );
 
     // Paso 4. Modelos solo con `--models`, vía `setup` del build local.

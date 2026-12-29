@@ -3597,12 +3597,13 @@ fn main() {
         if !existed {
             std::fs::write(&cand, b"fake").expect("debe escribir el señuelo");
         }
+        // Si el señuelo ya existía, otra prueba lo dejó: se retira igual, porque
+        // dejarlo rompe a `resolve_binary_finds_development_bundle` bajo nextest
+        // (ahí cada prueba corre en su propio proceso y el fichero persiste).
+        let guard = SeatGuard::remove_on_drop(cand.clone());
         let found = resolve_binary()
             .expect("la resolución no debe fallar sin EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN");
-        // Limpiar
-        if !existed {
-            let _ = std::fs::remove_file(&cand);
-        }
+        drop(guard);
         if let Some(o) = orig {
             std::env::set_var("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", o);
         }
@@ -3611,6 +3612,21 @@ fn main() {
             "resolve_binary debe hallar el binario en la raíz del bundle"
         );
         assert_eq!(found.unwrap(), cand);
+    }
+
+    /// Retira un fichero al soltarse, también si la prueba falla.
+    struct SeatGuard(std::path::PathBuf);
+
+    impl SeatGuard {
+        fn remove_on_drop(path: std::path::PathBuf) -> Self {
+            Self(path)
+        }
+    }
+
+    impl Drop for SeatGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
     }
 
     /// `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`, si está definida, gana al resto de capas.

@@ -500,7 +500,6 @@ Diagnóstico:
   ✗ Modelos: faltan: opus-mt-tc-big-es-en, opus-mt-tc-big-en-es, parakeet-tdt-v3, dpdfnet2, qwen3-tts-0.6b-base, silero-vad-v6.3 → ejecuta `evolutivex-voice-interconnector setup`
   ✓ Modelos íntegros: los modelos provisionados coinciden con sus blobs
   ✓ ONNX Runtime: ONNX Runtime cargada desde %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\onnxruntime.dll
-  ✓ FFmpeg: ffmpeg version 9.0.2-essentials_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers en %LOCALAPPDATA%\Programs\evolutivex-voice-interconnector\ffmpeg.exe
 Error: 3 comprobaciones fallan.
 Solución: Ejecuta `evolutivex-voice-interconnector setup`.
 ```
@@ -1010,14 +1009,14 @@ exit **5**.
 
 #### `speech denoise`
 
-Limpia archivos de audio o solo la pista de audio de vídeo. La imagen se conserva sin procesamiento.
+Limpia archivos WAV y la pista de audio de archivos MP4, sin tocar la imagen. Otros formatos de entrada se rechazan.
 
 ```bash
 evolutivex-voice-interconnector speech denoise entrada.mp4
 evolutivex-voice-interconnector speech denoise voz.wav --output-dir limpios --json
 ```
 
-No hay ajustes de sonido. La salida conserva los canales del archivo y su volumen se nivela hacia −16 LUFS, el habitual de la voz en la web; el formato depende solo de la extensión de la salida. El modelo DPDFNet debe estar provisionado con `setup`; FFmpeg se resuelve desde el paquete de Voice-InterConnector, sin fallback a `PATH`: el binario integrado debe declarar versión 6 o superior, con o sin el prefijo de `git describe` de los builds de Linux. El flag global `--json` emite un único envelope por stdout, sin excepción de formato: `status` `completed` (o `planned` con `--dry-run`), `files` (un objeto por archivo con `input`, `output`, `status` y `message`), `summary` (`ok`, `skipped` y `failed`) y las claves comunes, con una etapa `denoising` por archivo, que lleva el nombre del archivo en `name`. Si algún archivo falla, el envelope es el de error (`error`, `reason`, `files`, `summary` y las claves comunes, con las etapas fallidas marcadas `failed: true`) y el comando sale con el código del `reason` de su error representativo (el primer fallo que no sea de entrada o, si todos lo son, el primero); una validación previa al lote que falla emite el envelope `{error, reason}` habitual. En texto, abre con `Eliminación de ruido · N archivos`, muestra por stderr una etapa numerada por archivo, con su nombre en la fila, escribe la ruta de cada archivo generado como resultado `│` y cierra con `✓ Eliminación de ruido completada en <total> · N archivos limpios`:
+No hay ajustes de sonido. La salida conserva el formato y los canales del archivo y su volumen se nivela hacia −16 LUFS, el habitual de la voz en la web. El modelo DPDFNet debe estar provisionado con `setup`. El flag global `--json` emite un único envelope por stdout, sin excepción de formato: `status` `completed` (o `planned` con `--dry-run`), `files` (un objeto por archivo con `input`, `output`, `status` y `message`), `summary` (`ok`, `skipped` y `failed`) y las claves comunes, con una etapa `denoising` por archivo, que lleva el nombre del archivo en `name`. Si algún archivo falla, el envelope es el de error (`error`, `reason`, `files`, `summary` y las claves comunes, con las etapas fallidas marcadas `failed: true`) y el comando sale con el código del `reason` de su error representativo (el primer fallo que no sea de entrada o, si todos lo son, el primero); una validación previa al lote que falla emite el envelope `{error, reason}` habitual. En texto, abre con `Eliminación de ruido · N archivos`, muestra por stderr una etapa numerada por archivo, con su nombre en la fila, escribe la ruta de cada archivo generado como resultado `│` y cierra con `✓ Eliminación de ruido completada en <total> · N archivos limpios`:
 
 ```
 Eliminación de ruido · 2 archivos

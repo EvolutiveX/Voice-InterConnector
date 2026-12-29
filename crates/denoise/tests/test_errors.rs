@@ -6,73 +6,75 @@
 
 #![allow(clippy::disallowed_methods)]
 
-//! Test de errores y taxonomía de salidas.
+//! Errores de `speech denoise` y su código de salida (sin red ni modelo).
 //!
-//! Requiere el FFmpeg fijado en `PATH` (para probe; `cargo xtask resource-gate`
-//! lo antepone). No necesita red ni modelo.
-
-#[path = "common/ffmpeg.rs"]
-mod ffmpeg;
+//! Los vídeos de prueba se fabrican con el generador del crate de vídeo: uno sin
+//! sonido, para el caso `ENoAudio`, y otro solo con sonido, para comprobar que un
+//! MP4 sin imagen también se acepta como MP4.
 
 use denoise::cli::{
     expand_inputs, process_batch, resolve_outputs, BatchOutcome, BatchParams, ResolvedItem,
 };
 use denoise::errors::E;
-use denoise::ffmpeg_io::{probe, StreamKind};
-use ffmpeg::pinned_ffmpeg;
+use denoise::files::{encode_mp4_sound, probe, Kind, WavOut};
+use evolutivex_voice_interconnector_video::test_capture::{tone, write_capture};
+use evolutivex_voice_interconnector_video::Movie;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::AtomicBool;
+
+/// Escribe un WAV temporal con el tono indicado y lo codifica a AAC.
+fn aac_sound(
+    dir: &Path,
+    name: &str,
+    samples: &[i16],
+) -> evolutivex_voice_interconnector_video::AacSound {
+    let wav = dir.join(name);
+    let mut writer = WavOut::create(&wav, 1).expect("crear el WAV del sonido");
+    for &sample in samples {
+        writer
+            .push(&[f32::from(sample) / 32_768.0])
+            .expect("escribir la muestra");
+    }
+    writer.finish().expect("cerrar el WAV del sonido");
+    encode_mp4_sound(&wav, 1.0).expect("codificar el sonido a AAC")
+}
+
+/// Fabrica una grabación de Matroska con imagen y sonido, y devuelve su ruta.
+/// Con `with_sound = false` la grabación no lleva pista de sonido.
+fn fixture_capture(dir: &Path, name: &str, secs: f64, with_sound: bool) -> PathBuf {
+    let samples = if with_sound {
+        (secs * 48_000.0) as usize
+    } else {
+        0
+    };
+    let out = dir.join(format!("{name}.mkv"));
+    write_capture(&out, secs, &tone(samples), 0);
+    out
+}
 
 #[test]
 fn test_no_audio_error() {
-    let ffmpeg = pinned_ffmpeg();
-    let tmp_dir = std::env::temp_dir().join("denoise_err_no_audio");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let video_no_audio = fixture_capture(dir.path(), "silent", 1.0, false);
 
-    let video_no_audio = tmp_dir.join("silent.mp4");
-    // Generar video sintético de 1s sin audio
-    let status = Command::new(&ffmpeg)
-        .arg("-y")
-        .arg("-v")
-        .arg("error")
-        .arg("-f")
-        .arg("lavfi")
-        .arg("-i")
-        .arg("testsrc=size=320x240:rate=10:duration=1")
-        .arg("-c:v")
-        .arg("libx264")
-        .arg("-pix_fmt")
-        .arg("yuv420p")
-        .arg(&video_no_audio)
-        .status()
-        .expect("Generar video sin audio");
-
-    assert!(status.success());
-
-    let res = probe(&ffmpeg, &video_no_audio);
+    let res = probe(&video_no_audio);
     assert!(res.is_err());
     match res.unwrap_err() {
         E::ENoAudio => {}
         err => panic!("Esperado ENoAudio, obtenido: {:?}", err),
     }
-
-    let _ = fs::remove_dir_all(&tmp_dir);
 }
 
 #[test]
 fn test_invalid_input_error() {
-    let ffmpeg = pinned_ffmpeg();
-    let tmp_dir = std::env::temp_dir().join("denoise_err_invalid_input");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_dir = dir.path();
 
     // 1. Archivo 0B
     let zero_file = tmp_dir.join("empty.mp4");
     File::create(&zero_file).unwrap();
-    let res_zero = probe(&ffmpeg, &zero_file);
+    let res_zero = probe(&zero_file);
     assert!(res_zero.is_err());
     let zero_error = res_zero.unwrap_err().to_cli_error();
     assert_eq!(zero_error.reason, "invalid_audio");
@@ -80,7 +82,7 @@ fn test_invalid_input_error() {
 
     // 2. Ruta inexistente: `audio_not_found` con código 3, como en `transcribe` y `dub`.
     let non_existent = tmp_dir.join("missing.mp4");
-    let res_missing = expand_inputs(&[non_existent], false, None, "_denoised", false, &tmp_dir);
+    let res_missing = expand_inputs(&[non_existent], false, None, "_denoised", false, tmp_dir);
     assert!(res_missing.is_err());
     let missing_error = res_missing.unwrap_err().to_cli_error();
     assert_eq!(missing_error.reason, "audio_not_found");
@@ -89,7 +91,7 @@ fn test_invalid_input_error() {
     // 3. Extensión no soportada
     let unsupported = tmp_dir.join("document.pdf");
     File::create(&unsupported).unwrap();
-    let res_unsupp = expand_inputs(&[unsupported], false, None, "_denoised", false, &tmp_dir);
+    let res_unsupp = expand_inputs(&[unsupported], false, None, "_denoised", false, tmp_dir);
     assert!(res_unsupp.is_err());
     let unsupported_error = res_unsupp.unwrap_err().to_cli_error();
     assert_eq!(unsupported_error.reason, "invalid_audio");
@@ -98,45 +100,28 @@ fn test_invalid_input_error() {
     // 4. Archivo corrupto (sin streams de medios) con extensión soportada
     let corrupt = tmp_dir.join("corrupt.mp4");
     fs::write(&corrupt, b"esto no es un contenedor de medios").unwrap();
-    let res_corrupt = probe(&ffmpeg, &corrupt);
+    let res_corrupt = probe(&corrupt);
     assert!(res_corrupt.is_err());
     match res_corrupt.unwrap_err() {
         E::EInvalidInput(_) => {}
         err => panic!("Esperado EInvalidInput para corrupto, obtenido: {:?}", err),
     }
-
-    let _ = fs::remove_dir_all(&tmp_dir);
 }
 
 #[test]
 fn test_audio_only_input_accepted() {
-    let ffmpeg = pinned_ffmpeg();
-    let tmp_dir = std::env::temp_dir().join("denoise_err_audio_only");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    // Un MP4 solo con sonido es una entrada válida de clase MP4.
+    let capture = fixture_capture(dir.path(), "audio", 1.0, true);
+    let sound = aac_sound(dir.path(), "audio_sound.wav", &tone(48_000));
+    let audio_only = dir.path().join("audio.mp4");
+    Movie::open(&capture)
+        .expect("abrir la grabación de prueba")
+        .write_with_sound(&audio_only, &sound, &AtomicBool::new(false), &|_| ())
+        .expect("escribir el MP4 solo con sonido");
 
-    // Solo audio es una entrada válida y se clasifica como StreamKind::Audio
-    let audio_only = tmp_dir.join("audio.mp4");
-    let status = Command::new(&ffmpeg)
-        .arg("-y")
-        .arg("-v")
-        .arg("error")
-        .arg("-f")
-        .arg("lavfi")
-        .arg("-i")
-        .arg("sine=frequency=440:sample_rate=48000:duration=1")
-        .arg("-c:a")
-        .arg("aac")
-        .arg(&audio_only)
-        .status()
-        .expect("Generar solo-audio");
-    assert!(status.success());
-
-    let res_audio =
-        probe(&ffmpeg, &audio_only).expect("Un archivo de solo audio debe ser aceptado");
-    assert_eq!(res_audio.stream_kind, StreamKind::Audio);
-
-    let _ = fs::remove_dir_all(&tmp_dir);
+    let res_audio = probe(&audio_only).expect("Un archivo de solo audio debe ser aceptado");
+    assert_eq!(res_audio.kind, Kind::Mp4);
 }
 
 /// En lote, el error representativo es el primero que no es de la clase de
@@ -144,21 +129,19 @@ fn test_audio_only_input_accepted() {
 /// modelo (`model_missing`, 4) sale con el `reason` y el código del modelo.
 #[test]
 fn test_batch_exit_code_follows_the_representative_reason() {
-    let ffmpeg = pinned_ffmpeg();
-    let tmp_dir = std::env::temp_dir().join("denoise_err_batch_code");
-    let _ = fs::remove_dir_all(&tmp_dir);
-    fs::create_dir_all(&tmp_dir).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let tmp_dir = dir.path();
 
     let corrupt = tmp_dir.join("a_corrupt.wav");
     fs::write(&corrupt, b"esto no es un contenedor de medios").unwrap();
     let valid = tmp_dir.join("b_valid.wav");
-    let status = Command::new(&ffmpeg)
-        .args(["-y", "-v", "error", "-f", "lavfi", "-i"])
-        .arg("sine=frequency=440:sample_rate=48000:duration=1")
-        .arg(&valid)
-        .status()
-        .expect("Generar WAV válido");
-    assert!(status.success());
+    let mut writer = WavOut::create(&valid, 1).expect("crear el WAV válido");
+    for &sample in &tone(48_000) {
+        writer
+            .push(&[f32::from(sample) / 32_768.0])
+            .expect("escribir la muestra");
+    }
+    writer.finish().expect("cerrar el WAV válido");
 
     let items: Vec<ResolvedItem> = [&corrupt, &valid]
         .into_iter()
@@ -171,7 +154,6 @@ fn test_batch_exit_code_follows_the_representative_reason() {
         })
         .collect();
     let params = BatchParams {
-        ffmpeg: &ffmpeg,
         resolve_model: || Err(E::EModelMissing("Modelo no provisionado.".to_string())),
         overwrite: false,
         skip_existing: false,
@@ -187,8 +169,6 @@ fn test_batch_exit_code_follows_the_representative_reason() {
         }
         outcome => panic!("Esperado BatchOutcome::Failed, obtenido: {:?}", outcome),
     }
-
-    let _ = fs::remove_dir_all(&tmp_dir);
 }
 
 #[test]

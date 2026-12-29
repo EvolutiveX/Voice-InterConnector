@@ -11,7 +11,7 @@
 //! vivo, revalidando al soltarla. Su cerrojo serializa la conservación, el
 //! descarte y la secuencia consulta+reserva+encolado.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
@@ -28,9 +28,9 @@ use evolutivex_voice_interconnector_core::engine::VoiceActivityDetector;
 use evolutivex_voice_interconnector_core::VoiceSelection;
 use evolutivex_voice_interconnector_session::events::{InputLanguage, OutputMode};
 use evolutivex_voice_interconnector_session::export::{
-    calibrate, check_selection, decode_video_audio, phrase_cut_warnings, plan_artificial_track,
-    plan_live_track, plan_original, read_pcm, recorded_calibration, render_mp4, resample_to_16k,
-    segments_from_events, PhraseWarning, SelectionBoundary, TrackPlan,
+    check_selection, phrase_cut_warnings, plan_artificial_track, plan_live_track, plan_original,
+    read_pcm, render_mp4, resample_to_16k, segments_from_events, PhraseWarning, SelectionBoundary,
+    TrackPlan,
 };
 use evolutivex_voice_interconnector_session::generation::{
     GenerationExecutor, GenerationJob, GenerationQueue, GenerationStage, GenerationVersion,
@@ -46,7 +46,6 @@ pub(super) fn router() -> Router<Arc<DaemonState>> {
         .route("/sessions/:id", get(session_detail))
         .route("/sessions/:id/original", get(session_original))
         .route("/sessions/:id/video", get(session_video))
-        .route("/sessions/:id/alignment", get(session_alignment))
         .route("/sessions/:id/check-selection", post(check_selection_route))
         .route("/sessions/:id/keep", post(keep_session))
         .route("/sessions/:id/discard", post(discard_session))
@@ -253,10 +252,7 @@ fn execute_generation(
             return Err("voice_not_found".to_string());
         }
     }
-    let video_path = state
-        .session_store
-        .video_path(&session_id)
-        .map_err(|_| "io_error".to_string())?;
+    let video_path = state.session_store.video_path(&session_id);
     let engines = match &state.generation_doubles {
         Some(doubles) => Some(doubles.engines.clone()),
         None => {
@@ -267,7 +263,6 @@ fn execute_generation(
             native_engines
         }
     };
-    let ffmpeg_path = state.ffmpeg_path()?;
 
     let original_native = session_pcm(&state.session_store.original_path(&session_id))?;
     let native_rate = meta.sample_rate;
@@ -275,14 +270,6 @@ fn execute_generation(
         .session_store
         .event_lines(&session_id)
         .map_err(|_| "io_error".to_string())?;
-    let calibration = align_video(
-        &ffmpeg_path,
-        &video_path,
-        &events,
-        &original_native,
-        native_rate,
-        cancel,
-    )?;
     report(GenerationStage::Prepared);
     let segments = segments_from_events(&events);
     let track: TrackPlan = match job.variant.as_str() {
@@ -343,14 +330,12 @@ fn execute_generation(
         .map_err(|_| "io_error".to_string())?
         .join(session_id.as_str());
     render_mp4(
-        &ffmpeg_path,
         &video_path,
         &track,
         &dest_dir,
         &job.selection,
         &job.variant,
         &job.gid,
-        calibration,
         job.start_sample as f64 / f64::from(native_rate),
         cancel,
         &|part| report(GenerationStage::Render(part)),
@@ -358,45 +343,7 @@ fn execute_generation(
     .map_err(|error| error.reason().to_string())
 }
 
-impl DaemonState {
-    /// FFmpeg instalado junto al programa, o el de las pruebas.
-    pub(super) fn ffmpeg_path(&self) -> Result<PathBuf, String> {
-        if let Some(doubles) = &self.generation_doubles {
-            return Ok(doubles.ffmpeg.clone());
-        }
-        let name = if cfg!(windows) {
-            "ffmpeg.exe"
-        } else {
-            "ffmpeg"
-        };
-        evolutivex_voice_interconnector_shared::paths::program_dir()
-            .map(|dir| dir.join(name))
-            .map_err(|_| "io_error".to_string())
-    }
-}
-
-/// Desfase en segundos y deriva en ppm entre el audio original y el vídeo: los
-/// que se anotaron al cerrar la sesión o, si es anterior a esa anotación, los que
-/// se miden ahora.
-fn align_video(
-    ffmpeg: &Path,
-    video: &Path,
-    events: &[Value],
-    original_native: &[i16],
-    native_rate: u32,
-    cancel: &AtomicBool,
-) -> Result<(f64, f64), String> {
-    if let Some(calibration) = recorded_calibration(events) {
-        return Ok(calibration);
-    }
-    let video_audio = decode_video_audio(ffmpeg, video, cancel, &|| ())
-        .map_err(|error| error.reason().to_string())?;
-    let original_16k = resample_to_16k(original_native, native_rate)
-        .map_err(|error| error.reason().to_string())?;
-    calibrate(&original_16k, &video_audio).ok_or_else(|| "calibration_failed".to_string())
-}
-
-fn session_pcm(path: &Path) -> Result<Vec<i16>, String> {
+fn session_pcm(path: &std::path::Path) -> Result<Vec<i16>, String> {
     read_pcm(path).map_err(|error| error.reason().to_string())
 }
 
@@ -677,56 +624,6 @@ async fn session_original(
     response
 }
 
-/// Correspondencia entre el vídeo y el audio original, para que la revisión
-/// reproduzca justo lo que se marca: `original = vídeo × (1 + deriva) + desfase`.
-async fn session_alignment(
-    State(state): State<Arc<DaemonState>>,
-    AxumPath(id): AxumPath<String>,
-) -> Response {
-    let session_id = match parse_session_id(&id) {
-        Ok(value) => value,
-        Err(response) => return *response,
-    };
-    let meta = match load_meta(&state, &session_id) {
-        Ok(meta) => meta,
-        Err(response) => return *response,
-    };
-    let video = match state.session_store.video_path(&session_id) {
-        Ok(path) if path.is_file() => path,
-        Ok(_) => return no_video_response(),
-        Err(_) => return io_response(),
-    };
-    let aligned = tokio::task::spawn_blocking(move || {
-        let ffmpeg = state.ffmpeg_path()?;
-        let events = state
-            .session_store
-            .event_lines(&session_id)
-            .map_err(|_| "io_error".to_string())?;
-        let original = session_pcm(&state.session_store.original_path(&session_id))?;
-        align_video(
-            &ffmpeg,
-            &video,
-            &events,
-            &original,
-            meta.sample_rate,
-            &AtomicBool::new(false),
-        )
-    })
-    .await;
-    match aligned {
-        Ok(Ok((offset_secs, drift_ppm))) => ok_json(json!({
-            "offset_secs": offset_secs,
-            "drift_ppm": drift_ppm,
-        })),
-        Ok(Err(reason)) => error_json(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &reason,
-            "No se pudo alinear el vídeo con el audio original.",
-        ),
-        Err(_) => io_response(),
-    }
-}
-
 fn parse_range(value: &str, len: u64) -> Result<(u64, u64), ()> {
     let range = value.strip_prefix("bytes=").ok_or(())?;
     if range.contains(',') {
@@ -766,14 +663,10 @@ async fn session_video(
         Ok(value) => value,
         Err(response) => return *response,
     };
-    let meta = match load_meta(&state, &session_id) {
-        Ok(meta) => meta,
-        Err(response) => return *response,
-    };
-    let path = match state.session_store.video_path(&session_id) {
-        Ok(path) => path,
-        Err(_) => return io_response(),
-    };
+    if let Err(response) = load_meta(&state, &session_id) {
+        return *response;
+    }
+    let path = state.session_store.video_path(&session_id);
     let mut file = match tokio::fs::File::open(&path).await {
         Ok(file) => file,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return no_video_response(),
@@ -814,16 +707,9 @@ async fn session_video(
         return io_response();
     }
     let mut response = Body::from(bytes).into_response();
-    response.headers_mut().insert(
-        header::CONTENT_TYPE,
-        meta.video_mime
-            .split(';')
-            .next()
-            .unwrap_or("application/octet-stream")
-            .trim()
-            .parse()
-            .unwrap_or_else(|_| "application/octet-stream".parse().unwrap()),
-    );
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, "video/mp4".parse().unwrap());
     response
         .headers_mut()
         .insert(header::ACCEPT_RANGES, "bytes".parse().unwrap());

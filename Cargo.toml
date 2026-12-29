@@ -142,3 +142,10 @@ opt-level = 3
 # crate pasarían de segundos a minutos.
 [profile.dev.package.denoise]
 opt-level = 3
+
+# Los códecs del sonido de los vídeos: sin optimizar tardan más de lo que dura la
+# grabación, y cerrar una sesión de desarrollo haría esperar minutos.
+[profile.dev.package.rusty_aac]
+opt-level = 3
+[profile.dev.package.rusty-opus]
+opt-level = 3

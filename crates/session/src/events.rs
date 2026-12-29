@@ -485,7 +485,7 @@ mod tests {
         round_trip(VideoClientMessage::VideoStart {
             session_id: "s-1".to_string(),
             token: "t".to_string(),
-            mime_type: "video/webm;codecs=vp9,opus".to_string(),
+            mime_type: "video/x-matroska;codecs=avc1,opus".to_string(),
         });
         round_trip(VideoClientMessage::VideoEnd { last_seq: 12 });
         round_trip(VideoServerMessage::VideoAck { seq: 12 });

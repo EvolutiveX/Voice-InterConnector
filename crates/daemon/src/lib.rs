@@ -16,7 +16,7 @@ use axum::{
 };
 use serde_json::{json, Value};
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
@@ -132,18 +132,17 @@ pub struct DaemonState {
     /// Motores, limpiador y detector inyectados por las pruebas de contrato; en
     /// producción es `None` y la sesión usa los modelos residentes.
     session_doubles: Option<app::SessionModels>,
-    /// Motores, detector y ruta de FFmpeg de la exportación, solo en pruebas.
+    /// Motores y detector de la exportación, solo en pruebas.
     generation_doubles: Option<GenerationDoubles>,
     /// Servicio de generación: posee la cola y la reserva de sus trabajos.
     pub generation: Arc<app::review::GenerationService>,
 }
 
-/// Motores, detector y `ffmpeg` que sustituyen a los nativos solo en las
-/// pruebas de generación.
+/// Motores y detector que sustituyen a los nativos solo en las pruebas de
+/// generación.
 pub(crate) struct GenerationDoubles {
     engines: evolutivex_voice_interconnector_session::pipeline::SessionEngines,
     vad: Arc<dyn evolutivex_voice_interconnector_core::VadModel>,
-    ffmpeg: PathBuf,
 }
 
 #[derive(Debug)]
@@ -337,20 +336,15 @@ impl DaemonState {
         self
     }
 
-    /// Sustituye los motores, el detector y la ruta de `ffmpeg` de la
-    /// exportación por dobles deterministas. Solo para pruebas de contrato.
+    /// Sustituye los motores y el detector de la exportación por dobles
+    /// deterministas. Solo para pruebas de contrato.
     #[doc(hidden)]
     pub fn with_generation_doubles(
         mut self,
         engines: evolutivex_voice_interconnector_session::pipeline::SessionEngines,
         vad: Arc<dyn evolutivex_voice_interconnector_core::VadModel>,
-        ffmpeg: PathBuf,
     ) -> Self {
-        self.generation_doubles = Some(GenerationDoubles {
-            engines,
-            vad,
-            ffmpeg,
-        });
+        self.generation_doubles = Some(GenerationDoubles { engines, vad });
         self
     }
 

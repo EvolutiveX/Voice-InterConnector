@@ -6,215 +6,112 @@
 
 #![allow(clippy::disallowed_methods)]
 
-//! Test remux `#[ignore]` — verifica que el remux preserva video sin re-encode.
+//! Cambiar el sonido de un MP4 conserva la imagen, sus tiempos y su duración.
 //!
-//! Ejecutar con `cargo test -- --ignored`.
+//! La entrada se fabrica con el generador de grabaciones del crate de vídeo: una
+//! imagen H.264 de prueba y un sonido en Opus, a la que se le pone después un
+//! sonido en AAC para obtener un MP4 con la misma forma que el que limpia
+//! `speech denoise`.
 
-#[path = "common/ffmpeg.rs"]
-mod ffmpeg;
-
-use denoise::ffmpeg_io::{
-    extract_audio48k, probe, remux_video, verify_output_lightweight, StreamKind,
-};
-use ffmpeg::pinned_ffmpeg;
-use hound::{WavSpec, WavWriter};
-use sha2::{Digest, Sha256};
-use std::fs;
+use denoise::files::{encode_mp4_sound, probe, Kind, WavOut};
+use evolutivex_voice_interconnector_video::test_capture::{tone, write_capture};
+use evolutivex_voice_interconnector_video::Movie;
 use std::path::Path;
-use std::process::Command;
+use std::sync::atomic::AtomicBool;
 
-fn generate_fixture_video(ffmpeg: &Path, out_path: &Path, v_dur: u32, a_dur: u32) {
-    let status = Command::new(ffmpeg)
-        .arg("-y")
-        .arg("-v")
-        .arg("error")
-        .arg("-f")
-        .arg("lavfi")
-        .arg("-i")
-        .arg(format!("testsrc=size=640x480:rate=30:duration={}", v_dur))
-        .arg("-f")
-        .arg("lavfi")
-        .arg("-i")
-        .arg(format!(
-            "sine=frequency=440:sample_rate=48000:duration={}",
-            a_dur
-        ))
-        .arg("-c:v")
-        .arg("libx264")
-        .arg("-pix_fmt")
-        .arg("yuv420p")
-        .arg("-c:a")
-        .arg("aac")
-        .arg("-b:a")
-        .arg("192k")
-        .arg(out_path)
-        .status()
-        .expect("Generar fixture de video con ffmpeg");
-
-    assert!(status.success(), "ffmpeg debe generar fixture de video");
-}
-
-fn generate_dummy_wav(path: &Path, duration_secs: usize) {
-    let spec = WavSpec {
-        channels: 1,
-        sample_rate: 48000,
-        bits_per_sample: 16,
-        sample_format: hound::SampleFormat::Int,
-    };
-    let mut writer = WavWriter::create(path, spec).expect("Crear WAV");
-    for i in 0..(duration_secs * 48000) {
-        let sample = ((i as f32 * 0.05).sin() * 10000.0) as i16;
-        writer.write_sample(sample).unwrap();
+/// Escribe un WAV temporal con el tono indicado y lo codifica a AAC.
+fn aac_sound(
+    dir: &Path,
+    name: &str,
+    samples: &[i16],
+) -> evolutivex_voice_interconnector_video::AacSound {
+    let wav = dir.join(name);
+    let mut writer = WavOut::create(&wav, 1).expect("crear el WAV del sonido");
+    for &sample in samples {
+        writer
+            .push(&[f32::from(sample) / 32_768.0])
+            .expect("escribir la muestra");
     }
-    writer.finalize().unwrap();
+    writer.finish().expect("cerrar el WAV del sonido");
+    encode_mp4_sound(&wav, 1.0).expect("codificar el sonido a AAC")
 }
 
-fn extract_video_stream_hash(ffmpeg: &Path, video_path: &Path) -> Vec<u8> {
-    let output = Command::new(ffmpeg)
-        .arg("-y")
-        .arg("-v")
-        .arg("error")
-        .arg("-i")
-        .arg(video_path)
-        .arg("-map")
-        .arg("0:v:0")
-        .arg("-c")
-        .arg("copy")
-        .arg("-f")
-        .arg("h264")
-        .arg("-")
-        .output()
-        .expect("Extraer flujo de video h264 crudo");
-
-    assert!(
-        output.status.success(),
-        "Extracción de h264 debe tener éxito"
-    );
-    let mut hasher = Sha256::new();
-    hasher.update(&output.stdout);
-    hasher.finalize().to_vec()
+/// Fabrica un MP4 de `secs` segundos, con el sonido empezando `sound_start_ms`
+/// después que la imagen, y devuelve su ruta.
+fn fixture_mp4(dir: &Path, name: &str, secs: f64, sound_start_ms: u32) -> std::path::PathBuf {
+    let samples = (secs * 48_000.0) as usize;
+    let capture = dir.join(format!("{name}.mkv"));
+    write_capture(&capture, secs, &tone(samples), sound_start_ms);
+    let sound = aac_sound(dir, &format!("{name}_sound.wav"), &tone(samples));
+    let out = dir.join(format!("{name}.mp4"));
+    Movie::open(&capture)
+        .expect("abrir la grabación de prueba")
+        .write_with_sound(&out, &sound, &AtomicBool::new(false), &|_| ())
+        .expect("escribir el MP4 de prueba");
+    out
 }
 
-#[test]
-#[ignore = "requiere ffmpeg"]
-fn test_remux_video_copy() {
-    let ffmpeg = pinned_ffmpeg();
-    let temp_dir = std::env::temp_dir();
-    let fixture_path = temp_dir.join("test_remux_in.mp4");
-    let clean_wav_path = temp_dir.join("test_remux_clean.wav");
-    let out_path = temp_dir.join("test_remux_out.mp4");
-
-    generate_fixture_video(&ffmpeg, &fixture_path, 3, 3);
-    generate_dummy_wav(&clean_wav_path, 3);
-
-    let probe_in = probe(&ffmpeg, &fixture_path).expect("Probe de entrada");
-    assert_eq!(probe_in.stream_kind, StreamKind::Video);
-
-    let in_hash = extract_video_stream_hash(&ffmpeg, &fixture_path);
-
-    remux_video(
-        &ffmpeg,
-        &fixture_path,
-        &clean_wav_path,
-        &out_path,
-        probe_in.duration,
-    )
-    .expect("Remux exitoso");
-
-    let out_hash = extract_video_stream_hash(&ffmpeg, &out_path);
-    assert_eq!(
-        in_hash, out_hash,
-        "El flujo H.264 copiado debe ser bit-a-bit idéntico al original (sin re-encode)"
-    );
-
-    let verified =
-        verify_output_lightweight(&ffmpeg, &out_path, probe_in.duration, StreamKind::Video)
-            .expect("Verificación ligera");
-    assert!(
-        verified,
-        "La salida remuxada debe pasar la verificación ligera"
-    );
-
-    let _ = fs::remove_file(&fixture_path);
-    let _ = fs::remove_file(&clean_wav_path);
-    let _ = fs::remove_file(&out_path);
+/// Sustituye el sonido de `input` por otro, con `encode_mp4_sound` y
+/// `write_with_sound`, igual que hace la limpieza de un MP4.
+fn replace_sound(input: &Path, dir: &Path, out_name: &str, secs: f64) -> std::path::PathBuf {
+    let samples = (secs * 48_000.0) as usize;
+    let sound = aac_sound(dir, &format!("{out_name}_clean.wav"), &tone(samples));
+    let out = dir.join(out_name);
+    Movie::open(input)
+        .expect("abrir el MP4 de entrada")
+        .write_with_sound(&out, &sound, &AtomicBool::new(false), &|_| ())
+        .expect("escribir el MP4 con el sonido nuevo");
+    out
 }
 
 #[test]
-#[ignore = "requiere ffmpeg"]
-fn test_remux_container_duration() {
-    let ffmpeg = pinned_ffmpeg();
-    let temp_dir = std::env::temp_dir();
-    let fixture_path = temp_dir.join("test_remux_dur_in.mp4");
-    let clean_wav_path = temp_dir.join("test_remux_dur_clean.wav");
-    let out_path = temp_dir.join("test_remux_dur_out.mp4");
+fn remux_copies_the_picture_unchanged() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = fixture_mp4(dir.path(), "entrada", 3.0, 0);
+    let out = replace_sound(&input, dir.path(), "salida.mp4", 3.0);
 
-    // Audio más largo que video
-    generate_fixture_video(&ffmpeg, &fixture_path, 2, 4);
-    generate_dummy_wav(&clean_wav_path, 4);
-
-    let probe_in = probe(&ffmpeg, &fixture_path).expect("Probe de contenedor");
-    assert!(
-        (probe_in.duration - 4.0).abs() < 0.5,
-        "Duración de contenedor esperada ~4s"
-    );
-
-    remux_video(
-        &ffmpeg,
-        &fixture_path,
-        &clean_wav_path,
-        &out_path,
-        probe_in.duration,
-    )
-    .expect("Remux con duración de contenedor");
-
-    let probe_out = probe(&ffmpeg, &out_path).expect("Probe de salida");
-    assert!(
-        (probe_out.duration - probe_in.duration).abs() < 0.5,
-        "Salida debe coincidir con duración del contenedor"
-    );
-
-    let _ = fs::remove_file(&fixture_path);
-    let _ = fs::remove_file(&clean_wav_path);
-    let _ = fs::remove_file(&out_path);
+    let source = Movie::open(&input).unwrap();
+    let written = Movie::open(&out).unwrap();
+    assert!(source.has_picture() && written.has_picture());
+    assert!(written.has_sound());
+    // La imagen copiada es, byte a byte, la del final de la entrada.
+    assert!(source.ends_with_picture_of(&written).unwrap());
+    assert!((written.picture_secs() - source.picture_secs()).abs() < 0.05);
 }
 
 #[test]
-#[ignore = "requiere ffmpeg"]
-fn test_remux_mov_mp4_editlist_sync() {
-    let ffmpeg = pinned_ffmpeg();
-    let temp_dir = std::env::temp_dir();
-    let fixture_path = temp_dir.join("test_remux_elst_in.mp4");
-    let clean_wav_path = temp_dir.join("test_remux_elst_clean.wav");
-    let out_path = temp_dir.join("test_remux_elst_out.mp4");
+fn remux_keeps_the_container_duration() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = fixture_mp4(dir.path(), "entrada", 2.0, 0);
+    let out = replace_sound(&input, dir.path(), "salida.mp4", 2.0);
 
-    generate_fixture_video(&ffmpeg, &fixture_path, 3, 3);
-    generate_dummy_wav(&clean_wav_path, 3);
+    let probe_in = probe(&input).expect("Probe de entrada");
+    assert_eq!(probe_in.kind, Kind::Mp4);
+    assert!((probe_in.secs - 2.0).abs() < 0.5, "{}", probe_in.secs);
 
-    let probe_in = probe(&ffmpeg, &fixture_path).expect("Probe de MP4");
-    assert_eq!(probe_in.stream_kind, StreamKind::Video);
-
-    extract_audio48k(&ffmpeg, &fixture_path, &clean_wav_path)
-        .expect("Extracción con ignore_editlist");
-
-    remux_video(
-        &ffmpeg,
-        &fixture_path,
-        &clean_wav_path,
-        &out_path,
-        probe_in.duration,
-    )
-    .expect("Remux con ignore_editlist");
-
-    let verified =
-        verify_output_lightweight(&ffmpeg, &out_path, probe_in.duration, StreamKind::Video)
-            .expect("Verificación ligera");
+    let probe_out = probe(&out).expect("Probe de salida");
+    assert_eq!(probe_out.kind, Kind::Mp4);
     assert!(
-        verified,
-        "La salida remuxada debe pasar la verificación ligera"
+        (probe_out.secs - probe_in.secs).abs() < 0.5,
+        "Salida debe coincidir con la duración del contenedor: {} frente a {}",
+        probe_out.secs,
+        probe_in.secs
     );
+}
 
-    let _ = fs::remove_file(&fixture_path);
-    let _ = fs::remove_file(&clean_wav_path);
-    let _ = fs::remove_file(&out_path);
+#[test]
+fn remux_keeps_the_sound_start_offset() {
+    let dir = tempfile::tempdir().unwrap();
+    // El sonido empieza 120 ms después que la imagen, como en una grabación real.
+    let input = fixture_mp4(dir.path(), "entrada", 3.0, 120);
+    let out = replace_sound(&input, dir.path(), "salida.mp4", 3.0);
+
+    let source = Movie::open(&input).unwrap();
+    let written = Movie::open(&out).unwrap();
+    assert!(source.ends_with_picture_of(&written).unwrap());
+    let offset = written.sound_start_secs() - source.sound_start_secs();
+    assert!(offset.abs() < 0.03, "desfase {offset} s");
+    let reader = written.sound_reader().unwrap();
+    assert_eq!(reader.rate(), 48_000);
+    assert!(reader.secs() > 2.5, "{}", reader.secs());
 }

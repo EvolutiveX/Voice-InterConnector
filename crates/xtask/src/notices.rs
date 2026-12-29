@@ -471,14 +471,6 @@ const COMPONENTS: &[Component] = &[
         note: "Archivos redistribuibles del Visual C++ Redistributable, propiedad de Microsoft, tomados del redist de la toolchain MSVC que compila el paquete; los términos de «Distributable Code» de la licencia de Visual Studio permiten desplegarlos junto a la aplicación y siguen aplicándose a estos archivos.",
     },
     Component {
-        name: "FFmpeg",
-        platforms: ALL_TARGETS,
-        spdx: "GPL-3.0-or-later",
-        texts: &[],
-        covers: &["ffmpeg.exe", "ffmpeg"],
-        note: "Ejecutable independiente que la aplicación invoca como proceso; sus fuentes se ofrecen en SOURCE-OFFER.md.",
-    },
-    Component {
         name: "EvolutiveX Voice Engine",
         platforms: ALL_TARGETS,
         spdx: "LicenseRef-EvolutiveX-Voice-Engine",

@@ -1,24 +1,12 @@
 // Reproducción de la revisión: el vídeo lleva el audio y la línea temporal lo
-// sigue. Las posiciones se expresan en segundos del audio original, que es
-// donde se marcan tomas y fragmentos; el vídeo arrancó unas décimas después,
-// así que cada posición se traduce con la alineación medida por el daemon.
+// sigue. Los dos comparten reloj, el de la voz, que es donde se marcan tomas y
+// fragmentos.
 
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import type { SessionAlignment } from "../protocol/api";
-
-/** Segundo del audio original que corresponde a uno del vídeo. */
-export function toOriginalSecs(videoSecs: number, alignment: SessionAlignment): number {
-  return videoSecs * (1 + alignment.drift_ppm / 1e6) + alignment.offset_secs;
-}
-
-/** Segundo del vídeo que corresponde a uno del audio original. */
-export function toVideoSecs(originalSecs: number, alignment: SessionAlignment): number {
-  return Math.max(0, (originalSecs - alignment.offset_secs) / (1 + alignment.drift_ppm / 1e6));
-}
 
 export interface Playback {
-  /** Posición actual en segundos del audio original. */
+  /** Posición actual, en segundos. */
   position: number;
   playing: boolean;
   seek: (secs: number) => void;
@@ -30,7 +18,6 @@ export interface Playback {
 
 export function usePlayback(
   videoRef: RefObject<HTMLVideoElement | null>,
-  alignment: SessionAlignment,
   durationSecs: number,
 ): Playback {
   const [position, setPosition] = useState(0);
@@ -42,9 +29,9 @@ export function usePlayback(
       const target = Math.min(Math.max(0, secs), durationSecs);
       range.current = null;
       setPosition(target);
-      if (videoRef.current) videoRef.current.currentTime = toVideoSecs(target, alignment);
+      if (videoRef.current) videoRef.current.currentTime = target;
     },
-    [alignment, durationSecs, videoRef],
+    [durationSecs, videoRef],
   );
 
   const play = useCallback(() => {
@@ -81,7 +68,7 @@ export function usePlayback(
     const follow = () => {
       const video = videoRef.current;
       if (!video) return;
-      const now = Math.min(toOriginalSecs(video.currentTime, alignment), durationSecs);
+      const now = Math.min(video.currentTime, durationSecs);
       const limit = range.current?.end ?? durationSecs;
       if (now >= limit || video.ended) {
         video.pause();
@@ -90,12 +77,12 @@ export function usePlayback(
         else setPosition(limit);
         return;
       }
-      setPosition(Math.max(0, now));
+      setPosition(now);
       frame = requestAnimationFrame(follow);
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [alignment, durationSecs, playing, seek, videoRef]);
+  }, [durationSecs, playing, seek, videoRef]);
 
   return { position, playing, seek, toggle, playRange };
 }

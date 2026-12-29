@@ -237,22 +237,6 @@ export async function getSessionDetail(
   );
 }
 
-/** `original = vídeo × (1 + deriva) + desfase`, en segundos. */
-export interface SessionAlignment {
-  offset_secs: number;
-  drift_ppm: number;
-}
-
-export async function getSessionAlignment(
-  config: ApiConfig,
-  sessionId: string,
-): Promise<SessionAlignment> {
-  return reviewJson<SessionAlignment>(
-    config,
-    `/app/api/sessions/${encodeURIComponent(sessionId)}/alignment`,
-  );
-}
-
 export async function fetchSessionBinary(
   config: ApiConfig,
   path: string,

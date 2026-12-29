@@ -1076,7 +1076,6 @@ function Run-E2E {
         $nativeStt=Test-NativeSttCapability -AudioPath $sttSample
         if($nativeStt -and (Test-PinnedModel 'parakeet-tdt-v3')){$cleanTranscribe=Invoke-Cli @('speech','transcribe','--audio',$sttSample,'--source-language','es','--no-daemon') 'stt-denoise' -Json;Assert-PayloadSchema $cleanTranscribe.Payload;Assert-True ($cleanTranscribe.Payload.text -and @($cleanTranscribe.Payload.stages|Where-Object{$_.stage -eq 'denoising'}).Count -eq 1) 'La transcripción no eliminó el ruido o salió vacía.';Save-Event @{type='denoise_always';operation='transcribe';audio=$sttSample;transcript=$cleanTranscribe.Payload.text}}else{Set-SubcaseResult '13-denoise-stt' 'SKIP' -Reason 'native-stt o Parakeet ausente antes del caso denoise STT.';Set-Step '13-denoise-stt' 'SKIP' 'native-stt o Parakeet ausente antes del caso denoise STT.' -Reason 'Capacidad o modelo opcional ausente.'}
         $denoiseDir=Join-Path $script:Run 'denoise';[void](New-Item -ItemType Directory -Path $denoiseDir)
-        $ffmpegDoctor=Invoke-Cli @('doctor') 'doctor-ffmpeg' -Json -ExpectedExit @(0,1);$ffmpegCheck=@(Get-JsonArray $ffmpegDoctor.Payload 'checks' | Where-Object { $_.name -eq 'ffmpeg' });Assert-True ($ffmpegCheck.Count -eq 1 -and $ffmpegCheck[0].ok -eq $true) "La comprobación ffmpeg de doctor --json no pasa: $($ffmpegCheck | ConvertTo-Json -Compress)"
         $args=@('speech','denoise',$script:Reference,'--output-dir',$denoiseDir,'--json')
         $denoiseResult=Invoke-Cli -Arguments $args -Name '13-denoise-files'
         $envelope=$denoiseResult.Payload

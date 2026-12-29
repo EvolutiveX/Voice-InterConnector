@@ -9,28 +9,44 @@
 // detener, esperar a que la sesión esté lista y sin ruido, crear un fragmento
 // en la línea temporal y generar las cuatro versiones.
 
-import { expect, test } from "@playwright/test";
-import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** RMS de los tramos de 20 ms más silenciosos del sonido de un vídeo. */
-function backgroundLevel(ffmpeg: string, video: string): number {
-  const decoded = spawnSync(
-    ffmpeg,
-    ["-v", "error", "-i", video, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
-    { maxBuffer: 256 * 1024 * 1024 },
-  );
-  expect(decoded.status, "el vídeo revisado se decodifica").toBe(0);
-  const levels: number[] = [];
-  const frame = 320;
-  for (let at = 0; at + frame * 2 <= decoded.stdout.length; at += frame * 2) {
-    let power = 0;
-    for (let i = 0; i < frame; i++) power += decoded.stdout.readInt16LE(at + i * 2) ** 2;
-    levels.push(Math.sqrt(power / frame));
-  }
-  levels.sort((a, b) => a - b);
-  return levels[Math.floor(levels.length * 0.05)] ?? Infinity;
+interface Mp4 {
+  width: number;
+  secs: number;
+  soundSecs: number;
+  /** RMS de los tramos de 20 ms más silenciosos, en muestras de 16 bits. */
+  background: number;
+}
+
+/** Decodifica la imagen y el sonido de un MP4 en el propio navegador. */
+async function decodeMp4(page: Page, path: string): Promise<Mp4> {
+  const file = readFileSync(path);
+  expect(file.includes("avc1") && file.includes("mp4a"), `${path} lleva H.264 y AAC`).toBe(true);
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+    await new Promise<void>((resolve, reject) => {
+      video.onloadeddata = () => resolve();
+      video.onerror = () => reject(new Error(video.error?.message ?? "vídeo ilegible"));
+      video.src = url;
+    });
+    const { videoWidth: width, duration: secs } = video;
+    URL.revokeObjectURL(url);
+    const sound = await new OfflineAudioContext(1, 1, 16_000).decodeAudioData(bytes.buffer);
+    const samples = sound.getChannelData(0);
+    const levels: number[] = [];
+    for (let at = 0; at + 320 <= samples.length; at += 320) {
+      const power = samples.subarray(at, at + 320).reduce((sum, value) => sum + value ** 2, 0);
+      levels.push(Math.sqrt(power / 320) * 32_768);
+    }
+    levels.sort((a, b) => a - b);
+    const background = levels[Math.floor(levels.length * 0.05)] ?? Infinity;
+    return { width, secs, soundSecs: sound.duration, background };
+  }, file.toString("base64"));
 }
 
 test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
@@ -77,8 +93,6 @@ test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
 
   // El vídeo revisado lleva la voz limpia y no queda ningún archivo con el sonido
   // del micrófono, cuyo ruido tiene un RMS de 173.
-  const ffmpeg = process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_FFMPEG;
-  expect(ffmpeg, "globalSetup debe publicar EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_FFMPEG").toBeTruthy();
   const sessions = join(process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_DATA_DIR!, "sessions");
   const session = join(sessions, readdirSync(sessions).sort().at(-1)!);
   expect(readdirSync(session).sort()).toEqual([
@@ -86,9 +100,11 @@ test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
     "live-output.pcm",
     "original.pcm",
     "session.json",
-    "video.webm",
+    "video.mp4",
   ]);
-  expect(backgroundLevel(ffmpeg!, join(session, "video.webm"))).toBeLessThan(50);
+  const reviewed = await decodeMp4(page, join(session, "video.mp4"));
+  expect(reviewed.background).toBeLessThan(50);
+  expect(Math.abs(reviewed.secs - reviewed.soundSecs)).toBeLessThan(0.1);
 
   const box = await page.getByTestId("waveform").boundingBox();
   expect(box, "la línea temporal debe tener tamaño").not.toBeNull();
@@ -144,13 +160,9 @@ test("recorrido de la interfaz hasta los cuatro MP4", async ({ page }) => {
     if (videosDir) {
       expect(mp4.toLowerCase()).toContain(videosDir.toLowerCase());
     }
-    const info = spawnSync(ffmpeg!, ["-hide_banner", "-i", mp4], {
-      encoding: "utf8",
-    });
-    const text = `${info.stderr ?? ""}${info.stdout ?? ""}`;
-    expect(text, mp4).toContain("Video: h264");
-    expect(text, mp4).toContain("Audio: aac");
-    expect(text, mp4).toMatch(/Duration: 00:\d{2}:\d{2}/);
-    expect(text, mp4).not.toContain("Duration: 00:00:00");
+    const version = await decodeMp4(page, mp4);
+    expect(version.width, mp4).toBeGreaterThan(0);
+    expect(version.secs, mp4).toBeGreaterThan(1);
+    expect(Math.abs(version.secs - version.soundSecs), mp4).toBeLessThan(0.1);
   }
 });

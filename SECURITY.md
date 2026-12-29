@@ -102,8 +102,7 @@ limitada, pero conviene explicitar sus supuestos:
   `cargo xtask headers --check` (cabecera de licencia en todo archivo propio),
   `licenses --check` (inventario y avisos de `THIRD-PARTY-LICENSES.md` contra
   las dependencias que se distribuyen) y `source-offer --check`
-  (`SOURCE-OFFER.md` contra los pines de FFmpeg), y el release publica las
-  fuentes de FFmpeg con su hash fijado (ver `docs/RELEASING.md`).
+  (`SOURCE-OFFER.md` contra los pines y el grafo de dependencias).
 
 ### Contenido generado
 

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { CaptureParams } from "../audio/capture";
 import { UNPROCESSED_AUDIO, useDevicePermission } from "../audio/devices";
 import { encodeWavPcm16Mono } from "../audio/pcm";
+import { RECORDING_TYPE } from "../audio/videoRecorder";
 import {
   ApiError,
   cloneVoice,
@@ -78,7 +79,7 @@ function browserEnvironment() {
   return {
     userAgentDataBrands: nav.userAgentData?.brands ?? null,
     userAgent: nav.userAgent,
-    hasMediaRecorder: "MediaRecorder" in window,
+    recordsVideo: "MediaRecorder" in window && MediaRecorder.isTypeSupported(RECORDING_TYPE),
     hasAudioWorklet: "AudioWorklet" in window,
     hasGetOutputTimestamp:
       typeof AudioContext !== "undefined" &&

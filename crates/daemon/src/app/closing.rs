@@ -63,7 +63,7 @@ fn prepare_video(
     progress: &Arc<AtomicU64>,
 ) -> anyhow::Result<()> {
     let store = &state.session_store;
-    let capture = store.capture_path(id)?;
+    let capture = store.capture_path(id);
     let recorded = match std::fs::metadata(&capture) {
         Ok(metadata) => metadata.len(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
@@ -72,20 +72,18 @@ fn prepare_video(
     if recorded == 0 {
         return store.discard_capture(id);
     }
-    let ffmpeg = state.ffmpeg_path().map_err(anyhow::Error::msg)?;
     let measured = replace_sound(
-        &ffmpeg,
         &capture,
         &store.original_path(id),
         store.load(id)?.sample_rate,
-        &store.pending_video_path(id)?,
+        &store.pending_video_path(id),
         &|| {
             progress.fetch_add(1, Ordering::Relaxed);
         },
     )?;
     let (offset_secs, drift_ppm) = measured.unwrap_or_default();
-    // Antes de publicar: con el video definitivo ya no se podría volver a medir
-    // contra el sonido del micrófono.
+    // El video definitivo ya va en el reloj de la voz: la medida solo queda como
+    // constancia, porque después no se podría repetir.
     store.append_event(
         id,
         &json!({

@@ -11,14 +11,7 @@
 
 import type { FullConfig } from "@playwright/test";
 import { execFile } from "node:child_process";
-import {
-  copyFileSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,15 +101,11 @@ export default async function globalSetup(config: FullConfig) {
   const engineName = `evolutivex-voice-engine${exeSuffix}`;
   const enginePath = join(root, "engine-bundle", engineName);
   const engine = existsSync(enginePath) ? enginePath : null;
-  const ffmpegName = `ffmpeg${exeSuffix}`;
-  const ffmpeg = join(root, "ffmpeg-bundle", ffmpegName);
-  if (!ort || !engine || !existsSync(ffmpeg)) {
+  if (!ort || !engine) {
     throw new Error(
-      "Falta un recurso fijado (ONNX Runtime, motor TTS o FFmpeg): aprovisiónalo con `cargo xtask resource-gate` y reintenta.",
+      "Falta un recurso fijado (ONNX Runtime o motor TTS): aprovisiónalo con `cargo xtask resource-gate` y reintenta.",
     );
   }
-  copyFileSync(ffmpeg, join(releaseDir, ffmpegName));
-  process.env.EVOLUTIVEX_VOICE_INTERCONNECTOR_E2E_FFMPEG = ffmpeg;
 
   const dataDir = mkdtempSync(join(tmpdir(), "evolutivex-voice-interconnector-e2e-data-"));
   const videosDir = mkdtempSync(join(tmpdir(), "evolutivex-voice-interconnector-e2e-videos-"));

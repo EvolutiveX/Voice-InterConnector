@@ -697,7 +697,7 @@ mod tests {
                 voice_sha256: String::new(),
                 status: SessionStatus::Recording,
                 sample_rate: 48_000,
-                video_mime: "video/webm".to_string(),
+                video_mime: "video/x-matroska".to_string(),
                 created_at: "2026-01-01T00:00:00Z".to_string(),
                 keep: false,
                 versions: Vec::new(),

@@ -12,7 +12,6 @@
 //! huella de cualquier medición que dependa de este archivo.
 
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
 
 use crate::{diff_licenses_doc, doctor, package, render_licenses_regions, LICENSES_DOC};
 
@@ -108,55 +107,27 @@ pub(crate) fn check_code_quality_gate() -> Result<()> {
     Ok(())
 }
 
-/// Carpeta de compilación que informa `cargo metadata` (`target_directory`).
-/// Así respeta `CARGO_TARGET_DIR` y `build.target-dir` sin replicar la lógica
-/// de resolución de cargo.
-fn cargo_target_dir() -> Result<PathBuf> {
-    let out = std::process::Command::new("cargo")
-        .args(["metadata", "--format-version", "1", "--no-deps", "--locked"])
-        .output()
-        .map_err(|e| anyhow!("no se pudo invocar cargo metadata: {}", e))?;
-    if !out.status.success() {
-        anyhow::bail!(
-            "cargo metadata falló: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
-    let json: serde_json::Value = serde_json::from_slice(&out.stdout)?;
-    json["target_directory"]
-        .as_str()
-        .map(PathBuf::from)
-        .ok_or_else(|| anyhow!("cargo metadata no devolvió `target_directory`"))
-}
-
-/// Ejecuta las pruebas ordinarias con FFmpeg fijado en el PATH, luego las
-/// ignoradas que usan los recursos del producto y, en Windows, la E2E web.
-/// Las dos fases de Rust son disjuntas y excluyen las mediciones de rendimiento.
+/// Ejecuta las pruebas ordinarias, luego las ignoradas que usan los recursos
+/// del producto y, en Windows, la E2E web. Las dos fases de Rust son disjuntas
+/// y excluyen las mediciones de rendimiento.
 ///
-/// La gate asegura los recursos fijados (ONNX Runtime en `ort-bundle/`, FFmpeg
-/// en `ffmpeg-bundle/` y el motor TTS en `engine-bundle/`) con
-/// `ensure_pinned_bundles`, la misma función que usa el aprovisionamiento, y
-/// exporta la ruta del fichero de la librería, que prevalece sobre el valor por
-/// defecto de la configuración de cargo, de modo que valida el mismo runtime
-/// que se distribuye.
+/// La gate asegura los recursos fijados (ONNX Runtime en `ort-bundle/` y el
+/// motor TTS en `engine-bundle/`) con `ensure_pinned_bundles`, la misma
+/// función que usa el aprovisionamiento, y exporta la ruta del fichero de la
+/// librería, que prevalece sobre el valor por defecto de la configuración de
+/// cargo, de modo que valida el mismo runtime que se distribuye.
 ///
 /// Además apunta `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN` al motor fijado en `engine-bundle/`, para que
 /// las pruebas y los hijos CLI que lanzan lo resuelvan sin exigir un programa
 /// instalado. Sin esa variable, un entorno limpio falla las pruebas del motor
 /// aunque el bundle esté aprovisionado, porque el cwd de cada crate no es la
 /// raíz del repositorio.
-///
-/// La CLI solo busca FFmpeg junto a su propio ejecutable, así que la gate lo copia a la
-/// carpeta de binarios de prueba (`<target_directory>/debug`); y como las
-/// pruebas del crate `denoise` lo resuelven por `PATH`, antepone la carpeta
-/// del bundle al `PATH` del proceso de pruebas, igual que la CI. Ni una ni otra
-/// vía depende del FFmpeg del sistema.
 pub(crate) fn check_resource_tests_gate() -> Result<()> {
     let root = std::env::current_dir()?;
     let pins = doctor::load_pins(&root)?;
     let triple = package::host_triple()?;
     let bundles = package::ensure_pinned_bundles(&root, triple, &pins)?;
-    let ordinary = ordinary_gate_command(&bundles.ffmpeg)?.status()?;
+    let ordinary = ordinary_gate_command()?.status()?;
     if !ordinary.success() {
         anyhow::bail!(
             "las pruebas ordinarias fallaron y no se ha modificado nada: corrígelas antes de cortar (reprodúcelo con `cargo xtask resource-gate`)"
@@ -164,14 +135,13 @@ pub(crate) fn check_resource_tests_gate() -> Result<()> {
     }
     let ort_dylib = package::ort_dylib_path(&bundles.ort, triple)?;
     let engine_bin = bundles.engine.join(package::engine_binary_name(triple)?);
-    package::stage_ffmpeg_beside(&bundles.ffmpeg, &staged_binaries_dir()?, triple)?;
-    let status = resource_gate_command(&ort_dylib, &engine_bin, &bundles.ffmpeg)?.status()?;
+    let status = resource_gate_command(&ort_dylib, &engine_bin)?.status()?;
     if !status.success() {
         anyhow::bail!(
             "las pruebas con recursos fallaron y no se ha modificado nada: corrígelas antes de cortar (reprodúcelo con `cargo xtask resource-gate`)"
         );
     }
-    check_web_e2e_gate(&root, &ort_dylib, &engine_bin, &bundles.ffmpeg)
+    check_web_e2e_gate(&root, &ort_dylib, &engine_bin)
 }
 
 /// Paso final de la puerta de recursos: la suite E2E web sobre el binario
@@ -181,13 +151,12 @@ fn check_web_e2e_gate(
     root: &std::path::Path,
     ort_dylib: &std::path::Path,
     engine_bin: &std::path::Path,
-    ffmpeg_dir: &std::path::Path,
 ) -> Result<()> {
     if !cfg!(windows) {
         eprintln!("aviso: la suite E2E web solo se afirma en Windows; se omite en esta plataforma");
         return Ok(());
     }
-    let status = web_e2e_command(root, ort_dylib, engine_bin, ffmpeg_dir)?.status()?;
+    let status = web_e2e_command(root, ort_dylib, engine_bin)?.status()?;
     if !status.success() {
         anyhow::bail!(
             "la suite E2E web falló y no se ha modificado nada: corrígela antes de cortar (reprodúcelo con `npm run test:e2e` en web/)"
@@ -202,7 +171,6 @@ pub(crate) fn web_e2e_command(
     root: &std::path::Path,
     ort_dylib: &std::path::Path,
     engine_bin: &std::path::Path,
-    ffmpeg_dir: &std::path::Path,
 ) -> Result<std::process::Command> {
     let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
     let mut command = std::process::Command::new(npm);
@@ -210,16 +178,12 @@ pub(crate) fn web_e2e_command(
         .args(["run", "test:e2e"])
         .current_dir(root.join("web"))
         .env("ORT_DYLIB_PATH", ort_dylib)
-        .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", engine_bin)
-        .env(
-            "PATH",
-            package::path_with_prepended(ffmpeg_dir, std::env::var_os("PATH").as_deref())?,
-        );
+        .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", engine_bin);
     Ok(command)
 }
 
 /// Argumentos de las pruebas ordinarias. `nextest` las ejecuta en paralelo:
-/// algunas usan FFmpeg, pero ninguna necesita modelos ni el motor de síntesis.
+/// ninguna necesita modelos ni el motor de síntesis.
 pub(crate) fn ordinary_harness_args() -> [&'static str; 6] {
     [
         "nextest",
@@ -259,42 +223,27 @@ pub(crate) fn resource_harness_args() -> [&'static str; 11] {
     ]
 }
 
-/// Anteponer el FFmpeg fijado evita ejercitar el binario del sistema. Las
-/// variables del motor y de ONNX Runtime no se heredan en esta fase.
-pub(crate) fn ordinary_gate_command(ffmpeg_dir: &std::path::Path) -> Result<std::process::Command> {
+/// Las variables del motor y de ONNX Runtime no se heredan en esta fase.
+pub(crate) fn ordinary_gate_command() -> Result<std::process::Command> {
     let mut command = std::process::Command::new("cargo");
     command
         .env_remove("ORT_DYLIB_PATH")
         .env_remove("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN")
-        .env(
-            "PATH",
-            package::path_with_prepended(ffmpeg_dir, std::env::var_os("PATH").as_deref())?,
-        )
         .args(ordinary_harness_args());
     Ok(command)
 }
 
-/// Directorio donde las pruebas del producto buscan FFmpeg junto a su ejecutable.
-pub(crate) fn staged_binaries_dir() -> Result<PathBuf> {
-    Ok(cargo_target_dir()?.join("debug"))
-}
-
 /// Construye el proceso hijo de la puerta con el entorno que las pruebas del
-/// producto resuelven: ORT, binario del motor y FFmpeg al inicio de `PATH`. El
-/// directorio de compilación no se fija aquí: se hereda `CARGO_TARGET_DIR`.
+/// producto resuelven: ORT y binario del motor. El directorio de compilación
+/// no se fija aquí: se hereda `CARGO_TARGET_DIR`.
 pub(crate) fn resource_gate_command(
     ort_dylib: &std::path::Path,
     engine_bin: &std::path::Path,
-    ffmpeg_dir: &std::path::Path,
 ) -> Result<std::process::Command> {
     let mut command = std::process::Command::new("cargo");
     command
         .env("ORT_DYLIB_PATH", ort_dylib)
         .env("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN", engine_bin)
-        .env(
-            "PATH",
-            package::path_with_prepended(ffmpeg_dir, std::env::var_os("PATH").as_deref())?,
-        )
         .args(resource_harness_args());
     Ok(command)
 }
@@ -435,19 +384,10 @@ mod tests {
         );
     }
 
-    /// La fase ordinaria usa FFmpeg del bundle y no hereda las variables del motor.
+    /// La fase ordinaria no hereda las variables del motor ni de ONNX Runtime.
     #[test]
-    fn resource_gate_ordinary_phase_uses_pinned_ffmpeg_without_engine_env() {
-        let ffmpeg_dir = std::path::Path::new("/bundles/ffmpeg");
-        let command = ordinary_gate_command(ffmpeg_dir).expect("el comando debe construirse");
-        let path = command
-            .get_envs()
-            .find_map(|(key, value)| (key == "PATH").then_some(value).flatten())
-            .expect("PATH debe estar presente");
-        assert_eq!(
-            std::env::split_paths(path).next().as_deref(),
-            Some(ffmpeg_dir)
-        );
+    fn resource_gate_ordinary_phase_drops_engine_and_ort_env() {
+        let command = ordinary_gate_command().expect("el comando debe construirse");
         let envs: Vec<(String, bool)> = command
             .get_envs()
             .map(|(key, value)| (key.to_string_lossy().into_owned(), value.is_none()))
@@ -465,15 +405,13 @@ mod tests {
         assert_eq!(args, ordinary_harness_args().to_vec());
     }
 
-    /// El proceso hijo conserva las tres variables que las pruebas del producto
-    /// resuelven, no fija el directorio de compilación y deja los binarios de
-    /// prueba en `<target>/debug`, junto al FFmpeg que copia la puerta.
+    /// El proceso hijo conserva las dos variables que las pruebas del producto
+    /// resuelven y no fija el directorio de compilación.
     #[test]
-    fn resource_gate_preserves_ort_ffmpeg_and_target_env() {
+    fn resource_gate_preserves_ort_and_target_env() {
         let command = resource_gate_command(
             std::path::Path::new("/ort/libonnxruntime.so"),
             std::path::Path::new("/engine/evolutivex-voice-engine"),
-            std::path::Path::new("/bundles/ffmpeg"),
         )
         .expect("el comando debe construirse");
         let envs: Vec<(String, String)> = command
@@ -498,18 +436,9 @@ mod tests {
             get("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN").as_deref(),
             Some("/engine/evolutivex-voice-engine")
         );
-        let path = get("PATH").expect("PATH debe estar presente");
-        assert!(path.starts_with("/bundles/ffmpeg"), "PATH = {path}");
         assert!(
             get("CARGO_TARGET_DIR").is_none(),
             "el directorio de compilación se hereda, no se fija"
-        );
-        assert_eq!(
-            staged_binaries_dir()
-                .expect("debe resolverse")
-                .file_name()
-                .expect("debe tener nombre"),
-            std::ffi::OsStr::new("debug")
         );
     }
 
@@ -522,7 +451,6 @@ mod tests {
             root,
             std::path::Path::new("/ort/libonnxruntime.so"),
             std::path::Path::new("/engine/evolutivex-voice-engine"),
-            std::path::Path::new("/bundles/ffmpeg"),
         )
         .expect("el comando debe construirse");
         let args: Vec<String> = command
@@ -556,7 +484,6 @@ mod tests {
             get("EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN").as_deref(),
             Some("/engine/evolutivex-voice-engine")
         );
-        assert!(get("PATH").is_some_and(|path| path.starts_with("/bundles/ffmpeg")));
     }
 
     /// Todo `cargo` de `xtask` que resuelve dependencias lleva `--locked`: ante un

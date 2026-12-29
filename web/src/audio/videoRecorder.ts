@@ -6,12 +6,43 @@
 // el instante de detener la cámara: espera el trozo final asíncrono de
 // `stop()`, lo encola y llama a `finish()` para que el envío de `video.end`
 // llegue tras las confirmaciones y ningún trozo posterior se acepte.
+//
+// La imagen se graba ya en H.264, que es como se exporta: el servicio la copia
+// sin recodificarla, así que su calidad es la que se decide aquí.
 
 import type { VideoUploader } from "../protocol/videoUploader";
 
-const PREFERRED_MIME = "video/webm;codecs=vp9,opus";
-const FALLBACK_MIME = "video/webm";
+const VIDEO_CODEC = "avc1.64001F";
+
+/**
+ * Lo que se graba. Es Matroska y no MP4 porque el MP4 de Chrome no anota cuánto
+ * empezó el sonido después que la imagen, y sin eso no se pueden sincronizar.
+ */
+export const RECORDING_TYPE = `video/x-matroska;codecs=${VIDEO_CODEC},opus`;
+
 const TIMESLICE_MS = 1000;
+/** Un fragmento exportado empieza en un fotograma completo: hay uno cada 3 s. */
+const KEY_FRAME_INTERVAL_MS = 3000;
+/** Tasa con la que la imagen de 720p conserva la calidad sin ocupar de más. */
+const VIDEO_BITS_PER_SECOND = 2_500_000;
+/**
+ * Lo que se pide si el equipo no codifica por hardware: el codificador de Chrome
+ * entrega entonces la mitad de lo pedido y necesita más para la misma calidad.
+ */
+const SOFTWARE_VIDEO_BITS_PER_SECOND = 10_000_000;
+
+async function videoBitsPerSecond(stream: MediaStream): Promise<number> {
+  const settings = stream.getVideoTracks()[0]?.getSettings();
+  const { supported } = await VideoEncoder.isConfigSupported({
+    codec: VIDEO_CODEC,
+    width: settings?.width ?? 1280,
+    height: settings?.height ?? 720,
+    framerate: settings?.frameRate ?? 30,
+    bitrate: VIDEO_BITS_PER_SECOND,
+    hardwareAcceleration: "prefer-hardware",
+  });
+  return supported ? VIDEO_BITS_PER_SECOND : SOFTWARE_VIDEO_BITS_PER_SECOND;
+}
 
 export class VideoRecorder {
   private recorder: MediaRecorder | null = null;
@@ -24,11 +55,13 @@ export class VideoRecorder {
     sessionId: string,
     canReopen: () => boolean,
   ): Promise<void> {
-    const mimeType = MediaRecorder.isTypeSupported(PREFERRED_MIME)
-      ? PREFERRED_MIME
-      : FALLBACK_MIME;
-    await this.uploader.start({ sessionId, mimeType }, canReopen);
-    const recorder = new MediaRecorder(stream, { mimeType });
+    const options = {
+      mimeType: RECORDING_TYPE,
+      videoBitsPerSecond: await videoBitsPerSecond(stream),
+      videoKeyFrameIntervalDuration: KEY_FRAME_INTERVAL_MS,
+    };
+    await this.uploader.start({ sessionId, mimeType: RECORDING_TYPE }, canReopen);
+    const recorder = new MediaRecorder(stream, options);
     this.recorder = recorder;
     recorder.ondataavailable = (event) => {
       if (event.data.size === 0) return;

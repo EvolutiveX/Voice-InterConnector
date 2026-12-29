@@ -27,14 +27,12 @@ pub enum E {
     #[error("El archivo no contiene audio.")]
     ENoAudio,
     #[error("{0}")]
-    EFfmpegNotFound(String),
-    #[error("{0}")]
     EModelMissing(String),
     /// Al procesador le faltan instrucciones exigidas.
     #[error("{0}")]
     EUnsupportedCpu(#[from] evolutivex_voice_interconnector_shared::cpu::UnsupportedCpu),
     #[error("{0}")]
-    EFfmpegFailed(String),
+    EFailed(String),
     /// El texto del error del sistema no sale en el mensaje: va al detalle.
     #[error("No se pudo completar una operación con archivos.")]
     EIo(#[from] std::io::Error),
@@ -54,7 +52,7 @@ impl E {
             E::EInvalidInput(_) | E::ENoAudio => "invalid_audio",
             E::EOutputExists(_) => "output_exists",
             E::EIo(_) => "io_error",
-            E::EFfmpegNotFound(_) | E::EFfmpegFailed(_) | E::ECancelled => "denoise_failed",
+            E::EFailed(_) | E::ECancelled => "denoise_failed",
         }
     }
 
@@ -103,8 +101,7 @@ mod tests {
             (E::ENoAudio, "invalid_audio", 2),
             (E::EOutputExists("x".into()), "output_exists", 2),
             (io(), "io_error", 1),
-            (E::EFfmpegNotFound("x".into()), "denoise_failed", 1),
-            (E::EFfmpegFailed("x".into()), "denoise_failed", 1),
+            (E::EFailed("x".into()), "denoise_failed", 1),
             (E::ECancelled, "denoise_failed", 1),
         ];
         for (error, reason, code) in table {

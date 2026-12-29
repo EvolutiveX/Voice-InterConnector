@@ -8,7 +8,7 @@
 
 //! Test suite para CLI y nombrado de salidas.
 //!
-//! Todos estos tests son puros (sin ffmpeg ni red ni modelo).
+//! Todos estos tests son puros (sin red ni modelo).
 
 use denoise::cli::{
     expand_inputs, is_audio, is_supported_input, is_video, normalize_lexical, resolve_outputs,
@@ -78,7 +78,7 @@ fn test_naming_prefix_and_suffix() {
 #[test]
 fn test_naming_output_dir_only() {
     let cwd = Path::new("/workspace");
-    let input = PathBuf::from("/workspace/video.mov");
+    let input = PathBuf::from("/workspace/video.mp4");
     let out_dir = PathBuf::from("/workspace/limpios");
     let resolved = resolve_outputs(
         std::slice::from_ref(&input),
@@ -227,27 +227,30 @@ fn test_affix_validation_invalid_chars() {
 #[test]
 fn test_intra_batch_collision_dedup() {
     // 2+ archivos en el lote resolviendo al mismo nombre reciben _1, _2...
+    // Con la salida en un solo directorio (`--output-dir`), tres `a.mp4` de
+    // carpetas distintas colisionan en el mismo nombre.
     let cwd = Path::new("/workspace");
+    let out_dir = PathBuf::from("/workspace/limpios");
     let inputs = vec![
         PathBuf::from("/workspace/a.mp4"),
-        PathBuf::from("/workspace/a.mov"),
-        PathBuf::from("/workspace/a.mkv"),
+        PathBuf::from("/workspace/x/a.mp4"),
+        PathBuf::from("/workspace/y/a.mp4"),
     ];
-    let resolved = resolve_outputs(&inputs, None, None, None, None, false, cwd, false)
+    let resolved = resolve_outputs(&inputs, None, Some(&out_dir), None, None, false, cwd, false)
         .expect("Deduplicación intra-lote");
 
     assert_eq!(resolved.len(), 3);
     assert_eq!(
         resolved[0].output,
-        PathBuf::from("/workspace/a_denoised.mp4")
+        PathBuf::from("/workspace/limpios/a_denoised.mp4")
     );
     assert_eq!(
         resolved[1].output,
-        PathBuf::from("/workspace/a_denoised_1.mp4")
+        PathBuf::from("/workspace/limpios/a_denoised_1.mp4")
     );
     assert_eq!(
         resolved[2].output,
-        PathBuf::from("/workspace/a_denoised_2.mp4")
+        PathBuf::from("/workspace/limpios/a_denoised_2.mp4")
     );
 }
 
@@ -259,8 +262,8 @@ fn test_expansion_and_recursive_tree() {
     fs::create_dir_all(tmp_dir.join("out_nested")).unwrap();
 
     File::create(tmp_dir.join("root.mp4")).unwrap();
-    File::create(tmp_dir.join("sub1/nested.mov")).unwrap();
-    File::create(tmp_dir.join("sub1/sub2/deep.mkv")).unwrap();
+    File::create(tmp_dir.join("sub1/nested.mp4")).unwrap();
+    File::create(tmp_dir.join("sub1/sub2/deep.mp4")).unwrap();
     File::create(tmp_dir.join("sub1/already_denoised.mp4")).unwrap(); // excluido
     File::create(tmp_dir.join("sub1/voice_denoised.wav")).unwrap(); // excluido sin importar extensión
     File::create(tmp_dir.join("out_nested/skip_me.mp4")).unwrap(); // Excluido si out_dir
@@ -282,8 +285,8 @@ fn test_expansion_and_recursive_tree() {
         .collect();
 
     assert!(filenames.contains(&"root.mp4".to_string()));
-    assert!(filenames.contains(&"nested.mov".to_string()));
-    assert!(filenames.contains(&"deep.mkv".to_string()));
+    assert!(filenames.contains(&"nested.mp4".to_string()));
+    assert!(filenames.contains(&"deep.mp4".to_string()));
     // Verificamos exclusiones de ya-procesados y output-dir anidado
     assert!(!filenames.contains(&"already_denoised.mp4".to_string()));
     assert!(!filenames.contains(&"voice_denoised.wav".to_string()));
@@ -304,7 +307,7 @@ fn test_expansion_and_recursive_tree() {
 
     let deep_resolved = resolved
         .iter()
-        .find(|r| r.input.ends_with("deep.mkv"))
+        .find(|r| r.input.ends_with("deep.mp4"))
         .unwrap();
 
     let expected_deep_out =
@@ -317,21 +320,21 @@ fn test_expansion_and_recursive_tree() {
 
 #[test]
 fn test_is_supported_input() {
-    // Video soportado
+    // Solo MP4 y WAV están soportados
     assert!(is_supported_input(Path::new("file.MP4")));
-    assert!(is_supported_input(Path::new("file.mov")));
-    assert!(is_supported_input(Path::new("file.mkv")));
-    assert!(is_supported_input(Path::new("file.webm")));
-    assert!(is_supported_input(Path::new("file.avi")));
-    // Audio soportado
     assert!(is_supported_input(Path::new("file.wav")));
-    assert!(is_supported_input(Path::new("file.mp3")));
-    assert!(is_supported_input(Path::new("file.m4a")));
-    assert!(is_supported_input(Path::new("file.aac")));
-    assert!(is_supported_input(Path::new("file.FLAC")));
-    assert!(is_supported_input(Path::new("file.ogg")));
-    assert!(is_supported_input(Path::new("file.opus")));
+    assert!(is_supported_input(Path::new("file.WAV")));
     // No soportado
+    assert!(!is_supported_input(Path::new("file.mov")));
+    assert!(!is_supported_input(Path::new("file.mkv")));
+    assert!(!is_supported_input(Path::new("file.webm")));
+    assert!(!is_supported_input(Path::new("file.avi")));
+    assert!(!is_supported_input(Path::new("file.mp3")));
+    assert!(!is_supported_input(Path::new("file.m4a")));
+    assert!(!is_supported_input(Path::new("file.aac")));
+    assert!(!is_supported_input(Path::new("file.FLAC")));
+    assert!(!is_supported_input(Path::new("file.ogg")));
+    assert!(!is_supported_input(Path::new("file.opus")));
     assert!(!is_supported_input(Path::new("file.txt")));
     assert!(!is_supported_input(Path::new("file.pdf")));
     assert!(!is_supported_input(Path::new("file")));
@@ -347,7 +350,7 @@ fn test_naming_audio_default_keeps_extension() {
     let cwd = Path::new("/workspace");
     let cases = [
         ("take.wav", "take_denoised.wav"),
-        ("song.flac", "song_denoised.flac"),
+        ("song.wav", "song_denoised.wav"),
     ];
 
     for (input_name, expected_name) in cases {
@@ -392,6 +395,20 @@ fn test_naming_audio_output_name_with_and_without_extension() {
 
     let with_ext = resolve_outputs(
         std::slice::from_ref(&input),
+        Some("final.wav"),
+        None,
+        None,
+        None,
+        false,
+        cwd,
+        false,
+    )
+    .expect("output-name con extensión .wav sobre audio");
+    assert_eq!(with_ext[0].output, PathBuf::from("/workspace/final.wav"));
+
+    // Una extensión de otro formato se rechaza: la salida conserva el formato.
+    let err = resolve_outputs(
+        std::slice::from_ref(&input),
         Some("final.mp3"),
         None,
         None,
@@ -400,6 +417,11 @@ fn test_naming_audio_output_name_with_and_without_extension() {
         cwd,
         false,
     )
-    .expect("output-name con extensión soportada sobre audio");
-    assert_eq!(with_ext[0].output, PathBuf::from("/workspace/final.mp3"));
+    .unwrap_err();
+    match err {
+        E::EInvalidInput(msg) => {
+            assert!(msg.contains("cambia el formato"), "{msg}");
+        }
+        other => panic!("Esperado EInvalidInput, obtenido: {:?}", other),
+    }
 }

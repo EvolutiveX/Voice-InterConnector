@@ -26,7 +26,6 @@ Cargo.lock.cachekey
 .vendor-patches.tree
 cargo-timings/
 ort-bundle/
-ffmpeg-bundle/
 engine-bundle/
 # Informe NUnit que Pester escribe en el directorio actual con `-CI`
 testResults.xml

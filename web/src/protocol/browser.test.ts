@@ -8,7 +8,7 @@ import { checkBrowserSupport, type BrowserEnvironment } from "./browser";
 const FULL: BrowserEnvironment = {
   userAgentDataBrands: null,
   userAgent: "",
-  hasMediaRecorder: true,
+  recordsVideo: true,
   hasAudioWorklet: true,
   hasGetOutputTimestamp: true,
 };
@@ -77,7 +77,7 @@ describe("checkBrowserSupport", () => {
   });
 
   it("exige las tres capacidades además del navegador", () => {
-    expect(checkBrowserSupport({ ...FULL, userAgent: CHROME_UA, hasMediaRecorder: false }).ok).toBe(false);
+    expect(checkBrowserSupport({ ...FULL, userAgent: CHROME_UA, recordsVideo: false }).ok).toBe(false);
     expect(checkBrowserSupport({ ...FULL, userAgent: CHROME_UA, hasAudioWorklet: false }).ok).toBe(false);
     expect(
       checkBrowserSupport({ ...FULL, userAgent: CHROME_UA, hasGetOutputTimestamp: false }).ok,

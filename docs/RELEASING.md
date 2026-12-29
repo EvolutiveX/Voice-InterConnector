@@ -102,7 +102,7 @@ Settings → Contexts), que comparten todos sus productos.
 
 ### Aprovisionamiento de los recursos antes de cortar
 
-La puerta de pruebas con recursos asegura por sí misma FFmpeg y ONNX Runtime
+La puerta de pruebas con recursos asegura por sí misma ONNX Runtime
 de los pines; exige el motor TTS en `engine-bundle/` y los seis modelos completos. Cinco
 modelos bloquean el arranque del daemon (los dos OPUS-MT, Parakeet, DPDFNet y el Base de
 Qwen); el sexto, Silero VAD, es `startup_optional`, aunque la sesión en vivo lo requiere.
@@ -119,7 +119,7 @@ cargo xtask clean --app --dry-run              # revisar el plan de desinstalaci
 cargo xtask clean --app --yes                  # exigir resultado `uninstalled`, no aceptar `not_installed` como prueba
 cargo xtask clean --repo --dry-run             # retirar también la semilla compilada
 cargo xtask clean --repo --yes                 # deja target/ y bundles fuera para el cold start
-cargo xtask bootstrap --models --yes           # ORT, FFmpeg, motor y seis modelos
+cargo xtask bootstrap --models --yes           # ORT, motor y seis modelos
 cargo xtask verify-resources --json            # debe dar exit 0 y `ok: true` sin otro paso
 ```
 
@@ -140,9 +140,9 @@ detente el procedimiento y resuelve la causa. Ninguno de estos comandos toca
 `CARGO_HOME`, rustup, MSYS2 ni `CARGO_HOME/bin`.
 
 **Preparación normal del gate.** `cargo xtask bootstrap --models --yes` deja
-listos ONNX Runtime y FFmpeg en sus versiones fijadas, el motor en
+listos ONNX Runtime en su versión fijada, el motor en
 `engine-bundle/` y los modelos.
-La gate vuelve a asegurar ONNX Runtime y FFmpeg con la misma función que
+La gate vuelve a asegurar ONNX Runtime con la misma función que
 `bootstrap`, así que tras él no descarga nada. Si no se ensaya desde cero,
 conserva los recursos ya verificados y ejecuta `bootstrap` solo cuando falte o
 esté dañado alguno. `cargo xtask resource-gate` solo sirve para reproducir un
@@ -186,7 +186,7 @@ cargo xtask verify-resources --json
 ```
 
 Exige exit code 0 y un único objeto JSON con `ok: true`, los seis modelos
-íntegros, bundles FFmpeg/ONNX Runtime y motor verificados y sin artefactos incompletos.
+íntegros, bundles de ONNX Runtime y motor verificados y sin artefactos incompletos.
 En Windows, desde Git Bash, comprueba además que no queden cuerpos `.incomplete`:
 
 ```bash
@@ -270,8 +270,7 @@ con su curación). Solo si todo es válido ejecuta las puertas, una vez cada una
 orden:
 
 1. La disponibilidad de las descargas externas: una petición `HEAD` a cada una
-   de las que consume el empaquetado o promete la oferta de fuentes (los
-   binarios de FFmpeg de los cuatro targets y sus fuentes, el paquete de ONNX
+   de las que consume el empaquetado (el paquete de ONNX
    Runtime y el motor de los cuatro targets). Si un
    proveedor retiró un build, el corte falla aquí, con la lista de las que no
    responden, antes de escribir nada y no con el tag ya empujado.
@@ -288,9 +287,7 @@ orden:
    en serie, porque comparten el motor y en paralelo agotan el presupuesto de
    síntesis. Quedan fuera las [mediciones del doblaje en
    vivo](CI.md#mediciones-del-doblaje-en-vivo). La fase de recursos prepara su propio entorno: asegura
-   `ort-bundle/` en la versión fijada y lo impone con `ORT_DYLIB_PATH`; asegura
-   el FFmpeg fijado en `ffmpeg-bundle/`, lo copia junto al binario de prueba y
-   antepone su carpeta al `PATH`; y asegura el motor en `engine-bundle/` con
+   `ort-bundle/` en la versión fijada y lo impone con `ORT_DYLIB_PATH`; y asegura el motor en `engine-bundle/` con
    `EVOLUTIVEX_VOICE_INTERCONNECTOR_ENGINE_BIN`. El corte comprueba antes que el `cargo-nextest` instalado
    coincide con el pin de `packaging/pins.json`. Solo exige los modelos aprovisionados
    con `cargo xtask bootstrap --models --yes`. Antes de ejecutarla, `cut`
@@ -362,7 +359,7 @@ curl -s -H "Circle-Token: $CIRCLE_TOKEN"   https://circleci.com/api/v2/pipeline/
 
 Selecciona por `vcs.tag` exacto y por la revisión etiquetada: el primer pipeline
 puede ser el intento de otro tag o uno de `main`. Que `build-all` termine en éxito
-implica que `publish-release` verificó los trece assets, antes y después de publicar.
+implica que `publish-release` verificó los siete assets, antes y después de publicar.
 
 Recuperación:
 
@@ -411,22 +408,19 @@ en `.circleci/config.yml`. Con el tag publicado, ejecuta sin intervención:
      informe de tiempos de la compilación se publica como artefacto;
    - ejecutan `evolutivex-voice-engine --self-test` sobre el motor descargado en `engine-bundle/`;
    - ejecutan el smoke de instalación `self install --no-setup --no-modify-path`
-     en sandbox, que además exige las comprobaciones `onnx_runtime` y `ffmpeg`
+     en sandbox, que además exige la comprobación `onnx_runtime`
      de `doctor --json` del binario instalado, y persisten el artefacto en el
      workspace.
 
    Los cuatro artefactos son Windows x64, Linux x64, Linux arm64 y macOS arm64.
-   Cada build persiste además la configuración de build de su FFmpeg
-   (`ffmpeg-<versión>-buildconf-<triple>.txt`). Se añaden `install.sh`,
-   `install.ps1` y `SHA256SUMS.txt` al Release.
+   Se añaden `install.sh`, `install.ps1` y `SHA256SUMS.txt` al Release.
 
 3. **`publish-release`** (imagen con Rust) estampa la versión en ambos
-   bootstrap, descarga y verifica las fuentes de FFmpeg
-   (`cargo xtask ffmpeg --sources`), genera los checksums, verifica los trece
+   bootstrap, genera los checksums, verifica los siete
    assets de `artifacts/` (`cargo xtask release-assets --dir artifacts`) antes de
    publicar, publica las notas extraídas del CHANGELOG con el pie de fuentes que
    genera `cargo xtask source-offer --notes` (MPL-2.0 §3.2) y vuelve a verificar
-   los trece assets del Release publicado (`gh release view` y
+   los siete assets del Release publicado (`gh release view` y
    `cargo xtask release-assets --check`). Si la primera verificación falla, no
    se publica nada; si falla la segunda, el job falla y `publish-metadata` no se
    ejecuta, así que el Cask no apunta a un Release defectuoso.
@@ -435,7 +429,7 @@ en `.circleci/config.yml`. Con el tag publicado, ejecuta sin intervención:
 
 ## 3. Verificación post-publicación
 
-El contrato de los trece assets lo comprueba `publish-release`, antes y después
+El contrato de los siete assets lo comprueba `publish-release`, antes y después
 de publicar. `cargo xtask release-assets` contrasta el conjunto de assets contra
 el contrato que `crates/xtask` deriva de los pines y de las funciones que
 empaquetan, ya sea desde un directorio (`--dir`) o desde el JSON de

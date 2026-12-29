@@ -95,30 +95,6 @@ empaquetan en el binario: se descargan con `setup` y conservan sus licencias:
 Qwen3-TTS (Base) y DPDFNet, Apache-2.0; Parakeet TDT 0.6B v3
 (ONNX) y los derivados int8 de OPUS-MT tc-big, CC-BY-4.0; Silero VAD v6.3, MIT.
 {mpl_crates}
-## FFmpeg {ffmpeg_version}
-
-El paquete incluye **FFmpeg {ffmpeg_version}** como ejecutable independiente: la
-aplicación lo invoca como proceso y no lo enlaza con el binario principal. Los
-builds distribuidos son GPL-3.0-or-later. Su código fuente correspondiente está
-disponible en estos assets del release v{version}, verificados contra los
-hashes fijados en `packaging/pins.json`:
-
-{ffmpeg_sources}
-
-Los binarios proceden de estos builds (Linux: build `{ffmpeg_btbn_build}` del
-release `{ffmpeg_btbn_tag}` de BtbN):
-
-{ffmpeg_binaries}
-
-La configuración con la que se compiló cada binario figura en estos assets del
-mismo release:
-
-{ffmpeg_buildconfs}
-
-Alcance de las fuentes por plataforma:
-
-{ffmpeg_scope}
-
 ## EvolutiveX Voice Engine {engine_version}
 
 El paquete incluye el motor de síntesis de voz **EvolutiveX Voice Engine
@@ -349,16 +325,7 @@ enum Commands {
         #[arg(last = true, value_name = "CARGO_ARGS")]
         cargo_args: Vec<String>,
     },
-    /// Aprovisiona el FFmpeg fijado en packaging/pins.json para el target del host
-    Ffmpeg {
-        /// Directorio del bundle (por defecto, `ffmpeg-bundle` en la raíz del repositorio)
-        #[arg(long, value_name = "DIR")]
-        dest: Option<PathBuf>,
-        /// En lugar del binario, descarga a DIR las fuentes de FFmpeg que se publican con el release, verificadas contra sus hashes fijados
-        #[arg(long, value_name = "DIR", conflicts_with = "dest")]
-        sources: Option<PathBuf>,
-    },
-    /// Verifica que un Release tenga exactamente los trece assets del contrato, contrastando el JSON descargado aparte con `gh release view --json assets` o el directorio de artefactos que se va a publicar (sin red ni autenticación en el código)
+    /// Verifica que un Release tenga exactamente los siete assets del contrato, contrastando el JSON descargado aparte con `gh release view --json assets` o el directorio de artefactos que se va a publicar (sin red ni autenticación en el código)
     #[command(group(clap::ArgGroup::new("input").required(true).args(["check", "dir"])))]
     ReleaseAssets {
         /// Ruta del JSON de assets descargado con `gh release view --json assets`
@@ -371,7 +338,7 @@ enum Commands {
         #[arg(long, value_name = "X.Y.Z")]
         version: String,
     },
-    /// Ejecuta la puerta de pruebas con recursos del release (ONNX Runtime y FFmpeg fijados, modelos aprovisionados) sin cortar versión
+    /// Ejecuta la puerta de pruebas con recursos del release (ONNX Runtime fijado, modelos aprovisionados) sin cortar versión
     ResourceGate,
     /// Compila la interfaz gráfica con la versión de Node fijada, o ejecuta sus pruebas
     Ui {
@@ -406,8 +373,7 @@ fn main() -> Result<()> {
         }
         Commands::SourceOffer { check, notes } => {
             if let Some(tag) = notes {
-                let pins = doctor::load_pins(Path::new("."))?;
-                print!("{}", render_release_notes_footer(&tag, &pins));
+                print!("{}", render_release_notes_footer(&tag));
                 return Ok(());
             }
             let version = get_version()?;
@@ -481,9 +447,6 @@ fn main() -> Result<()> {
             expect_version,
             cargo_args,
         } => package::run(out, no_compress, flat, expect_version, cargo_args)?,
-        Commands::Ffmpeg { dest, sources } => {
-            package::run_ffmpeg(dest.as_deref(), sources.as_deref())?
-        }
         Commands::ReleaseAssets {
             check,
             dir,
@@ -520,43 +483,16 @@ fn package_description(manifest: &str) -> Result<String> {
         .ok_or_else(|| anyhow!("Cargo.toml no declara la descripción en [package]"))
 }
 
-/// URL de un asset publicado en el release de `version`.
-fn release_asset_url(version: &str, asset: &str) -> String {
-    format!("https://github.com/{GITHUB_REPO}/releases/download/v{version}/{asset}")
-}
-
-/// Nombres de los assets de fuentes y de configuración de build de FFmpeg que acompañan
-/// al release: las fuentes de `package::ffmpeg_sources` y un archivo de configuración por
-/// cada triple con binario fijado.
-fn ffmpeg_release_assets(pins: &Pins) -> (Vec<String>, Vec<String>) {
-    let sources = package::ffmpeg_sources(&pins.ffmpeg)
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect();
-    let buildconfs = pins
-        .ffmpeg_sha256
-        .keys()
-        .map(|triple| package::ffmpeg_buildconf_name(&pins.ffmpeg, triple))
-        .collect();
-    (sources, buildconfs)
-}
-
-/// Nombres de los trece assets que publica el Release de `version`, derivados de
+/// Nombres de los siete assets que publica el Release de `version`, derivados de
 /// los pines y de las funciones que empaquetan. Es la fuente única que consumen
 /// el subcomando `release-assets` y la prueba del contrato, para que no existan
 /// dos listas que puedan derivar por separado.
 fn expected_release_assets(pins: &Pins, version: &str) -> Vec<String> {
     let mut assets: Vec<String> = pins
-        .ffmpeg_sha256
+        .voice_engine_sha256
         .keys()
-        .flat_map(|triple| {
-            [
-                package::release_asset_name(triple, version).unwrap(),
-                package::ffmpeg_buildconf_name(&pins.ffmpeg, triple),
-            ]
-        })
+        .map(|triple| package::release_asset_name(triple, version).unwrap())
         .collect();
-    assets.extend(ffmpeg_release_assets(pins).0);
     assets.extend(["install.sh", "install.ps1", "SHA256SUMS.txt"].map(str::to_string));
     assets.sort();
     assets
@@ -674,15 +610,6 @@ fn run_release_assets(check: Option<&Path>, dir: Option<&Path>, version: &str) -
     }
 }
 
-/// Lista Markdown de enlaces a los assets del release de `version`.
-fn asset_links(version: &str, assets: &[String]) -> String {
-    assets
-        .iter()
-        .map(|asset| format!("- `{asset}`: <{}>", release_asset_url(version, asset)))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 /// Crates de terceros que se distribuyen bajo MPL-2.0 como `(nombre, versión)`: su código
 /// fuente lo sirve crates.io y la oferta lo nombra.
 fn mpl_third_party_crates(packages: &[DistPackage]) -> Result<Vec<(String, String)>> {
@@ -701,37 +628,13 @@ fn mpl_third_party_crates(packages: &[DistPackage]) -> Result<Vec<(String, Strin
 }
 
 /// Oferta de código fuente de `version`. Todo lo variable sale de su fuente única: la
-/// versión y los hashes de FFmpeg y del motor TTS de `pins.json`, el build y las URLs de
-/// `package.rs` y
+/// versión del motor TTS de `pins.json`, el repositorio del motor de `package.rs` y
 /// los crates MPL-2.0 de terceros del grafo distribuido.
 fn render_source_offer(
     version: &str,
     pins: &Pins,
     mpl_crates: &[(String, String)],
 ) -> Result<String> {
-    let (sources, buildconfs) = ffmpeg_release_assets(pins);
-    let mut binaries = Vec::new();
-    let mut scope = Vec::new();
-    for triple in pins.ffmpeg_sha256.keys() {
-        let (_, url) = package::ffmpeg_download(triple, &pins.ffmpeg)?;
-        let platform = notices::platform_name(triple);
-        binaries.push(format!("- {platform}: <{url}>"));
-        let scripts_published = package::ffmpeg_build_scripts_published(triple, &pins.ffmpeg)?;
-        let line = if scripts_published {
-            format!(
-                "- {platform}: el tarball upstream, los scripts de build del compilador y la \
-                 configuración de build, todos como assets de este release."
-            )
-        } else {
-            format!(
-                "- {platform}: el tarball upstream y la configuración de build como assets de \
-                 este release. El proveedor del binario no publica sus scripts de build, y las \
-                 bibliotecas que ese binario enlaza de forma estática no forman parte de estos \
-                 assets: se ofrecen mediante la solicitud descrita al final de este documento."
-            )
-        };
-        scope.push(line);
-    }
     let mpl_section = if mpl_crates.is_empty() {
         String::new()
     } else {
@@ -752,37 +655,23 @@ fn render_source_offer(
     };
     Ok(SOURCE_OFFER_TEMPLATE
         .replace("{mpl_crates}", &mpl_section)
-        .replace("{ffmpeg_sources}", &asset_links(version, &sources))
-        .replace("{ffmpeg_binaries}", &binaries.join("\n"))
-        .replace("{ffmpeg_buildconfs}", &asset_links(version, &buildconfs))
-        .replace("{ffmpeg_scope}", &scope.join("\n"))
-        .replace("{ffmpeg_version}", &pins.ffmpeg)
-        .replace("{ffmpeg_btbn_build}", package::FFMPEG_BTBN_BUILD)
-        .replace("{ffmpeg_btbn_tag}", package::FFMPEG_BTBN_TAG)
         .replace("{engine_version}", &pins.voice_engine)
         .replace("{engine_repo}", package::ENGINE_REPO)
         .replace("{version}", version)
         .replace("{repo}", GITHUB_REPO))
 }
 
-/// Pie de las notas del release `tag`: el tarball de fuentes del tag y los assets de
-/// fuentes de FFmpeg. Lo imprime `source-offer --notes` y lo anexa el job de publicación,
-/// de modo que las notas y `SOURCE-OFFER.md` salen de las mismas fuentes.
-fn render_release_notes_footer(tag: &str, pins: &Pins) -> String {
-    let version = tag.trim_start_matches('v');
-    let (sources, buildconfs) = ffmpeg_release_assets(pins);
+/// Pie de las notas del release `tag`: el tarball de fuentes del tag. Lo imprime
+/// `source-offer --notes` y lo anexa el job de publicación, de modo que las notas
+/// y `SOURCE-OFFER.md` salen de las mismas fuentes.
+fn render_release_notes_footer(tag: &str) -> String {
     format!(
         "\n---\n\n\
          ## Código fuente (MPL-2.0 §3.2)\n\n\
          Este release se distribuye bajo **MPL-2.0**. El código fuente correspondiente a este tag \
          está disponible en:\n\n\
          - Tarball de fuente: https://github.com/{GITHUB_REPO}/archive/refs/tags/{tag}.tar.gz\n\
-         - Etiqueta del release: https://github.com/{GITHUB_REPO}/releases/tag/{tag}\n\n\
-         Las fuentes de FFmpeg {} (GPL-3.0-or-later) y la configuración de build de cada binario \
-         se publican como assets de este release:\n\n{}\n{}\n",
-        pins.ffmpeg,
-        asset_links(version, &sources),
-        asset_links(version, &buildconfs)
+         - Etiqueta del release: https://github.com/{GITHUB_REPO}/releases/tag/{tag}\n"
     )
 }
 
@@ -1772,10 +1661,9 @@ mod tests {
     }
 
     /// El job de publicación usa la misma imagen con Rust que `publish-metadata`, genera el pie
-    /// de las notas y las fuentes de FFmpeg con xtask y publica sus assets; cada job de build
-    /// persiste la configuración de build de FFmpeg que el release adjunta.
+    /// de las notas con xtask y publica los bundles, los bootstrap y las sumas.
     #[test]
-    fn test_publish_release_ships_ffmpeg_sources_and_buildconf() {
+    fn test_publish_release_publishes_bundles_and_checksums() {
         let cfg = read_ci_config();
         let release = ci_job_block(&cfg, "publish-release");
         let metadata = ci_job_block(&cfg, "publish-metadata");
@@ -1787,22 +1675,10 @@ mod tests {
         };
         assert!(image(&release).starts_with("cimg/rust:"));
         assert_eq!(image(&release), image(&metadata));
-        assert!(release.contains("cargo --quiet xtask ffmpeg --sources artifacts"));
         assert!(release
             .contains("cargo --quiet xtask source-offer --notes \"$CIRCLE_TAG\" >> notes.md"));
-        assert!(release.contains("sha256sum evolutivex-voice-interconnector-* ffmpeg-*"));
-        assert!(release.contains("artifacts/ffmpeg-*"));
-        for job in [
-            "build-windows-x64",
-            "build-linux-x64",
-            "build-linux-arm64",
-            "build-darwin-arm64",
-        ] {
-            assert!(
-                ci_job_block(&cfg, job).contains("- ffmpeg-*-buildconf-*.txt"),
-                "{job} debe persistir la configuración de build de FFmpeg"
-            );
-        }
+        assert!(release.contains("sha256sum evolutivex-voice-interconnector-*"));
+        assert!(release.contains("artifacts/install.sh artifacts/install.ps1"));
     }
 
     /// El único código exclusivo de macOS que se prueba lo ejecuta `test-macos`: la
@@ -1825,7 +1701,7 @@ mod tests {
         assert!(job.contains("<< pipeline.parameters.nextest_pin >>"));
     }
 
-    /// `publish-release` verifica los trece assets dos veces: el directorio
+    /// `publish-release` verifica los siete assets dos veces: el directorio
     /// `artifacts/` antes de `gh release create` (punto irreversible) y el Release
     /// publicado después. Sin la primera, un asset ausente se publicaría; sin la
     /// segunda, `publish-metadata` actualizaría el Cask hacia un Release defectuoso.
@@ -1855,12 +1731,11 @@ mod tests {
         );
     }
 
-    /// El Release publica exactamente trece assets: cuatro bundles, los dos
-    /// bootstrap, `SHA256SUMS.txt`, las dos fuentes de FFmpeg y una configuración
-    /// de build por triple. La lista se deriva de los pines y de las funciones
-    /// que empaquetan, no de una copia en la prueba.
+    /// El Release publica exactamente siete assets: cuatro bundles, los dos
+    /// bootstrap y `SHA256SUMS.txt`. La lista se deriva de los pines y de las
+    /// funciones que empaquetan, no de una copia en la prueba.
     #[test]
-    fn release_ships_exactly_thirteen_assets() {
+    fn release_ships_exactly_seven_assets() {
         let pins = repo_pins();
         let version = "9.9.9";
         let assets = expected_release_assets(&pins, version);
@@ -1870,8 +1745,8 @@ mod tests {
         assert_eq!(unique, assets, "hay nombres de asset repetidos: {assets:?}");
         assert_eq!(
             assets.len(),
-            13,
-            "el Release debe publicar trece assets: {assets:?}"
+            7,
+            "el Release debe publicar siete assets: {assets:?}"
         );
 
         let mut expected: Vec<String> = [
@@ -1882,29 +1757,15 @@ mod tests {
         ]
         .map(|suffix| format!("evolutivex-voice-interconnector-{version}-{suffix}"))
         .to_vec();
-        expected.extend(
-            package::ffmpeg_sources(&pins.ffmpeg)
-                .into_iter()
-                .map(|(name, _)| name),
-        );
-        expected.extend(
-            [
-                "x86_64-pc-windows-msvc",
-                "x86_64-unknown-linux-gnu",
-                "aarch64-unknown-linux-gnu",
-                "aarch64-apple-darwin",
-            ]
-            .map(|triple| package::ffmpeg_buildconf_name(&pins.ffmpeg, triple)),
-        );
         expected.extend(["install.sh", "install.ps1", "SHA256SUMS.txt"].map(str::to_string));
         expected.sort();
         assert_eq!(assets, expected, "el conjunto de assets del Release cambió");
     }
 
-    /// El cableado inyectado contrasta un JSON de trece assets y acepta el
+    /// El cableado inyectado contrasta un JSON de siete assets y acepta el
     /// contrato sin tocar red ni disco.
     #[test]
-    fn release_assets_wiring_accepts_thirteen_assets_from_injected_json() {
+    fn release_assets_wiring_accepts_seven_assets_from_injected_json() {
         let pins = repo_pins();
         let expected = expected_release_assets(&pins, "9.9.9");
         let names: Vec<String> = expected
@@ -1928,7 +1789,7 @@ mod tests {
         guard
     }
 
-    /// Un directorio con exactamente los trece nombres del contrato se acepta.
+    /// Un directorio con exactamente los siete nombres del contrato se acepta.
     #[test]
     fn release_assets_dir_accepts_exact_contract() {
         let pins = repo_pins();
@@ -2171,69 +2032,6 @@ mod tests {
             ),
             "validate-policy debe guardar la variante xtask de la caché de target/"
         );
-    }
-
-    /// `ffmpeg-bundle/` se restaura antes de su primer uso en los ocho jobs que
-    /// aseguran FFmpeg, y la clave solo depende del triple y de
-    /// `packaging/pins.json`: la caché es segura porque `xtask` reutiliza el
-    /// bundle solo si su marcador coincide con el SHA-256 fijado, y repetir en la
-    /// clave la versión, la URL o el hash de FFmpeg los duplicaría fuera de la
-    /// fuente única de pines.
-    #[test]
-    fn test_ffmpeg_bundle_is_cached_before_first_use() {
-        let cfg = read_ci_config();
-        let tests = &["- provision_ffmpeg_unix", "- provision_ffmpeg_windows"][..];
-        let builds = &["name: Compilar y empaquetar bundle con xtask package"][..];
-        let jobs = [
-            ("test-shared-process", tests),
-            ("test-macos", tests),
-            ("build-windows-x64", builds),
-            ("build-linux-x64", builds),
-            ("build-linux-arm64", builds),
-            ("build-darwin-arm64", builds),
-        ];
-        for (job, first_use) in jobs {
-            let section = build_section(&cfg, job);
-            let restore = section
-                .find("- ffmpeg_restore_cache:")
-                .unwrap_or_else(|| panic!("{job} debe restaurar la caché de ffmpeg-bundle/"));
-            let used = first_use
-                .iter()
-                .filter_map(|marker| section.find(marker))
-                .min()
-                .unwrap_or_else(|| panic!("{job} debe asegurar FFmpeg"));
-            let save = section
-                .find("- ffmpeg_save_cache:")
-                .unwrap_or_else(|| panic!("{job} debe guardar la caché de ffmpeg-bundle/"));
-            assert!(
-                restore < used && used < save,
-                "{job}: la caché de ffmpeg-bundle/ debe restaurarse antes de su primer uso y guardarse después"
-            );
-        }
-        let key = "ffmpeg-v1-{{ checksum \".cache-root\" }}-<< parameters.triple >>-{{ checksum \"packaging/pins.json\" }}";
-        assert_eq!(
-            cfg.matches(key).count(),
-            2,
-            "la restauración y el guardado deben usar la misma clave por triple, raíz del job y pins.json"
-        );
-        let commands = cfg
-            .split("\n  ffmpeg_restore_cache:")
-            .nth(1)
-            .and_then(|s| s.split("\n  cargo_fetch:").next())
-            .expect("deben existir ffmpeg_restore_cache y ffmpeg_save_cache");
-        let pins = crate::doctor::load_pins(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
-            .expect("se cargan los pines");
-        for (literal, what) in [
-            (pins.ffmpeg.as_str(), "la versión"),
-            ("https://", "una URL"),
-            ("sha256", "un hash"),
-        ] {
-            assert!(
-                !commands.contains(literal),
-                "la clave de la caché de FFmpeg no debe repetir {what} de FFmpeg"
-            );
-        }
-        assert!(commands.contains("- ffmpeg-bundle\n") && commands.contains("when: on_success"));
     }
 
     /// Directorios `vendor/<dir>` con `Cargo.toml`, ordenados: la regla del CI
@@ -3525,23 +3323,12 @@ mod tests {
         assert!(err.contains("SOURCE-OFFER.md desincronizado"));
     }
 
-    /// La oferta cita la versión y el build de FFmpeg fijados, los assets de fuentes y de
-    /// configuración, los crates MPL-2.0 de terceros, la release del motor TTS, sin prometer
+    /// La oferta cita los crates MPL-2.0 de terceros, la release del motor TTS, sin prometer
     /// su código, y solo Issues como canal.
     #[test]
     fn test_source_offer_is_derived_from_the_pins() {
         let pins = repo_pins();
         let offer = render_offer("1.2.3");
-        assert!(offer.contains(&format!("FFmpeg {}", pins.ffmpeg)));
-        assert!(offer.contains(package::FFMPEG_BTBN_BUILD));
-        assert!(offer.contains(package::FFMPEG_BTBN_TAG));
-        let (sources, buildconfs) = ffmpeg_release_assets(&pins);
-        for asset in sources.iter().chain(&buildconfs) {
-            assert!(
-                offer.contains(&release_asset_url("1.2.3", asset)),
-                "falta el asset {asset}"
-            );
-        }
         assert!(offer.contains("https://crates.io/crates/ejemplo-mpl/1.2.0"));
         assert!(offer.contains(&format!(
             "https://github.com/{}/releases/tag/v{}",
@@ -3553,53 +3340,22 @@ mod tests {
         assert!(!offer.contains('{'), "marcador sin resolver en la oferta");
     }
 
-    /// La oferta declara, por plataforma, qué fuentes cubre: los scripts de build
-    /// solo donde el binario sale de BtbN, y el resto remite a la solicitud. Se
-    /// deriva de la procedencia de cada binario, no de una lista de plataformas.
     #[test]
-    fn test_source_offer_declares_the_scope_per_platform() {
+    fn test_source_offer_omits_the_third_party_section_without_mpl_crates() {
         let pins = repo_pins();
-        let offer = render_offer("1.2.3");
-        assert!(offer.contains("Alcance de las fuentes por plataforma:"));
-        for triple in pins.ffmpeg_sha256.keys() {
-            let platform = notices::platform_name(triple);
-            let line = offer
-                .lines()
-                .find(|line| line.starts_with(&format!("- {platform}: el tarball upstream")))
-                .unwrap_or_else(|| panic!("falta el alcance de {platform}"));
-            let with_scripts = line.contains("los scripts de build del compilador");
-            assert_eq!(
-                with_scripts,
-                package::ffmpeg_build_scripts_published(triple, &pins.ffmpeg).unwrap(),
-                "{platform}: el alcance sigue a la procedencia del binario"
-            );
-            if !with_scripts {
-                assert!(line.contains("solicitud descrita al final"), "{line}");
-            }
-        }
-        assert!(!offer.contains('{'), "marcador sin resolver en la oferta");
-    }
-
-    #[test]
-    fn test_source_offer_follows_a_pin_change() {
-        let mut pins = repo_pins();
-        pins.ffmpeg = "10.1".to_string();
         let offer = render_source_offer("1.2.3", &pins, &[]).unwrap();
-        assert!(offer.contains(&format!("ffmpeg-{}.tar.xz", pins.ffmpeg)));
         assert!(!offer.contains("Crates de terceros bajo MPL-2.0"));
     }
 
     #[test]
-    fn test_release_notes_footer_names_the_tag_tarball_and_the_source_assets() {
-        let pins = repo_pins();
-        let footer = render_release_notes_footer("v1.2.3", &pins);
+    fn test_release_notes_footer_names_the_tag_tarball() {
+        let footer = render_release_notes_footer("v1.2.3");
         assert!(footer.contains(&format!(
             "https://github.com/{GITHUB_REPO}/archive/refs/tags/v1.2.3.tar.gz"
         )));
-        let (sources, buildconfs) = ffmpeg_release_assets(&pins);
-        for asset in sources.iter().chain(&buildconfs) {
-            assert!(footer.contains(&release_asset_url("1.2.3", asset)));
-        }
+        assert!(footer.contains(&format!(
+            "https://github.com/{GITHUB_REPO}/releases/tag/v1.2.3"
+        )));
     }
 
     #[test]

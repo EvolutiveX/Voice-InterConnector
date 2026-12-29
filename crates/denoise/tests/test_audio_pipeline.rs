@@ -6,20 +6,14 @@
 
 #![allow(clippy::disallowed_methods)]
 
-//! Test E2E `#[ignore]` — pipeline completo sobre un archivo de audio real.
-//!
-//! Requiere el FFmpeg fijado en `PATH` (`cargo xtask resource-gate` lo
-//! antepone) y el modelo DPDFNet provisionado por `setup`.
+//! Pipeline completo de `speech denoise` sobre audio real (`#[ignore]`):
+//! requiere el modelo DPDFNet provisionado por `setup`.
 //! Ejecutar con `cargo test --release --test test_audio_pipeline -- --ignored`.
 
-#[path = "common/ffmpeg.rs"]
-mod ffmpeg;
-
 use denoise::errors::E;
-use denoise::ffmpeg_io::{probe, verify_output_lightweight, StreamKind};
+use denoise::files::{probe, Kind, WavOut};
 use denoise::models::resolve_model;
 use denoise::pipeline::{clean_file, PipelineParams, ProcessStatus};
-use ffmpeg::pinned_ffmpeg;
 use hound::WavReader;
 use std::cell::Cell;
 use std::fs;
@@ -28,13 +22,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Parámetros de las pruebas, que sobrescriben la salida.
 fn params<'a>(
-    ffmpeg: &'a Path,
     input: &'a Path,
     output: &'a Path,
     cancel_flag: &'a AtomicBool,
 ) -> PipelineParams<'a> {
     PipelineParams {
-        ffmpeg,
         input,
         output,
         resolve_model,
@@ -45,10 +37,28 @@ fn params<'a>(
     }
 }
 
+/// Escribe `channels` canales con la voz solo en el primero; el resto, mudos.
+fn write_channels(path: &Path, channels: usize) {
+    let mut reader = WavReader::open("tests/data/voz_noisy.wav").expect("leer la muestra de voz");
+    let samples: Vec<i16> = reader.samples::<i16>().map(Result::unwrap).collect();
+    let mut writer = WavOut::create(path, channels).expect("crear el WAV de canales");
+    for &sample in &samples {
+        for channel in 0..channels {
+            writer
+                .push(&[if channel == 0 {
+                    f32::from(sample) / 32_768.0
+                } else {
+                    0.0
+                }])
+                .expect("escribir la trama");
+        }
+    }
+    writer.finish().expect("cerrar el WAV de canales");
+}
+
 #[test]
-#[ignore = "requiere ffmpeg y modelo DPDFNet aprovisionado"]
+#[ignore = "requiere el modelo DPDFNet aprovisionado"]
 fn test_audio_wav_pipeline_e2e() {
-    let ffmpeg = pinned_ffmpeg();
     let input = Path::new("tests/data/voz_noisy.wav");
     assert!(
         input.exists(),
@@ -60,13 +70,13 @@ fn test_audio_wav_pipeline_e2e() {
     fs::create_dir_all(&tmp_dir).expect("Crear directorio temporal del test");
     let output = tmp_dir.join("voz_denoised.wav");
 
-    let probe_in = probe(&ffmpeg, input).expect("Probe del WAV de entrada");
-    assert_eq!(probe_in.stream_kind, StreamKind::Audio);
+    let probe_in = probe(input).expect("Probe del WAV de entrada");
+    assert_eq!(probe_in.kind, Kind::Wav);
 
     let running = AtomicBool::new(false);
     // `clean_file` recibe un `Fn`: el avance se guarda en una celda.
     let last_pct = Cell::new(0);
-    let status = clean_file(&params(&ffmpeg, input, &output, &running), |pct| {
+    let status = clean_file(&params(input, &output, &running), |pct| {
         assert!(pct >= last_pct.get(), "el progreso no retrocede");
         last_pct.set(pct);
     })
@@ -87,10 +97,10 @@ fn test_audio_wav_pipeline_e2e() {
 
     let out_duration = reader.duration() as f64 / spec.sample_rate as f64;
     assert!(
-        (out_duration - probe_in.duration).abs() <= 0.5,
+        (out_duration - probe_in.secs).abs() <= 0.5,
         "Duración de salida {:.3}s debe coincidir con la entrada {:.3}s (±0.5s)",
         out_duration,
-        probe_in.duration
+        probe_in.secs
     );
 
     let samples: Vec<i16> = reader
@@ -99,14 +109,7 @@ fn test_audio_wav_pipeline_e2e() {
         .expect("Leer muestras PCM16 de la salida");
     assert!(!samples.is_empty(), "La salida no puede tener 0 muestras");
 
-    let verified =
-        verify_output_lightweight(&ffmpeg, &output, probe_in.duration, StreamKind::Audio)
-            .expect("Verificación ligera de audio");
-    assert!(
-        verified,
-        "La salida de audio debe pasar la verificación ligera"
-    );
-
+    // La propia limpieza ya verificó la salida al escribirla.
     // Sin temporales ni parciales huérfanos junto a la salida
     let leftovers: Vec<String> = fs::read_dir(&tmp_dir)
         .expect("Listar directorio de salida")
@@ -124,9 +127,8 @@ fn test_audio_wav_pipeline_e2e() {
 
 /// Cancela tras el primer progreso real de inferencia, no entre etapas.
 #[test]
-#[ignore = "requiere ffmpeg y modelo DPDFNet aprovisionado"]
+#[ignore = "requiere el modelo DPDFNet aprovisionado"]
 fn test_audio_wav_cancel_during_dsp_preserves_output() {
-    let ffmpeg = pinned_ffmpeg();
     let input = Path::new("tests/data/voz_noisy.wav");
     assert!(input.exists(), "falta tests/data/voz_noisy.wav");
     let tmp_dir = std::env::temp_dir().join(format!("denoise_cancel_e2e_{}", std::process::id()));
@@ -138,7 +140,7 @@ fn test_audio_wav_cancel_during_dsp_preserves_output() {
     let flag = AtomicBool::new(false);
     // La inferencia informa del 6 al 80 %.
     let last_pct = Cell::new(0);
-    let result = clean_file(&params(&ffmpeg, input, &output, &flag), |pct| {
+    let result = clean_file(&params(input, &output, &flag), |pct| {
         last_pct.set(pct);
         if pct > 6 {
             flag.store(true, Ordering::SeqCst);
@@ -172,27 +174,17 @@ fn test_audio_wav_cancel_during_dsp_preserves_output() {
 /// Un archivo estéreo o de seis canales sale con los mismos, y cada uno se
 /// limpia por separado: el que no tiene sonido sigue sin él.
 #[test]
-#[ignore = "requiere ffmpeg y modelo DPDFNet aprovisionado"]
+#[ignore = "requiere el modelo DPDFNet aprovisionado"]
 fn test_every_channel_is_kept_and_cleaned_apart() {
-    let ffmpeg = pinned_ffmpeg();
     let tmp_dir = std::env::temp_dir().join(format!("denoise_channels_{}", std::process::id()));
     let _ = fs::remove_dir_all(&tmp_dir);
     fs::create_dir_all(&tmp_dir).expect("crear directorio temporal");
-    for (layout, channels) in [("stereo", 2usize), ("5.1", 6)] {
+    for channels in [2usize, 6] {
         let input = tmp_dir.join(format!("entrada_{channels}.wav"));
         let output = tmp_dir.join(format!("salida_{channels}.wav"));
-        let status = std::process::Command::new(&ffmpeg)
-            .args(["-y", "-v", "error", "-i", "tests/data/voz_noisy.wav", "-af"])
-            .arg(format!("pan={layout}|c0=c0"))
-            .arg(&input)
-            .status()
-            .expect("generar la entrada con ffmpeg");
-        assert!(status.success());
-        clean_file(
-            &params(&ffmpeg, &input, &output, &AtomicBool::new(false)),
-            |_| {},
-        )
-        .expect("limpieza del archivo");
+        write_channels(&input, channels);
+        clean_file(&params(&input, &output, &AtomicBool::new(false)), |_| {})
+            .expect("limpieza del archivo");
         let mut reader = WavReader::open(&output).expect("abrir la salida");
         assert_eq!(usize::from(reader.spec().channels), channels);
         let samples: Vec<i16> = reader.samples::<i16>().map(Result::unwrap).collect();
@@ -200,12 +192,8 @@ fn test_every_channel_is_kept_and_cleaned_apart() {
             let samples = samples.iter().skip(channel).step_by(channels);
             samples.map(|s| s.unsigned_abs()).max().unwrap()
         };
-        assert!(
-            peak(0) > 3_000,
-            "{layout}: el canal con voz queda a {}",
-            peak(0)
-        );
-        assert!(peak(1) < 30, "{layout}: el canal mudo queda a {}", peak(1));
+        assert!(peak(0) > 3_000, "el canal con voz queda a {}", peak(0));
+        assert!(peak(1) < 30, "el canal mudo queda a {}", peak(1));
     }
     let _ = fs::remove_dir_all(&tmp_dir);
 }

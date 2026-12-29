@@ -68,3 +68,5 @@ tokio-tungstenite = "0.24"
 evolutivex-voice-interconnector-store = { path = "../store", features = ["test-support"] }
 # Limpiador que devuelve el audio sin cambios, para las sesiones de prueba.
 evolutivex-voice-interconnector-core = { path = "../core", features = ["test-support"] }
+# Grabaciones con la forma de las del navegador y lectura de los vídeos escritos.
+evolutivex-voice-interconnector-video = { path = "../video", features = ["test-support"] }

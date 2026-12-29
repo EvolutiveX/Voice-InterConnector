@@ -1840,30 +1840,19 @@ const ORIGINAL_FILE: &str = "original.pcm";
 const LIVE_OUTPUT_FILE: &str = "live-output.pcm";
 const EVENTS_FILE: &str = "events.jsonl";
 
-/// Extensión del archivo de video según su tipo MIME (sin parámetros). Un tipo
-/// desconocido es un error: no se adivina un contenedor.
-fn video_extension(mime: &str) -> Result<&'static str> {
-    let essence = mime.split(';').next().unwrap_or("").trim().to_lowercase();
-    match essence.as_str() {
-        "video/webm" => Ok("webm"),
-        "video/mp4" => Ok("mp4"),
-        "video/x-matroska" => Ok("mkv"),
-        "video/ogg" => Ok("ogv"),
-        _ => anyhow::bail!("el tipo de video '{mime}' no está soportado"),
-    }
-}
-
 /// Lo que graba el navegador, con el sonido del micrófono sin limpiar. Solo
 /// existe hasta que la sesión se cierra.
-const CAPTURE_STEM: &str = "capture";
+const CAPTURE_FILE: &str = "capture.mkv";
 /// Video definitivo, con la voz limpia.
-const VIDEO_STEM: &str = "video";
+const VIDEO_FILE: &str = "video.mp4";
 /// Video definitivo a medio preparar.
-const PENDING_VIDEO_STEM: &str = "video-pending";
+const PENDING_VIDEO_FILE: &str = "video-pending.mp4";
 
-/// Nombre de un video de la sesión, con la extensión de su contenedor.
-fn video_file_name(stem: &str, meta: &SessionMeta) -> Result<String> {
-    Ok(format!("{stem}.{}", video_extension(&meta.video_mime)?))
+/// ¿Es `mime` una grabación en Matroska, con los parámetros de códec que sean? Es
+/// el único contenedor desde el que se sabe preparar el video definitivo.
+pub fn is_capture_type(mime: &str) -> bool {
+    let essence = mime.split(';').next().unwrap_or("").trim();
+    essence.eq_ignore_ascii_case("video/x-matroska")
 }
 
 /// Borra un archivo que puede no existir.
@@ -1900,8 +1889,8 @@ fn samples_to_le_bytes(samples: &[i16]) -> Vec<u8> {
 /// Almacén de sesiones: una carpeta por sesión con archivos de solo añadir.
 /// Layout en disco: `<data_dir>/sessions/<id>/` con `session.json`,
 /// `original.pcm`, `live-output.pcm` y `events.jsonl`. Mientras se graba, el
-/// video va a `capture.<ext>`, con el sonido del micrófono; al cerrar la sesión
-/// lo sustituye `video.<ext>`, con la voz limpia.
+/// video va a `capture.mkv`, con el sonido del micrófono; al cerrar la sesión lo
+/// sustituye `video.mp4`, con la voz limpia.
 #[derive(Clone)]
 pub struct SessionStore {
     base_dir: PathBuf,
@@ -1950,7 +1939,9 @@ impl SessionStore {
     /// `session.json`. Falla si la sesión ya existe o si el tipo de video no está
     /// soportado.
     pub fn create(&self, meta: SessionMeta) -> Result<SessionWriter> {
-        let capture_name = video_file_name(CAPTURE_STEM, &meta)?;
+        if !is_capture_type(&meta.video_mime) {
+            anyhow::bail!("el tipo de video '{}' no está soportado", meta.video_mime);
+        }
         self.ensure_initialized()?;
         let dir = self.session_dir(&meta.id);
         std::fs::create_dir(&dir)
@@ -1963,7 +1954,7 @@ impl SessionStore {
                 .with_context(|| format!("no se pudo crear {name} de la sesión"))
         };
         let original = open(ORIGINAL_FILE)?;
-        open(&capture_name)?;
+        open(CAPTURE_FILE)?;
         let live_output = open(LIVE_OUTPUT_FILE)?;
         let events = open(EVENTS_FILE)?;
         publish_session_meta(&dir, &meta)?;
@@ -2050,26 +2041,20 @@ impl SessionStore {
         self.session_dir(id).join(EVENTS_FILE)
     }
 
-    /// Ruta del vídeo definitivo de una sesión, según el tipo anunciado al
-    /// crearla; un tipo desconocido es un error, como al crearla. El archivo solo
-    /// existe con la sesión cerrada y si se grabó vídeo.
-    pub fn video_path(&self, id: &SessionId) -> Result<PathBuf> {
-        self.video_file(VIDEO_STEM, id)
+    /// Ruta del vídeo definitivo de una sesión. El archivo solo existe con la
+    /// sesión cerrada y si se grabó vídeo.
+    pub fn video_path(&self, id: &SessionId) -> PathBuf {
+        self.session_dir(id).join(VIDEO_FILE)
     }
 
     /// Ruta de lo que graba el navegador mientras la sesión no se cierra.
-    pub fn capture_path(&self, id: &SessionId) -> Result<PathBuf> {
-        self.video_file(CAPTURE_STEM, id)
+    pub fn capture_path(&self, id: &SessionId) -> PathBuf {
+        self.session_dir(id).join(CAPTURE_FILE)
     }
 
     /// Ruta en la que se prepara el vídeo definitivo antes de publicarlo.
-    pub fn pending_video_path(&self, id: &SessionId) -> Result<PathBuf> {
-        self.video_file(PENDING_VIDEO_STEM, id)
-    }
-
-    fn video_file(&self, stem: &str, id: &SessionId) -> Result<PathBuf> {
-        let meta = self.load(id)?;
-        Ok(self.session_dir(id).join(video_file_name(stem, &meta)?))
+    pub fn pending_video_path(&self, id: &SessionId) -> PathBuf {
+        self.session_dir(id).join(PENDING_VIDEO_FILE)
     }
 
     /// Da por definitivo el vídeo preparado en [`Self::pending_video_path`] y
@@ -2077,8 +2062,8 @@ impl SessionStore {
     /// captura se borra después: un corte en cualquier punto deja la captura
     /// completa o el vídeo completo.
     pub fn publish_video(&self, id: &SessionId) -> Result<()> {
-        let pending = self.pending_video_path(id)?;
-        let video = self.video_path(id)?;
+        let pending = self.pending_video_path(id);
+        let video = self.video_path(id);
         std::fs::OpenOptions::new()
             .write(true)
             .open(&pending)
@@ -2090,8 +2075,8 @@ impl SessionStore {
 
     /// Borra la captura del navegador y lo que quedara a medio preparar.
     pub fn discard_capture(&self, id: &SessionId) -> Result<()> {
-        remove_if_present(&self.pending_video_path(id)?)?;
-        remove_if_present(&self.capture_path(id)?)
+        remove_if_present(&self.pending_video_path(id))?;
+        remove_if_present(&self.capture_path(id))
     }
 
     /// Anota un evento en el registro de una sesión sin escritor abierto.
@@ -2156,10 +2141,8 @@ impl SessionStore {
     /// evento y el archivo se trunca a su tamaño acumulado, de modo que lo que
     /// sobra de una escritura sin anotar nunca se conserva.
     pub fn open_video(&self, id: &SessionId) -> Result<VideoAppender> {
-        let meta = self.load(id)?;
-        let dir = self.session_dir(id);
-        let capture_path = dir.join(video_file_name(CAPTURE_STEM, &meta)?);
-        let events_path = dir.join(EVENTS_FILE);
+        let capture_path = self.capture_path(id);
+        let events_path = self.events_path(id);
         let last = Self::last_video_chunk(&events_path)?;
         let (next_seq, video_bytes) = last.map_or((0, 0), |(seq, bytes)| (seq + 1, bytes));
         Self::truncate_file(&capture_path, video_bytes, true)?;
@@ -2237,11 +2220,11 @@ impl SessionStore {
     pub fn repair(&self, id: &SessionId) -> Result<()> {
         let dir = self.session_dir(id);
         let chunk_bytes = Self::repair_events(&dir.join(EVENTS_FILE))?;
-        let capture = self.capture_path(id)?;
-        if self.video_path(id)?.try_exists()? {
+        let capture = self.capture_path(id);
+        if self.video_path(id).try_exists()? {
             self.discard_capture(id)?;
         } else {
-            remove_if_present(&self.pending_video_path(id)?)?;
+            remove_if_present(&self.pending_video_path(id))?;
             if capture.try_exists()? {
                 Self::truncate_file(&capture, chunk_bytes, true)?;
             }
@@ -2368,16 +2351,6 @@ fn append_event(events: &mut std::fs::File, event: &serde_json::Value) -> Result
     let mut line = serde_json::to_vec(event)?;
     line.push(b'\n');
     append_synced(events, &line).context("no se pudo escribir events.jsonl")
-}
-
-/// ¿Informan los dos tipos MIME el mismo contenedor de video? Se compara la
-/// extensión del archivo que cada uno produce, sin los parámetros de códec; un
-/// tipo no soportado nunca coincide.
-pub fn same_video_container(a: &str, b: &str) -> bool {
-    match (video_extension(a), video_extension(b)) {
-        (Ok(x), Ok(y)) => x == y,
-        _ => false,
-    }
 }
 
 /// Acceso de añadir a la captura de una sesión, independiente del `SessionWriter`.
@@ -4224,7 +4197,7 @@ mod tests {
             voice_sha256: String::new(),
             status: SessionStatus::Recording,
             sample_rate: 16_000,
-            video_mime: "video/webm;codecs=vp9".to_string(),
+            video_mime: "video/x-matroska;codecs=avc1".to_string(),
             created_at: "2026-01-01T00:00:00+00:00".to_string(),
             keep: false,
             versions: vec![SessionVersion {
@@ -4291,13 +4264,13 @@ mod tests {
         for name in [
             "session.json",
             "original.pcm",
-            "capture.webm",
+            "capture.mkv",
             "live-output.pcm",
             "events.jsonl",
         ] {
             assert!(sdir.join(name).is_file(), "{name}");
         }
-        assert!(!store.video_path(&meta.id).unwrap().exists());
+        assert!(!store.video_path(&meta.id).exists());
         assert!(store.create(meta.clone()).is_err(), "no se recrea");
 
         writer.append_original(&[1, -2]).unwrap();
@@ -4311,7 +4284,7 @@ mod tests {
             std::fs::read(sdir.join("original.pcm")).unwrap(),
             [1, 0, 0xFE, 0xFF]
         );
-        assert_eq!(std::fs::read(sdir.join("capture.webm")).unwrap(), b"abcde");
+        assert_eq!(std::fs::read(sdir.join("capture.mkv")).unwrap(), b"abcde");
         let events = std::fs::read_to_string(sdir.join("events.jsonl")).unwrap();
         assert_eq!(
             events,
@@ -4344,16 +4317,13 @@ mod tests {
             .append(0, b"micro")
             .expect("captura");
         assert!(store.publish_video(&id).is_err(), "sin vídeo preparado");
-        assert!(store.capture_path(&id).unwrap().exists());
+        assert!(store.capture_path(&id).exists());
 
-        std::fs::write(store.pending_video_path(&id).unwrap(), b"limpio").unwrap();
+        std::fs::write(store.pending_video_path(&id), b"limpio").unwrap();
         store.publish_video(&id).unwrap();
-        assert_eq!(
-            std::fs::read(store.video_path(&id).unwrap()).unwrap(),
-            b"limpio"
-        );
-        assert!(!store.capture_path(&id).unwrap().exists());
-        assert!(!store.pending_video_path(&id).unwrap().exists());
+        assert_eq!(std::fs::read(store.video_path(&id)).unwrap(), b"limpio");
+        assert!(!store.capture_path(&id).exists());
+        assert!(!store.pending_video_path(&id).exists());
 
         store
             .append_event(&id, &serde_json::json!({"type": "x"}))
@@ -4374,9 +4344,9 @@ mod tests {
             let mut video = store.open_video(&id).unwrap();
             video.append(0, b"micro").unwrap();
             drop(video);
-            std::fs::write(store.pending_video_path(&id).unwrap(), b"a medias").unwrap();
+            std::fs::write(store.pending_video_path(&id), b"a medias").unwrap();
             if published {
-                std::fs::write(store.video_path(&id).unwrap(), b"video limpio").unwrap();
+                std::fs::write(store.video_path(&id), b"video limpio").unwrap();
             }
 
             assert_eq!(store.recover_unfinished(), vec![id.clone()]);
@@ -4385,9 +4355,9 @@ mod tests {
                 SessionStatus::Recoverable,
                 "{name}"
             );
-            assert!(!store.pending_video_path(&id).unwrap().exists(), "{name}");
-            let capture = std::fs::read(store.capture_path(&id).unwrap()).ok();
-            let video = std::fs::read(store.video_path(&id).unwrap()).ok();
+            assert!(!store.pending_video_path(&id).exists(), "{name}");
+            let capture = std::fs::read(store.capture_path(&id)).ok();
+            let video = std::fs::read(store.video_path(&id)).ok();
             if published {
                 assert_eq!((capture, video), (None, Some(b"video limpio".to_vec())));
             } else {
@@ -4409,16 +4379,12 @@ mod tests {
         let broken = session_meta("a-rota").id;
         std::fs::remove_file(store.original_path(&broken)).unwrap();
         let previous = session_meta("b-anterior").id;
-        std::fs::rename(
-            store.capture_path(&previous).unwrap(),
-            store.video_path(&previous).unwrap(),
-        )
-        .unwrap();
-        std::fs::write(store.video_path(&previous).unwrap(), b"grabado").unwrap();
+        std::fs::rename(store.capture_path(&previous), store.video_path(&previous)).unwrap();
+        std::fs::write(store.video_path(&previous), b"grabado").unwrap();
 
         assert_eq!(store.recover_unfinished(), vec![previous.clone()]);
         assert_eq!(
-            std::fs::read(store.video_path(&previous).unwrap()).unwrap(),
+            std::fs::read(store.video_path(&previous)).unwrap(),
             b"grabado"
         );
         assert_eq!(
@@ -4449,7 +4415,7 @@ mod tests {
             std::io::Write::write_all(&mut f, bytes).unwrap();
         };
         append("events.jsonl", b"{\"type\":\"video.chunk_wri");
-        append("capture.webm", b"sobrante");
+        append("capture.mkv", b"sobrante");
         append("original.pcm", &[9]);
         append("live-output.pcm", &[1, 2, 3]);
 
@@ -4462,7 +4428,7 @@ mod tests {
             std::fs::read_to_string(sdir.join("events.jsonl")).unwrap(),
             "{\"cumulative_bytes\":4,\"seq\":0,\"type\":\"video.chunk_written\"}\n"
         );
-        assert_eq!(std::fs::read(sdir.join("capture.webm")).unwrap(), b"abcd");
+        assert_eq!(std::fs::read(sdir.join("capture.mkv")).unwrap(), b"abcd");
         assert_eq!(std::fs::read(sdir.join("original.pcm")).unwrap().len(), 4);
         assert_eq!(
             std::fs::read(sdir.join("live-output.pcm")).unwrap().len(),
@@ -4490,7 +4456,7 @@ mod tests {
         writer.log(&serde_json::json!({"type": "ok"})).unwrap();
         drop(writer);
         let sdir = store.session_dir(&meta.id);
-        std::fs::write(sdir.join("capture.webm"), b"huerfano").unwrap();
+        std::fs::write(sdir.join("capture.mkv"), b"huerfano").unwrap();
         let mut events = std::fs::read(sdir.join("events.jsonl")).unwrap();
         events.extend_from_slice(b"{roto\n");
         std::fs::write(sdir.join("events.jsonl"), events).unwrap();
@@ -4500,7 +4466,7 @@ mod tests {
             std::fs::read_to_string(sdir.join("events.jsonl")).unwrap(),
             "{\"type\":\"ok\"}\n"
         );
-        assert!(std::fs::read(sdir.join("capture.webm")).unwrap().is_empty());
+        assert!(std::fs::read(sdir.join("capture.mkv")).unwrap().is_empty());
     }
 
     /// Listado ordenado, actualización de la ficha y borrado de sesiones.

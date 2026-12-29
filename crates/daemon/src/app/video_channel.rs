@@ -147,23 +147,12 @@ async fn open_channel(
         },
     })?;
     let store = state.session_store().clone();
-    let mime_type = mime_type.to_string();
+    if !evolutivex_voice_interconnector_store::is_capture_type(mime_type) {
+        return Err(invalid_frame(format!(
+            "El tipo de video '{mime_type}' no es compatible; se admite Matroska."
+        )));
+    }
     let appender = tokio::task::spawn_blocking(move || {
-        let meta = store.load(&id).map_err(|e| Failure {
-            reason: "daemon_error",
-            message: format!("No se pudo leer la sesión: {e}"),
-        })?;
-        // El archivo de video se creó con el contenedor de la sesión y no se
-        // cambia: un tipo con otro contenedor se rechaza.
-        if !evolutivex_voice_interconnector_store::same_video_container(
-            &meta.video_mime,
-            &mime_type,
-        ) {
-            return Err(invalid_frame(format!(
-                "El tipo de video '{mime_type}' no coincide con el de la sesión '{}'.",
-                meta.video_mime
-            )));
-        }
         store.open_video(&id).map_err(|e| Failure {
             reason: "daemon_error",
             message: format!("No se pudo abrir el video de la sesión: {e}"),

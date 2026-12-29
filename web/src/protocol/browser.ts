@@ -8,7 +8,8 @@
 export interface BrowserEnvironment {
   userAgentDataBrands?: ReadonlyArray<{ brand: string; version: string }> | null;
   userAgent: string;
-  hasMediaRecorder: boolean;
+  /** Graba con el tipo que usa la sesión: un Chromium sin H.264 no puede. */
+  recordsVideo: boolean;
   hasAudioWorklet: boolean;
   hasGetOutputTimestamp: boolean;
 }
@@ -46,8 +47,8 @@ export function checkBrowserSupport(env: BrowserEnvironment): BrowserCheck {
   if (major < MINIMUM_CHROMIUM_MAJOR) {
     return unsupported(`la versión ${major} es menor que la mínima ${MINIMUM_CHROMIUM_MAJOR}`);
   }
-  if (!env.hasMediaRecorder) {
-    return unsupported("falta MediaRecorder, necesario para grabar el vídeo");
+  if (!env.recordsVideo) {
+    return unsupported("no puede grabar vídeo en H.264");
   }
   if (!env.hasAudioWorklet) {
     return unsupported("falta AudioWorklet, necesario para capturar el audio");

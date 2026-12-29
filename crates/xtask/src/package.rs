@@ -12,10 +12,7 @@
 //! en `packaging/pins.json` (fuente única, espejo del parámetro `ort_pin` de
 //! la CI), o descargándolo si no: el paquete NuGet descargado debe tener el
 //! SHA-256 del paquete NuGet que fija `pins.json` y traer la librería del
-//! target. Resuelve
-//! FFmpeg del mismo modo con `ffmpeg-bundle/`, verifica su SHA-256, exige los
-//! códecs de la matriz de egressión y ejecuta `-version` antes de montarlo.
-//! Toma el motor TTS de `engine-bundle/`, también verificado por SHA-256, y
+//! target. Toma el motor TTS de `engine-bundle/`, también verificado por SHA-256, y
 //! lo monta en la raíz del bundle. Valida `--expect-version` (la puerta tag-versión vive aquí, ningún paso YAML
 //! la duplica), compila el binario desde el árbol actual (el bundle nunca lleva
 //! un `target/release` de otra compilación), pasa el humo, que es el único del
@@ -24,15 +21,14 @@
 //! `release_asset_name`.
 //!
 //! Sin red en los tests: las descargas viven en `ensure_ort_bundle` y
-//! `ensure_ffmpeg_bundle`; todo lo demás (manifiesto, nombres, puerta de
+//! `ensure_engine_bundle`; todo lo demás (manifiesto, nombres, puerta de
 //! versión, hash, montaje, compresión) es puro o solo toca temporales.
 
 use anyhow::{anyhow, bail, Result};
 use evolutivex_voice_interconnector_shared::manifest::{parse_manifest_text, BundleTarget};
 use evolutivex_voice_interconnector_shared::pins::{self, Pins};
 use std::collections::BTreeMap;
-use std::ffi::{OsStr, OsString};
-use std::io::Seek;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// Manifiesto canónico, relativo a la raíz del repositorio.
@@ -41,32 +37,6 @@ pub(crate) const MANIFEST_REL: &str = "packaging/bundle-manifest.json";
 /// Caché local del bundle de ONNX Runtime, relativa a la raíz. Es la única
 /// fuente de esta ruta en `xtask`: ningún otro módulo la escribe a mano.
 pub(crate) const ORT_BUNDLE_REL: &str = "ort-bundle";
-
-/// Caché local del binario de FFmpeg, relativa a la raíz. Es la única fuente
-/// de esta ruta en `xtask`: ningún otro módulo la escribe a mano.
-pub(crate) const FFMPEG_BUNDLE_REL: &str = "ffmpeg-bundle";
-
-/// Marcador del SHA-256 del artefacto dentro de `ffmpeg-bundle/`: un cambio de
-/// pin invalida el bundle aunque la versión nominal no cambie.
-pub(crate) const FFMPEG_MARKER: &str = ".ffmpeg-sha256";
-
-/// Release de BtbN del que salen los binarios Linux. Solo se fija el último
-/// build de un mes, porque BtbN conserva el último build de cada mes durante dos
-/// años y de los diarios solo los 14 últimos; el tag `latest` se mueve, así que
-/// se fija uno fechado. Una prueba exige que el día sea el último de su mes.
-pub(crate) const FFMPEG_BTBN_TAG: &str = "autobuild-2026-10-31-12-59";
-
-/// Build concreto de FFmpeg dentro de [`FFMPEG_BTBN_TAG`].
-pub(crate) const FFMPEG_BTBN_BUILD: &str = "n9.0.2-39-g7adfbe40dc";
-
-/// Commit al que apunta [`FFMPEG_BTBN_TAG`] en el repositorio de scripts de BtbN. Se
-/// descarga el archivo del commit y no el del tag, que un autor podría mover.
-const FFMPEG_BTBN_COMMIT: &str = "5031c6f1082414e53688d39e521849905071070d";
-
-/// Repositorio de BtbN: de él salen los binarios de Linux y sus scripts de build.
-/// Es la única fuente de esta URL: las descargas, las fuentes y la declaración de
-/// alcance de la oferta la comparten.
-const FFMPEG_BTBN_REPO_URL: &str = "https://github.com/BtbN/FFmpeg-Builds";
 
 /// Marcador del SHA-256 del paquete NuGet dentro de `ort-bundle/`: un cambio de
 /// pin invalida el bundle aunque la versión nominal no cambie. Un bundle sin
@@ -192,11 +162,6 @@ pub(crate) fn pinned_ort_nupkg_sha256(pins: &Pins) -> Result<&str> {
     Ok(hash)
 }
 
-/// SHA-256 fijado en `pins.json` para el artefacto de FFmpeg del triple.
-pub(crate) fn pinned_ffmpeg_sha256<'a>(pins: &'a Pins, triple: &str) -> Result<&'a str> {
-    pinned_sha256(&pins.ffmpeg_sha256, "FFmpeg", triple)
-}
-
 /// SHA-256 fijado en `pins.json` para el paquete del motor TTS del triple.
 pub(crate) fn pinned_engine_sha256<'a>(pins: &'a Pins, triple: &str) -> Result<&'a str> {
     pinned_sha256(&pins.voice_engine_sha256, "evolutivex-voice-engine", triple)
@@ -227,164 +192,18 @@ fn pinned_sha256<'a>(
     Ok(hash)
 }
 
-/// Archivo y URL de descarga de FFmpeg para el triple. Linux usa un release
-/// de los builds GPL de BtbN y macOS el build de Martin Riedl; Windows, el
-/// essentials de Gyan. El pin de versión manda en todos los casos.
-///
-/// Conservación de cada origen. BtbN conserva dos años el último build de cada
-/// mes, y por eso solo se fija uno de fin de mes (ver [`FFMPEG_BTBN_TAG`]).
-/// GyanD y Martin Riedl no publican política de conservación, pero conservan
-/// todos sus builds de release (GyanD desde la 4.4, de abril de 2021; Martin
-/// Riedl desde la 5.0, de enero de 2022). Si alguno desapareciera, el corte lo
-/// detectaría con un 404 antes de etiquetar (la puerta de disponibilidad
-/// comprueba esta URL con [`external_download_urls`]) y los paquetes ya
-/// instalados no se verían afectados.
-///
-/// Windows se descarga del release que el propio autor del build publica en
-/// GitHub, no de su sitio de paquetes: ese sitio degrada las transferencias
-/// sostenidas hasta volver inútil bajar 110 MB, mientras que el release los
-/// sirve a velocidad de CDN. Los dos orígenes publican el mismo fichero, y
-/// quien lo decide no es la URL sino el SHA-256 fijado, que se verifica sobre
-/// el archivo descargado antes de extraer nada: un origen que sirviera otro
-/// binario no llegaría al bundle.
-pub(crate) fn ffmpeg_download(triple: &str, version: &str) -> Result<(String, String)> {
-    let major: String = version.split('.').take(2).collect::<Vec<_>>().join(".");
-    let (file, url) = match triple {
-        "x86_64-pc-windows-msvc" => (
-            format!("ffmpeg-{version}-essentials_build.zip"),
-            format!(
-                "https://github.com/GyanD/codexffmpeg/releases/download/{version}/ffmpeg-{version}-essentials_build.zip"
-            ),
-        ),
-        "x86_64-unknown-linux-gnu" => {
-            let file = format!("ffmpeg-{FFMPEG_BTBN_BUILD}-linux64-gpl-{major}.tar.xz");
-            let url =
-                format!("{FFMPEG_BTBN_REPO_URL}/releases/download/{FFMPEG_BTBN_TAG}/{file}");
-            (file, url)
-        }
-        "aarch64-unknown-linux-gnu" => {
-            let file = format!("ffmpeg-{FFMPEG_BTBN_BUILD}-linuxarm64-gpl-{major}.tar.xz");
-            let url =
-                format!("{FFMPEG_BTBN_REPO_URL}/releases/download/{FFMPEG_BTBN_TAG}/{file}");
-            (file, url)
-        }
-        "aarch64-apple-darwin" => (
-            "ffmpeg.zip".to_string(),
-            format!("https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_{version}/ffmpeg.zip"),
-        ),
-        other => bail!("triple no soportado: {other}"),
-    };
-    Ok((file, url))
-}
-
-/// Assets de fuentes de FFmpeg que se publican con cada release, como pares `(nombre,
-/// URL)`: el tarball upstream de la versión fijada y los scripts de build de BtbN, el
-/// único compilador cuyo repositorio los publica con una URL estable. Gyan y Martin Riedl
-/// no publican scripts descargables; su configuración de build queda en el archivo
-/// `ffmpeg-<versión>-buildconf-<triple>.txt` que escribe `xtask package`.
-pub(crate) fn ffmpeg_sources(version: &str) -> Vec<(String, String)> {
-    vec![
-        (
-            format!("ffmpeg-{version}.tar.xz"),
-            format!("https://ffmpeg.org/releases/ffmpeg-{version}.tar.xz"),
-        ),
-        (
-            format!("ffmpeg-builds-{FFMPEG_BTBN_TAG}.tar.gz"),
-            format!("{FFMPEG_BTBN_REPO_URL}/archive/{FFMPEG_BTBN_COMMIT}.tar.gz"),
-        ),
-    ]
-}
-
-/// ¿Se publican los scripts de build del binario de FFmpeg del `triple`? Solo
-/// cuando el binario sale del repositorio de BtbN, el único compilador cuyo
-/// repositorio los publica con una URL estable (los que cubre [`ffmpeg_sources`]).
-/// Se deriva de la URL de [`ffmpeg_download`], de modo que no hay una lista de
-/// plataformas aparte que pueda divergir de la procedencia real de cada binario.
-pub(crate) fn ffmpeg_build_scripts_published(triple: &str, version: &str) -> Result<bool> {
-    Ok(ffmpeg_download(triple, version)?
-        .1
-        .starts_with(FFMPEG_BTBN_REPO_URL))
-}
-
-/// URLs de todas las descargas externas que consume el empaquetado o que promete
-/// la oferta de fuentes, sin repetidas y ordenadas: los binarios de FFmpeg de
-/// cada triple fijado, sus fuentes, el paquete NuGet de ONNX Runtime y el motor de
-/// cada triple fijado. Todas salen de las mismas funciones que descargan, así que la
+/// URLs de todas las descargas externas que consume el empaquetado, sin
+/// repetidas y ordenadas: el paquete NuGet de ONNX Runtime y el motor de cada
+/// triple fijado. Todas salen de las mismas funciones que descargan, así que la
 /// puerta del corte que las comprueba no tiene una lista propia que pueda divergir.
 pub(crate) fn external_download_urls(pins: &Pins) -> Result<Vec<String>> {
-    let mut urls = Vec::new();
-    for triple in pins.ffmpeg_sha256.keys() {
-        urls.push(ffmpeg_download(triple, &pins.ffmpeg)?.1);
-    }
-    urls.extend(ffmpeg_sources(&pins.ffmpeg).into_iter().map(|(_, url)| url));
-    urls.push(ort_nupkg_download(&pins.ort).1);
+    let mut urls = vec![ort_nupkg_download(&pins.ort).1];
     for triple in pins.voice_engine_sha256.keys() {
         urls.push(engine_download(triple, &pins.voice_engine)?.1);
     }
     urls.sort();
     urls.dedup();
     Ok(urls)
-}
-
-/// Descarga cada asset de [`ffmpeg_sources`] a `out` verificando su SHA-256 fijado en
-/// `pins.json`. Falla si a un asset le falta el hash, si un hash fijado no corresponde a
-/// ningún asset o si algún hash no coincide; un asset no se deja en `out` hasta verificarlo.
-pub(crate) fn fetch_ffmpeg_sources(out: &Path, pins: &Pins) -> Result<Vec<PathBuf>> {
-    let sources = ffmpeg_sources(&pins.ffmpeg);
-    for name in pins.ffmpeg_source_sha256.keys() {
-        if !sources.iter().any(|(asset, _)| asset == name) {
-            bail!("pins.json fija el hash de `{name}`, que no es un asset de fuentes de FFmpeg");
-        }
-    }
-    let mut hashes = Vec::new();
-    for (name, _) in &sources {
-        let hash = pins.ffmpeg_source_sha256.get(name).ok_or_else(|| {
-            anyhow!("pins.json no fija el hash de `{name}` en `ffmpeg_source_sha256`")
-        })?;
-        hashes.push(hash.as_str());
-    }
-    std::fs::create_dir_all(out)?;
-    let mut written = Vec::new();
-    for ((name, url), hash) in sources.iter().zip(hashes) {
-        let temporary = tempfile::Builder::new()
-            .prefix("xtask-ffmpeg-source-")
-            .suffix(&format!("-{name}"))
-            .tempfile()?
-            .into_temp_path();
-        eprintln!("Descargando {name}: {url}");
-        download_https(url, &temporary)?;
-        verify_sha256(&temporary, hash)?;
-        let dest = out.join(name);
-        std::fs::copy(&temporary, &dest)?;
-        written.push(dest);
-    }
-    Ok(written)
-}
-
-/// Configuración de build del ejecutable de FFmpeg (`-buildconf`). Falla si el
-/// ejecutable no la imprime: sin ella no queda constancia de cómo se compiló.
-fn ffmpeg_buildconf(binary: &Path) -> Result<String> {
-    let output = std::process::Command::new(binary)
-        .args(["-hide_banner", "-buildconf"])
-        .output()
-        .map_err(|e| anyhow!("no se pudo ejecutar {}: {e}", binary.display()))?;
-    if !output.status.success() {
-        bail!(
-            "{} -buildconf terminó con {}",
-            binary.display(),
-            output.status
-        );
-    }
-    // FFmpeg imprime la configuración por su registro, que va a la salida de error.
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    if text.trim().is_empty() {
-        bail!("{} -buildconf no imprimió nada", binary.display());
-    }
-    Ok(text)
 }
 
 /// Triple con el que el motor publica su paquete para el target de Voice-InterConnector: el
@@ -418,22 +237,6 @@ pub(crate) fn engine_download(triple: &str, version: &str) -> Result<(String, St
 /// URL de un asset de la release `v{version}` del motor.
 fn engine_asset_url(version: &str, file: &str) -> String {
     format!("https://github.com/{ENGINE_REPO}/releases/download/v{version}/{file}")
-}
-
-/// Nombre del archivo con la configuración de build de FFmpeg del triple.
-pub(crate) fn ffmpeg_buildconf_name(version: &str, triple: &str) -> String {
-    format!("ffmpeg-{version}-buildconf-{triple}.txt")
-}
-
-/// Nombre del ejecutable de FFmpeg dentro del bundle para el triple.
-pub(crate) fn ffmpeg_binary_name(triple: &str) -> Result<&'static str> {
-    if triple.contains("-windows-") {
-        Ok("ffmpeg.exe")
-    } else if triple.contains("-linux-") || triple.contains("-apple-") {
-        Ok("ffmpeg")
-    } else {
-        bail!("triple no soportado: {triple}")
-    }
 }
 
 /// Nombre del ejecutable del motor TTS dentro del bundle para el triple.
@@ -895,16 +698,6 @@ pub(crate) fn ensure_ort_bundle(root: &Path, triple: &str, pins: &Pins) -> Resul
     Ok(bundle)
 }
 
-/// `true` si `ffmpeg-bundle/` ya sirve para el triple.
-pub(crate) fn ffmpeg_bundle_is_fresh(
-    bundle: &Path,
-    triple: &str,
-    expected_sha256: &str,
-) -> Result<bool> {
-    let binary = ffmpeg_binary_name(triple)?;
-    binary_bundle_is_fresh(bundle, binary, FFMPEG_MARKER, expected_sha256)
-}
-
 /// `true` si `engine-bundle/` ya sirve para el triple.
 pub(crate) fn engine_bundle_is_fresh(
     bundle: &Path,
@@ -933,58 +726,6 @@ fn binary_bundle_is_fresh(
         return Ok(false);
     }
     Ok(std::fs::read_to_string(marker)?.trim() == expected_sha256)
-}
-
-/// Extrae el ejecutable de FFmpeg del archivo descargado. En zip se busca por
-/// nombre; en `.tar.xz` se descomprime a un temporal y se recorre el tar. Falla
-/// si no aparece el ejecutable esperado.
-fn extract_ffmpeg_binary(archive: &Path, triple: &str) -> Result<Vec<u8>> {
-    let wanted = ffmpeg_binary_name(triple)?;
-    let name = archive.to_string_lossy();
-    if name.ends_with(".zip") {
-        let file = std::fs::File::open(archive)?;
-        let mut zip = zip::ZipArchive::new(file)?;
-        for i in 0..zip.len() {
-            let mut entry = zip.by_index(i)?;
-            if entry.is_dir() {
-                continue;
-            }
-            let entry_name = entry.name().rsplit('/').next().unwrap_or("");
-            if entry_name == wanted {
-                let mut bytes = Vec::new();
-                std::io::Read::read_to_end(&mut entry, &mut bytes)?;
-                return Ok(bytes);
-            }
-        }
-    } else if name.ends_with(".tar.xz") {
-        let file = std::fs::File::open(archive)?;
-        let mut reader = std::io::BufReader::new(file);
-        let mut tar_file = tempfile::Builder::new()
-            .prefix("xtask-ffmpeg-")
-            .tempfile()?;
-        lzma_rs::xz_decompress(&mut reader, tar_file.as_file_mut())?;
-        tar_file.as_file_mut().seek(std::io::SeekFrom::Start(0))?;
-        let mut tar = tar::Archive::new(tar_file.as_file_mut());
-        for entry in tar.entries()? {
-            let mut entry = entry?;
-            let path = entry.path()?.to_string_lossy().to_string();
-            let entry_name = path.rsplit('/').next().unwrap_or("");
-            if entry_name == wanted {
-                let mut bytes = Vec::new();
-                std::io::Read::read_to_end(&mut entry, &mut bytes)?;
-                return Ok(bytes);
-            }
-        }
-    } else {
-        bail!(
-            "formato de archivo FFmpeg no soportado: {}",
-            archive.display()
-        );
-    }
-    bail!(
-        "el archivo de FFmpeg no trae el ejecutable {wanted}: {}",
-        archive.display()
-    )
 }
 
 /// Extrae del paquete del motor el ejecutable y los tres avisos, que quedan en
@@ -1061,11 +802,6 @@ fn write_engine_member(bundle: &Path, name: &str, bytes: &[u8], archive: &Path) 
     Ok(())
 }
 
-/// Directorio canónico del bundle de FFmpeg dentro del repositorio.
-pub(crate) fn ffmpeg_bundle_dir(root: &Path) -> PathBuf {
-    root.join(FFMPEG_BUNDLE_REL)
-}
-
 /// Directorio canónico del bundle de ONNX Runtime dentro del repositorio.
 pub(crate) fn ort_bundle_dir(root: &Path) -> PathBuf {
     root.join(ORT_BUNDLE_REL)
@@ -1074,82 +810,6 @@ pub(crate) fn ort_bundle_dir(root: &Path) -> PathBuf {
 /// Directorio canónico del bundle del motor TTS dentro del repositorio.
 pub(crate) fn engine_bundle_dir(root: &Path) -> PathBuf {
     root.join(ENGINE_BUNDLE_REL)
-}
-
-/// Punto de entrada de `xtask ffmpeg`: aprovisiona en `dest` el FFmpeg fijado
-/// en `packaging/pins.json` para el target del host —la misma operación que
-/// `xtask package` hace antes de montar el bundle, con la misma verificación de
-/// SHA-256 y el mismo humo— y publica en la salida estándar la ruta del
-/// ejecutable resultante, para que quien invoque el subcomando no tenga que
-/// adivinar dónde quedó.
-///
-/// Con `sources`, en cambio, descarga a ese directorio las fuentes de FFmpeg que se
-/// publican con el release, verificando el hash fijado de cada una, y lista las rutas.
-pub fn run_ffmpeg(dest: Option<&Path>, sources: Option<&Path>) -> Result<()> {
-    let root = std::env::current_dir()?;
-    let pins = pins::load_from_root(&root).map_err(|e| anyhow::anyhow!("{e}"))?;
-    if let Some(sources) = sources {
-        for path in fetch_ffmpeg_sources(sources, &pins)? {
-            println!("{}", path.display());
-        }
-        return Ok(());
-    }
-    let triple = host_triple()?;
-    let bundle = match dest {
-        Some(dir) => dir.to_path_buf(),
-        None => ffmpeg_bundle_dir(&root),
-    };
-    let bundle = ensure_ffmpeg_bundle(&bundle, triple, &pins)?;
-    println!("{}", bundle.join(ffmpeg_binary_name(triple)?).display());
-    Ok(())
-}
-
-/// Asegura el bundle de FFmpeg en `bundle` para el triple: reutiliza el binario
-/// si está fresco o lo reconstruye desde la URL fijada, verificando el SHA-256
-/// antes de extraerlo. El humo `-version` corre sobre el binario extraído y el
-/// marcador solo se escribe después, así que un bundle fresco procede de una
-/// descarga verificada y ejecutable.
-pub(crate) fn ensure_ffmpeg_bundle(bundle: &Path, triple: &str, pins: &Pins) -> Result<PathBuf> {
-    let version = pins.ffmpeg.as_str();
-    let expected_sha256 = pinned_ffmpeg_sha256(pins, triple)?;
-    if bundle.is_dir() && ffmpeg_bundle_is_fresh(bundle, triple, expected_sha256)? {
-        let binary = bundle.join(ffmpeg_binary_name(triple)?);
-        if smoke_ffmpeg(&binary).is_ok() {
-            eprintln!("Bundle FFmpeg reutilizado de {}", bundle.display());
-            return Ok(bundle.to_path_buf());
-        }
-        eprintln!("El bundle FFmpeg en caché no supera el humo; se reconstruye");
-    }
-    if bundle.is_dir() {
-        std::fs::remove_dir_all(bundle)?;
-    }
-    std::fs::create_dir_all(bundle)?;
-    let (file, url) = ffmpeg_download(triple, version)?;
-    let dest = tempfile::Builder::new()
-        .prefix(&format!("xtask-ffmpeg-{version}-"))
-        .suffix(&format!("-{file}"))
-        .tempfile()?
-        .into_temp_path();
-    eprintln!("Descargando FFmpeg {version}: {url}");
-    download_https(&url, &dest)?;
-    verify_sha256(&dest, expected_sha256)?;
-    let bytes = extract_ffmpeg_binary(&dest, triple)?;
-    if bytes.is_empty() {
-        bail!("el ejecutable de FFmpeg extraído está vacío");
-    }
-    let binary = bundle.join(ffmpeg_binary_name(triple)?);
-    std::fs::write(&binary, &bytes)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755))?;
-    }
-    smoke_ffmpeg(&binary)?;
-    std::fs::write(bundle.join(FFMPEG_MARKER), expected_sha256)?;
-    if !ffmpeg_bundle_is_fresh(bundle, triple, expected_sha256)? {
-        bail!("el bundle de FFmpeg quedó incompleto tras la descarga");
-    }
-    Ok(bundle.to_path_buf())
 }
 
 /// Asegura `engine-bundle/` para el triple: reutiliza el bundle si está fresco
@@ -1199,7 +859,6 @@ pub(crate) fn ensure_engine_bundle(root: &Path, triple: &str, pins: &Pins) -> Re
 /// los dos lados: el compilador impide que uno se quede atrás.
 pub(crate) struct PinnedBundles<T> {
     pub ort: T,
-    pub ffmpeg: T,
     pub engine: T,
 }
 
@@ -1214,7 +873,6 @@ pub(crate) fn ensure_pinned_bundles(
 ) -> Result<PinnedBundles<PathBuf>> {
     Ok(PinnedBundles {
         ort: ensure_ort_bundle(root, triple, pins)?,
-        ffmpeg: ensure_ffmpeg_bundle(&ffmpeg_bundle_dir(root), triple, pins)?,
         engine: ensure_engine_bundle(root, triple, pins)?,
     })
 }
@@ -1230,95 +888,9 @@ pub(crate) fn pinned_bundles_status(
     PinnedBundles {
         ort: pinned_ort_nupkg_sha256(pins)
             .and_then(|sha| ort_bundle_is_fresh(&ort_bundle_dir(root), triple, sha)),
-        ffmpeg: pinned_ffmpeg_sha256(pins, triple)
-            .and_then(|sha| ffmpeg_bundle_is_fresh(&ffmpeg_bundle_dir(root), triple, sha)),
         engine: pinned_engine_sha256(pins, triple)
             .and_then(|sha| engine_bundle_is_fresh(&engine_bundle_dir(root), triple, sha)),
     }
-}
-
-/// Copia el ejecutable de FFmpeg del `bundle` a `dest_dir` y devuelve la ruta
-/// copiada. La CLI solo busca FFmpeg junto a su propio ejecutable, por eso la
-/// puerta de pruebas con recursos lo coloca en la carpeta de binarios de
-/// prueba. La copia se sobrescribe siempre para que un cambio de pin no deje
-/// un FFmpeg viejo en esa carpeta.
-pub(crate) fn stage_ffmpeg_beside(bundle: &Path, dest_dir: &Path, triple: &str) -> Result<PathBuf> {
-    let name = ffmpeg_binary_name(triple)?;
-    let source = bundle.join(name);
-    let dest = dest_dir.join(name);
-    std::fs::create_dir_all(dest_dir)
-        .and_then(|()| std::fs::copy(&source, &dest))
-        .map_err(|e| {
-            anyhow::anyhow!(
-                "no se pudo copiar FFmpeg de {} a {}: {e}",
-                source.display(),
-                dest.display()
-            )
-        })?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(0o755))?;
-    }
-    Ok(dest)
-}
-
-/// Devuelve un `PATH` con `dir` en primer lugar seguido de las entradas de
-/// `original` en su orden. Las pruebas del crate `denoise` resuelven FFmpeg
-/// por `PATH`, y la puerta antepone el FFmpeg fijado, igual que la CI, para no
-/// depender del FFmpeg que tenga instalado el sistema.
-pub(crate) fn path_with_prepended(dir: &Path, original: Option<&OsStr>) -> Result<OsString> {
-    let mut entries = vec![dir.to_path_buf()];
-    if let Some(original) = original {
-        entries.extend(std::env::split_paths(original));
-    }
-    std::env::join_paths(entries)
-        .map_err(|e| anyhow::anyhow!("no se pudo construir el PATH con {}: {e}", dir.display()))
-}
-
-/// Humo mínimo del FFmpeg extraído: debe ejecutarse, reportar su versión y
-/// anunciar los codificadores que exige la matriz de egresión.
-fn smoke_ffmpeg(binary: &Path) -> Result<()> {
-    let version = std::process::Command::new(binary)
-        .arg("-version")
-        .output()
-        .map_err(|e| anyhow::anyhow!("no se pudo ejecutar {}: {e}", binary.display()))?;
-    let stdout = String::from_utf8_lossy(&version.stdout);
-    if !version.status.success() || !stdout.contains("ffmpeg version") {
-        bail!(
-            "el humo de FFmpeg falló: {} -version (exit {:?})",
-            binary.display(),
-            version.status.code()
-        );
-    }
-    let encoders = std::process::Command::new(binary)
-        .args(["-hide_banner", "-encoders"])
-        .output()
-        .map_err(|e| anyhow::anyhow!("no se pudo ejecutar {} -encoders: {e}", binary.display()))?;
-    let listed = String::from_utf8_lossy(&encoders.stdout);
-    if !encoders.status.success() {
-        bail!(
-            "el humo de FFmpeg falló: {} -encoders (exit {:?})",
-            binary.display(),
-            encoders.status.code()
-        );
-    }
-    for codec in [
-        "libmp3lame",
-        "libvorbis",
-        "libopus",
-        "aac",
-        "flac",
-        "pcm_s16le",
-    ] {
-        if !listed.contains(codec) {
-            bail!(
-                "el FFmpeg de {} no incluye el codificador {codec}",
-                binary.display()
-            );
-        }
-    }
-    Ok(())
 }
 
 /// Orígenes en disco de cada entrada del manifiesto.
@@ -1487,12 +1059,10 @@ fn stage_bundle(
     sources: &Sources,
     root: &Path,
     bundle: &Path,
-    ffmpeg: &Path,
     engine: &Path,
     stage: &Path,
 ) -> Result<()> {
     let engine_rel = format!("evolutivex-voice-engine{}", std::env::consts::EXE_SUFFIX);
-    let ffmpeg_rel = format!("ffmpeg{}", std::env::consts::EXE_SUFFIX);
     for relative in &section.required {
         let dest = relative_path(stage, relative);
         if let Some(parent) = dest.parent() {
@@ -1502,8 +1072,6 @@ fn stage_bundle(
             sources.binary.clone()
         } else if *relative == engine_rel {
             engine.to_path_buf()
-        } else if *relative == ffmpeg_rel {
-            ffmpeg.to_path_buf()
         } else if root.join(relative).is_file() {
             root.join(relative)
         } else {
@@ -1519,9 +1087,7 @@ fn stage_bundle(
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let executable = *relative == section.executable
-                || *relative == engine_rel
-                || *relative == ffmpeg_rel;
+            let executable = *relative == section.executable || *relative == engine_rel;
             let mode = if executable { 0o755 } else { 0o644 };
             std::fs::set_permissions(&dest, std::fs::Permissions::from_mode(mode))?;
         }
@@ -1572,7 +1138,6 @@ fn sorted_entries(stage: &Path) -> Result<Vec<String>> {
 /// fijos (0755 ejecutables, 0644 resto) y marca temporal fija.
 fn compress_zip(stage: &Path, dest: &Path, section: &BundleTarget) -> Result<()> {
     let engine_rel = format!("evolutivex-voice-engine{}", std::env::consts::EXE_SUFFIX);
-    let ffmpeg_rel = format!("ffmpeg{}", std::env::consts::EXE_SUFFIX);
     let file = std::fs::File::create(dest)?;
     let mut zip = zip::ZipWriter::new(file);
     let stamp = zip::DateTime::from_date_and_time(2020, 1, 1, 0, 0, 0)
@@ -1585,12 +1150,11 @@ fn compress_zip(stage: &Path, dest: &Path, section: &BundleTarget) -> Result<()>
                 dirs.push(parent);
             }
         }
-        let mode =
-            if relative == section.executable || relative == engine_rel || relative == ffmpeg_rel {
-                0o755
-            } else {
-                0o644
-            };
+        let mode = if relative == section.executable || relative == engine_rel {
+            0o755
+        } else {
+            0o644
+        };
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .unix_permissions(mode)
@@ -1613,7 +1177,6 @@ fn compress_zip(stage: &Path, dest: &Path, section: &BundleTarget) -> Result<()>
 /// fijas (uid/gid 0, mtime fija, modos 0755/0644).
 fn compress_tar_gz(stage: &Path, dest: &Path, section: Option<&BundleTarget>) -> Result<()> {
     let engine_rel = format!("evolutivex-voice-engine{}", std::env::consts::EXE_SUFFIX);
-    let ffmpeg_rel = format!("ffmpeg{}", std::env::consts::EXE_SUFFIX);
     let file = std::fs::File::create(dest)?;
     let gz = flate2::write::GzEncoder::new(file, flate2::Compression::default());
     let mut tar = tar::Builder::new(gz);
@@ -1621,9 +1184,8 @@ fn compress_tar_gz(stage: &Path, dest: &Path, section: Option<&BundleTarget>) ->
     for relative in sorted_entries(stage)? {
         let src = relative_path(stage, &relative);
         let meta = std::fs::metadata(&src)?;
-        let executable = section
-            .is_some_and(|s| relative == s.executable || relative == engine_rel)
-            || relative == ffmpeg_rel;
+        let executable =
+            section.is_some_and(|s| relative == s.executable || relative == engine_rel);
         let mut header = tar::Header::new_gnu();
         header.set_size(meta.len());
         header.set_mtime(ARCHIVE_MTIME);
@@ -1683,7 +1245,6 @@ pub fn run(
     smoke_binary(&sources.binary, &version)?;
     let PinnedBundles {
         ort: bundle,
-        ffmpeg: ffmpeg_bundle,
         engine: engine_bundle,
     } = ensure_pinned_bundles(&root, triple, &pins)?;
     for lib in ort_expected_libs(triple)? {
@@ -1691,28 +1252,13 @@ pub fn run(
             bail!("librería no encontrada en {}: {lib}", bundle.display());
         }
     }
-    let ffmpeg_binary = ffmpeg_bundle.join(ffmpeg_binary_name(triple)?);
-    if !ffmpeg_binary.is_file() {
-        bail!(
-            "ejecutable de FFmpeg no encontrado en {}",
-            ffmpeg_binary.display()
-        );
-    }
     let engine_binary = engine_bundle.join(engine_binary_name(triple)?);
     // Directorio de montaje con dueño: se borra al salir por cualquier camino.
     let stage_guard = tempfile::Builder::new()
         .prefix(&format!("xtask-package-{triple}-"))
         .tempdir()?;
     let stage = stage_guard.path().to_path_buf();
-    stage_bundle(
-        section,
-        &sources,
-        &root,
-        &bundle,
-        &ffmpeg_binary,
-        &engine_binary,
-        &stage,
-    )?;
+    stage_bundle(section, &sources, &root, &bundle, &engine_binary, &stage)?;
     // Ningún binario del bundle puede depender de algo que el sistema del
     // usuario no trae: se audita antes de publicar nada.
     super::deps::check_tree(&stage, section)?;
@@ -1724,14 +1270,6 @@ pub fn run(
     }
     let out_dir = out.unwrap_or_else(|| root.join("artifacts"));
     std::fs::create_dir_all(&out_dir)?;
-    // Constancia de cómo se configuró el FFmpeg de este paquete: algunos compiladores no
-    // publican un manifiesto reproducible. Con `--flat` la salida es el árbol de instalación
-    // y no admite archivos ajenos al manifiesto.
-    if !flat {
-        let buildconf = out_dir.join(ffmpeg_buildconf_name(&pins.ffmpeg, triple));
-        std::fs::write(&buildconf, ffmpeg_buildconf(&ffmpeg_binary)?)?;
-        println!("Configuración de build de FFmpeg: {}", buildconf.display());
-    }
     let asset = release_asset_name(triple, &version)?;
     if no_compress {
         let dest = uncompressed_dest(&out_dir, &asset, flat);
@@ -1777,11 +1315,11 @@ mod tests {
         "targets": {
             "x86_64-pc-windows-msvc": {
                 "executable": "evolutivex-voice-interconnector.exe",
-                "required": ["evolutivex-voice-interconnector.exe", "LICENSE", "onnxruntime.dll", "ffmpeg.exe", "evolutivex-voice-engine.exe"]
+                "required": ["evolutivex-voice-interconnector.exe", "LICENSE", "onnxruntime.dll", "evolutivex-voice-engine.exe"]
             },
             "x86_64-unknown-linux-gnu": {
                 "executable": "evolutivex-voice-interconnector",
-                "required": ["evolutivex-voice-interconnector", "LICENSE", "libonnxruntime.so", "ffmpeg", "evolutivex-voice-engine"]
+                "required": ["evolutivex-voice-interconnector", "LICENSE", "libonnxruntime.so", "evolutivex-voice-engine"]
             }
         }
     }"#;
@@ -1843,8 +1381,6 @@ mod tests {
             "libonnxruntime.so"
         };
         std::fs::write(src.join(lib), b"ort").unwrap();
-        let ffmpeg = format!("ffmpeg{}", std::env::consts::EXE_SUFFIX);
-        std::fs::write(src.join(&ffmpeg), b"ffmpeg").unwrap();
         // El motor llega de su propio bundle, fuera de la raíz del repositorio.
         let engine_bundle = base.join("engine-bundle");
         std::fs::create_dir_all(&engine_bundle).unwrap();
@@ -1860,7 +1396,6 @@ mod tests {
             &sources,
             &root,
             &src,
-            &src.join(&ffmpeg),
             &engine_bundle.join(&engine),
             &stage,
         )
@@ -2011,199 +1546,25 @@ mod tests {
         assert!(ort_package_entry("riscv64gc-unknown-linux-gnu").is_err());
     }
 
-    /// El tag de BtbN fijado es del último día de su mes: solo esos builds
-    /// se conservan dos años; los diarios se borran tras 14.
-    #[test]
-    fn btbn_tag_is_the_last_day_of_its_month() {
-        let parts: Vec<&str> = FFMPEG_BTBN_TAG
-            .strip_prefix("autobuild-")
-            .unwrap_or_default()
-            .split('-')
-            .collect();
-        assert!(
-            parts.len() == 5 && parts.iter().all(|p| p.parse::<u32>().is_ok()),
-            "el tag de BtbN debe tener la forma autobuild-AAAA-MM-DD-HH-MM: {FFMPEG_BTBN_TAG}"
-        );
-        let year: u32 = parts[0].parse().unwrap();
-        let month: u32 = parts[1].parse().unwrap();
-        let day: u32 = parts[2].parse().unwrap();
-        let leap =
-            (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
-        let last_day = match month {
-            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-            4 | 6 | 9 | 11 => 30,
-            2 if leap => 29,
-            2 => 28,
-            _ => panic!("mes fuera de rango en el tag de BtbN: {FFMPEG_BTBN_TAG}"),
-        };
-        assert_eq!(
-            day, last_day,
-            "el tag de BtbN debe ser del último día de su mes ({year}-{month:02}-{last_day:02}); BtbN solo conserva esos builds dos años: {FFMPEG_BTBN_TAG}"
-        );
-    }
-
-    /// La descarga de FFmpeg apunta a los archivos oficiales por triple.
-    #[test]
-    fn ffmpeg_download_per_target() {
-        let version = test_ffmpeg_version();
-        let (file, url) = ffmpeg_download("x86_64-pc-windows-msvc", &version).unwrap();
-        assert_eq!(file, format!("ffmpeg-{version}-essentials_build.zip"));
-        assert!(url.ends_with(&file) && url.contains(&version));
-        // Windows baja del release del build en GitHub y no del sitio de
-        // paquetes del mismo autor, que degrada las transferencias sostenidas.
-        assert!(url.starts_with("https://github.com/GyanD/codexffmpeg/releases/download/"));
-        let (file, url) = ffmpeg_download("x86_64-unknown-linux-gnu", &version).unwrap();
-        assert_eq!(file, "ffmpeg-n9.0.2-39-g7adfbe40dc-linux64-gpl-9.0.tar.xz");
-        assert!(url.ends_with(&file) && url.contains(FFMPEG_BTBN_TAG));
-        let (file, _) = ffmpeg_download("aarch64-unknown-linux-gnu", &version).unwrap();
-        assert_eq!(
-            file,
-            "ffmpeg-n9.0.2-39-g7adfbe40dc-linuxarm64-gpl-9.0.tar.xz"
-        );
-        let (file, url) = ffmpeg_download("aarch64-apple-darwin", &version).unwrap();
-        assert_eq!(file, "ffmpeg.zip");
-        assert!(url.contains(&version));
-    }
-
-    /// Los assets de fuentes salen de la versión fijada y del commit de BtbN, no de literales.
-    #[test]
-    fn ffmpeg_sources_follow_the_pinned_version() {
-        let sources = ffmpeg_sources("9.0.2");
-        assert_eq!(sources[0].0, "ffmpeg-9.0.2.tar.xz");
-        assert_eq!(
-            sources[0].1,
-            "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz"
-        );
-        assert_eq!(
-            sources[1].0,
-            format!("ffmpeg-builds-{FFMPEG_BTBN_TAG}.tar.gz")
-        );
-        assert!(sources[1].1.contains(FFMPEG_BTBN_COMMIT));
-        let other = ffmpeg_sources("10.1");
-        assert_eq!(other[0].0, "ffmpeg-10.1.tar.xz");
-        assert_eq!(other[1].0, sources[1].0);
-    }
-
     /// La puerta de disponibilidad del corte comprueba todas las descargas
-    /// externas, y cada una sale de la función que la descarga: cuatro binarios de
-    /// FFmpeg, sus dos fuentes, el paquete de ONNX Runtime y cuatro paquetes
-    /// del motor. La cuenta exacta fija además que ninguna se repite.
+    /// externas, y cada una sale de la función que la descarga: el paquete de
+    /// ONNX Runtime y cuatro paquetes del motor. La cuenta exacta fija además
+    /// que ninguna se repite.
     #[test]
     fn external_download_urls_cover_every_pinned_artifact() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
         let pins = pins::load_from_root(&root).unwrap();
         let urls = external_download_urls(&pins).unwrap();
 
-        assert_eq!(urls.len(), 4 + 2 + 1 + 4, "{urls:#?}");
+        assert_eq!(urls.len(), 1 + 4, "{urls:#?}");
 
-        let mut expected = Vec::new();
-        for triple in pins.ffmpeg_sha256.keys() {
-            expected.push(ffmpeg_download(triple, &pins.ffmpeg).unwrap().1);
-        }
-        expected.extend(ffmpeg_sources(&pins.ffmpeg).into_iter().map(|(_, u)| u));
-        expected.push(ort_nupkg_download(&pins.ort).1);
+        let mut expected = vec![ort_nupkg_download(&pins.ort).1];
         for triple in pins.voice_engine_sha256.keys() {
             expected.push(engine_download(triple, &pins.voice_engine).unwrap().1);
         }
         for url in expected {
             assert!(urls.contains(&url), "falta {url}");
         }
-    }
-
-    /// Los hashes de `pins.json` corresponden exactamente a los assets de fuentes.
-    #[test]
-    fn the_repository_pins_a_hash_for_every_source_asset() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-        let pins = pins::load_from_root(&root).unwrap();
-        let mut names: Vec<String> = ffmpeg_sources(&pins.ffmpeg)
-            .into_iter()
-            .map(|(name, _)| name)
-            .collect();
-        names.sort();
-        let pinned: Vec<String> = pins.ffmpeg_source_sha256.keys().cloned().collect();
-        assert_eq!(pinned, names);
-    }
-
-    /// Sin hash fijado para un asset no se descarga nada: falla antes de tocar la red.
-    #[test]
-    fn fetching_sources_fails_when_a_hash_is_missing() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-        let mut pins = pins::load_from_root(&root).unwrap();
-        let removed = format!("ffmpeg-{}.tar.xz", pins.ffmpeg);
-        pins.ffmpeg_source_sha256.remove(&removed);
-        let out = tempfile::tempdir().unwrap();
-        let err = fetch_ffmpeg_sources(out.path(), &pins).unwrap_err();
-        assert!(err.to_string().contains(&removed), "{err}");
-        assert!(std::fs::read_dir(out.path()).unwrap().next().is_none());
-    }
-
-    /// Un hash fijado que ya no corresponde a ningún asset es una fijación obsoleta.
-    #[test]
-    fn fetching_sources_fails_on_a_pin_without_asset() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
-        let mut pins = pins::load_from_root(&root).unwrap();
-        pins.ffmpeg_source_sha256
-            .insert("ffmpeg-0.0.tar.xz".to_string(), "0".repeat(64));
-        let out = tempfile::tempdir().unwrap();
-        let err = fetch_ffmpeg_sources(out.path(), &pins).unwrap_err();
-        assert!(err.to_string().contains("ffmpeg-0.0.tar.xz"), "{err}");
-    }
-
-    #[test]
-    fn the_buildconf_file_is_named_by_version_and_triple() {
-        assert_eq!(
-            ffmpeg_buildconf_name("9.0.2", "x86_64-pc-windows-msvc"),
-            "ffmpeg-9.0.2-buildconf-x86_64-pc-windows-msvc.txt"
-        );
-    }
-
-    /// El bundle se aprovisiona en el directorio que recibe —no en una ruta
-    /// fija bajo la raíz— y el marcador con el SHA-256 fijado es lo que decide
-    /// entre reutilizarlo y reconstruirlo: un marcador coincidente lo declara
-    /// fresco y uno divergente lo invalida.
-    #[test]
-    fn ffmpeg_bundle_freshness_is_decided_in_the_given_directory() {
-        let dir = tempfile::tempdir().unwrap();
-        let bundle = dir.path().join("bundle-explicito");
-        std::fs::create_dir_all(&bundle).unwrap();
-        let triple = "x86_64-unknown-linux-gnu";
-        std::fs::write(bundle.join(ffmpeg_binary_name(triple).unwrap()), b"ffmpeg").unwrap();
-        let pinned = "a".repeat(64);
-        std::fs::write(bundle.join(FFMPEG_MARKER), &pinned).unwrap();
-        assert!(ffmpeg_bundle_is_fresh(&bundle, triple, &pinned).unwrap());
-        assert!(!ffmpeg_bundle_is_fresh(&bundle, triple, &"b".repeat(64)).unwrap());
-        std::fs::write(bundle.join(ffmpeg_binary_name(triple).unwrap()), b"").unwrap();
-        assert!(!ffmpeg_bundle_is_fresh(&bundle, triple, &pinned).unwrap());
-    }
-
-    /// Cada target del manifiesto exige el ejecutable de FFmpeg y fija su
-    /// SHA-256, también en `pins.json`.
-    #[test]
-    fn manifest_targets_require_ffmpeg() {
-        let pins = pins::parse_text(include_str!("../../../packaging/pins.json"))
-            .expect("pins.json válido");
-        let sections =
-            parse_manifest_text(include_str!("../../../packaging/bundle-manifest.json")).unwrap();
-        for (triple, section) in &sections {
-            pinned_ffmpeg_sha256(&pins, triple).unwrap();
-            let name = ffmpeg_binary_name(triple).unwrap();
-            assert!(
-                section.required.iter().any(|r| r == name),
-                "el manifiesto de {triple} debe exigir {name}"
-            );
-        }
-        assert_eq!(
-            pins.ffmpeg_sha256.len(),
-            sections.len(),
-            "un hash por target, sin sobrantes"
-        );
-    }
-
-    /// Versión de FFmpeg fijada en `pins.json`.
-    fn test_ffmpeg_version() -> String {
-        pins::parse_text(include_str!("../../../packaging/pins.json"))
-            .expect("pins.json válido")
-            .ffmpeg
     }
 
     /// Cada target del manifiesto canónico tiene su entrada en el paquete NuGet
@@ -2647,77 +2008,6 @@ mod tests {
         );
     }
 
-    /// Triple del host para nombrar el ejecutable de FFmpeg en las pruebas.
-    fn host_ffmpeg_name() -> (&'static str, &'static str) {
-        let triple = host_triple().unwrap();
-        (triple, ffmpeg_binary_name(triple).unwrap())
-    }
-
-    /// La colocación crea la carpeta de destino inexistente y deja allí una
-    /// copia byte a byte del ejecutable del bundle.
-    #[test]
-    fn stage_ffmpeg_beside_creates_dest_and_copies() {
-        let (triple, name) = host_ffmpeg_name();
-        let bundle = tempfile::tempdir().unwrap();
-        std::fs::write(bundle.path().join(name), b"ffmpeg-falso").unwrap();
-        let out = tempfile::tempdir().unwrap();
-        let dest_dir = out.path().join("target").join("debug");
-        let staged = stage_ffmpeg_beside(bundle.path(), &dest_dir, triple).unwrap();
-        assert_eq!(staged, dest_dir.join(name));
-        assert_eq!(std::fs::read(&staged).unwrap(), b"ffmpeg-falso");
-    }
-
-    /// Una segunda colocación sobrescribe la copia previa, de modo que un
-    /// cambio de pin no deja un FFmpeg viejo junto al binario de prueba.
-    #[test]
-    fn stage_ffmpeg_beside_overwrites_previous_copy() {
-        let (triple, name) = host_ffmpeg_name();
-        let bundle = tempfile::tempdir().unwrap();
-        let dest_dir = tempfile::tempdir().unwrap();
-        std::fs::write(bundle.path().join(name), b"version-vieja").unwrap();
-        stage_ffmpeg_beside(bundle.path(), dest_dir.path(), triple).unwrap();
-        std::fs::write(bundle.path().join(name), b"version-nueva").unwrap();
-        let staged = stage_ffmpeg_beside(bundle.path(), dest_dir.path(), triple).unwrap();
-        assert_eq!(std::fs::read(&staged).unwrap(), b"version-nueva");
-    }
-
-    /// En Unix la copia queda ejecutable aunque el origen no lo fuera.
-    #[cfg(unix)]
-    #[test]
-    fn stage_ffmpeg_beside_sets_executable_mode() {
-        use std::os::unix::fs::PermissionsExt;
-        let (triple, name) = host_ffmpeg_name();
-        let bundle = tempfile::tempdir().unwrap();
-        let source = bundle.path().join(name);
-        std::fs::write(&source, b"ffmpeg-falso").unwrap();
-        std::fs::set_permissions(&source, std::fs::Permissions::from_mode(0o644)).unwrap();
-        let dest_dir = tempfile::tempdir().unwrap();
-        let staged = stage_ffmpeg_beside(bundle.path(), dest_dir.path(), triple).unwrap();
-        let mode = std::fs::metadata(&staged).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o755);
-    }
-
-    /// La carpeta antepuesta queda primera y las entradas originales se
-    /// conservan en su orden; sin `PATH` original solo queda la carpeta.
-    #[test]
-    fn path_with_prepended_puts_dir_first_and_keeps_order() {
-        let dir = Path::new("bundle-ffmpeg");
-        let original = std::env::join_paths([Path::new("uno"), Path::new("dos")]).unwrap();
-        let joined = path_with_prepended(dir, Some(&original)).unwrap();
-        let entries: Vec<PathBuf> = std::env::split_paths(&joined).collect();
-        assert_eq!(
-            entries,
-            vec![
-                PathBuf::from("bundle-ffmpeg"),
-                PathBuf::from("uno"),
-                PathBuf::from("dos")
-            ]
-        );
-        let alone = path_with_prepended(dir, None).unwrap();
-        let entries: Vec<PathBuf> = std::env::split_paths(&alone).collect();
-        assert_eq!(entries, vec![PathBuf::from("bundle-ffmpeg")]);
-    }
-
     /// En una raíz sin bundles, todos los recursos fijados se informan como no
     /// frescos, sin error y sin crear nada.
     #[test]
@@ -2726,36 +2016,11 @@ mod tests {
         let pins = pins::parse_text(include_str!("../../../packaging/pins.json"))
             .expect("pins.json válido");
         let triple = host_triple().unwrap();
-        let PinnedBundles {
-            ort,
-            ffmpeg,
-            engine,
-        } = pinned_bundles_status(root.path(), triple, &pins);
+        let PinnedBundles { ort, engine } = pinned_bundles_status(root.path(), triple, &pins);
         assert!(!ort.unwrap());
-        assert!(!ffmpeg.unwrap());
         assert!(!engine.unwrap());
         assert!(!ort_bundle_dir(root.path()).exists());
-        assert!(!ffmpeg_bundle_dir(root.path()).exists());
         assert!(!engine_bundle_dir(root.path()).exists());
-    }
-
-    /// Un triple sin hash de FFmpeg fijado es un error solo de FFmpeg: el estado
-    /// de ONNX Runtime se sigue informando.
-    #[test]
-    fn pinned_bundles_status_isolates_a_missing_ffmpeg_pin() {
-        let root = tempfile::tempdir().unwrap();
-        let mut pins = pins::parse_text(include_str!("../../../packaging/pins.json"))
-            .expect("pins.json válido");
-        let triple = host_triple().unwrap();
-        pins.ffmpeg_sha256.remove(triple);
-        let PinnedBundles {
-            ort,
-            ffmpeg,
-            engine,
-        } = pinned_bundles_status(root.path(), triple, &pins);
-        assert!(!ort.unwrap());
-        assert!(ffmpeg.is_err());
-        assert!(!engine.unwrap());
     }
 
     /// Nombre y URL del paquete del motor para cada target de Voice-InterConnector: el de

@@ -299,8 +299,8 @@ seguir con el audio sin limpiar.
 ### Limpieza de archivos (`speech denoise`)
 
 Es el subcomando de limpieza, local y sin daemon. Exige el feature `native-denoise`
-(incluido en `full`, que es el de los artefactos) y el mismo modelo, y usa el FFmpeg
-incluido en el paquete: no lo busca en `PATH`.
+(incluido en `full`, que es el de los artefactos) y el mismo modelo. Solo admite
+archivos WAV y MP4.
 
 ```bash
 # Limpiar un archivo y dejarlo en un directorio propio
@@ -318,8 +318,8 @@ con el nombre del archivo y su porcentaje y cierra con `✓ Eliminación de ruid
 por stdout sin escribir (`<entrada> → <salida> (se procesaría)`) y cierra con
 `✓ Simulación completada · no se ha borrado nada`. Una entrada inexistente
 sale con **exit 3**; una entrada sin audio o un destino ya existente sin
-`--overwrite`, con **exit 2**; modelo ausente, con **exit 4**; FFmpeg ausente o
-error de E/S, con **exit 1**.
+`--overwrite`, con **exit 2**; modelo ausente, con **exit 4**; error de E/S,
+con **exit 1**.
 
 ## 9. Rutas interactivas de audio (push-to-talk y `--play`)
 

@@ -11,10 +11,10 @@
 # verificaciones de portabilidad y publish. Los 4 builds y su empaquetado corren
 # en paralelo con esos gates.
 # El trabajo diario vive en `main` (trunk-based); el tag conserva la matriz completa.
-# Artefactos: archivos comprimidos (tar.gz/zip) con binario Rust, FFmpeg y los
-# documentos de licencia, más la configuración de build de FFmpeg de cada target.
+# Artefactos: archivos comprimidos (tar.gz/zip) con el binario Rust y los
+# documentos de licencia.
 # Los jobs de build los pasan por `persist_to_workspace` a `publish-release`, que
-# además descarga las fuentes de FFmpeg verificadas y publica todo en el Release.
+# publica todo en el Release.
 # Pines reproducibles: `rust_pin` + `ort_pin` + digest de `cimg/rust`.
 
 version: 2.1
@@ -147,10 +147,6 @@ parameters:
 #     SHA-256 del paquete NuGet verificado; más las cinco DLL de VC++ en
 #     Windows), incluido el marcador `.ort-sha256` con el SHA-256 del paquete,
 #     que exige para reutilizarlo.
-#   - ffmpeg (v1): cambia con packaging/pins.json (los 4 jobs de prueba y los 4
-#     builds, clave por triple). Guarda `ffmpeg-bundle/`, que `xtask` reutiliza
-#     solo si su marcador `.ffmpeg-sha256` coincide con el pin y el ejecutable
-#     pasa el humo.
 #   - pwsh (v1): cambia con pwsh_pin (solo test-bootstrap-windows). Guarda
 #     C:\pwsh; la versión se comprueba contra el pin tras restaurar.
 #   - engine (v1): cambia con packaging/pins.json (los 4 builds, clave por
@@ -835,85 +831,6 @@ commands:
             cargo --version
             rustc --version
             echo "[STEP] Instalar Rust << pipeline.parameters.rust_pin >> vía rustup - FIN"
-  # Aprovisionamiento del FFmpeg fijado, compartido por los jobs de prueba Unix
-  # (test-shared-process y test-macos). `cargo xtask ffmpeg` lee versión, URL y
-  # SHA-256 de packaging/pins.json —fuente única—, verifica el hash, extrae el
-  # ejecutable y le pasa el humo de versión y de los seis codificadores de la
-  # matriz de egresión. El pipeline no declara nada propio de FFmpeg: no puede
-  # divergir del manifiesto de pines.
-  provision_ffmpeg_unix:
-    description: Aprovisiona el FFmpeg fijado y lo antepone al PATH
-    steps:
-      - run:
-          name: Aprovisionar FFmpeg fijado (packaging/pins.json)
-          command: |
-            echo "[STEP] Aprovisionar FFmpeg - INICIO"
-            set -euo pipefail
-            export PATH="$HOME/.cargo/bin:$PATH"
-            ffmpeg_bin="$(cargo xtask ffmpeg --dest "$(pwd)/ffmpeg-bundle")"
-            ffmpeg_dir="$(dirname "$ffmpeg_bin")"
-            echo "FFmpeg aprovisionado: $ffmpeg_bin"
-            echo "SHA-256 fijado y verificado: $(cat "$ffmpeg_dir/.ffmpeg-sha256")"
-            # En el shell en curso para la comprobación de este paso, y en
-            # BASH_ENV con el valor ya expandido para los pasos siguientes: ese
-            # fichero se sourcea donde `ffmpeg_dir` no existe.
-            export PATH="$ffmpeg_dir:$PATH"
-            printf 'export PATH="%s:$PATH"\n' "$ffmpeg_dir" >> "$BASH_ENV"
-            ffmpeg_version="$(ffmpeg -version)"
-            printf '%s\n' "$ffmpeg_version" | head -1
-            echo "[STEP] Aprovisionar FFmpeg - FIN"
-  # Aprovisionamiento del FFmpeg fijado en Windows. No hay $BASH_ENV: el PATH
-  # publicado vale para este paso, y el paso de compilación de build-windows-x64
-  # recompone el suyo. `xtask` solo compila Rust puro (ningún crate con C), así
-  # que basta anteponer `~\.cargo\bin` para que `cargo` resuelva el toolchain
-  # MSVC que fija `rust_pin`: rustc localiza el `link.exe` del MSVC instalado sin
-  # importar `vcvars64`.
-  provision_ffmpeg_windows:
-    description: Aprovisiona el FFmpeg fijado y lo antepone al PATH del paso
-    steps:
-      - run:
-          name: Aprovisionar FFmpeg fijado (packaging/pins.json)
-          command: |
-            Write-Host "[STEP] Aprovisionar FFmpeg - INICIO"
-            $ErrorActionPreference = "Stop"
-            $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
-            $ffmpegBin = & cargo xtask ffmpeg --dest "$((Get-Location).Path)\ffmpeg-bundle" | Select-Object -Last 1
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            $ffmpegDir = Split-Path -Parent $ffmpegBin
-            Write-Host "FFmpeg aprovisionado: $ffmpegBin"
-            Write-Host "SHA-256 fijado y verificado: $(Get-Content (Join-Path $ffmpegDir '.ffmpeg-sha256'))"
-            $env:PATH = "$ffmpegDir;$env:PATH"
-            $version = (& ffmpeg -version)[0]
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Write-Host $version
-            Write-Host "[STEP] Aprovisionar FFmpeg - FIN"
-  # Caché de `ffmpeg-bundle/` por triple, compartida por los jobs de prueba y los
-  # builds con la misma raíz (`.cache-root`). Además de esa raíz, la clave depende
-  # del checksum de packaging/pins.json, donde viven la versión, la URL y el
-  # SHA-256 de FFmpeg, y no repite ninguno de esos datos.
-  # Es segura aunque la entrada no corresponda al pin: `xtask` solo reutiliza un
-  # bundle cuyo marcador `.ffmpeg-sha256` coincide con el SHA-256 fijado y cuyo
-  # ejecutable pasa el humo; si no, lo descarga y verifica de nuevo.
-  ffmpeg_restore_cache:
-    description: Restaura ffmpeg-bundle/ por raíz del job, triple y packaging/pins.json
-    parameters:
-      triple:
-        type: string
-    steps:
-      - restore_cache:
-          keys:
-            - ffmpeg-v1-{{ checksum ".cache-root" }}-<< parameters.triple >>-{{ checksum "packaging/pins.json" }}
-  ffmpeg_save_cache:
-    description: Guarda ffmpeg-bundle/ (clave inmutable por raíz del job, triple y packaging/pins.json)
-    parameters:
-      triple:
-        type: string
-    steps:
-      - save_cache:
-          key: ffmpeg-v1-{{ checksum ".cache-root" }}-<< parameters.triple >>-{{ checksum "packaging/pins.json" }}
-          paths:
-            - ffmpeg-bundle
-          when: on_success
   # Precarga de dependencias al registry (todos los SO): `shell: bash` existe en
   # los tres executors (nativo Linux/macOS, Git-bash en Windows) y `validate_pins`
   # ya lo usa en Windows, así que un solo command cubre todos los usos.
@@ -928,8 +845,8 @@ commands:
             export PATH="$HOME/.cargo/bin:$PATH"
             cargo fetch --locked
             echo "[STEP] Precargar dependencias (cargo fetch) - FIN"
-  # Caché de `engine-bundle/` (el motor TTS de la release fijada) por triple, con
-  # la misma clave que la de FFmpeg: raíz del job y checksum de
+  # Caché de `engine-bundle/` (el motor TTS de la release fijada) por triple:
+  # raíz del job y checksum de
   # packaging/pins.json, donde viven la versión y el SHA-256 de cada paquete del
   # motor. La aprovisiona `xtask package`, que solo reutiliza un bundle cuyo
   # marcador `.evolutivex-voice-engine-sha256` coincide con el SHA-256 fijado; si no, lo
@@ -1054,12 +971,11 @@ commands:
       - run:
           # Humo de instalación: instala el artefacto empaquetado en un
           # sandbox con las cuatro raíces reubicadas y comprueba que el
-          # binario instalado arranca y que su bundle carga ONNX Runtime y
-          # trae un FFmpeg válido. `doctor` sale con error sin modelos
-          # provisionados, así que se juzga por sus comprobaciones
-          # `onnx_runtime` y `ffmpeg`, no por su código de salida. El JSON sale
-          # con sangría y las claves de cada comprobación ordenadas (`detail`,
-          # `name`, `ok`).
+          # binario instalado arranca y que su bundle carga ONNX Runtime.
+          # `doctor` sale con error sin modelos provisionados, así que se juzga
+          # por su comprobación `onnx_runtime`, no por su código de salida. El
+          # JSON sale con sangría y las claves de cada comprobación ordenadas
+          # (`detail`, `name`, `ok`).
           name: Humo de instalación en sandbox (self install)
           command: |
             echo "[STEP] Humo de instalación en sandbox - INICIO"
@@ -1077,10 +993,9 @@ commands:
               echo "el binario instalado aceptó el comando raíz denoise" >&2
               exit 1
             fi
-            "$EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR/ffmpeg" -hide_banner -version
             doctor_out="$("$INSTALLED" --json doctor || true)"
             printf '%s\n' "$doctor_out"
-            for check in onnx_runtime ffmpeg; do
+            for check in onnx_runtime; do
               check_out="$(printf '%s\n' "$doctor_out" | grep -A1 "\"name\": \"$check\"," || true)"
               case "$check_out" in
                 *'"ok": true'*) echo "$check: OK" ;;
@@ -1155,11 +1070,6 @@ jobs:
       - sccache_setup_unix
       - validate_pins
       - validate_features
-      - ffmpeg_restore_cache:
-          triple: x86_64-unknown-linux-gnu
-      - provision_ffmpeg_unix
-      - ffmpeg_save_cache:
-          triple: x86_64-unknown-linux-gnu
       - run:
           name: Ejecutar suite con cobertura (cargo llvm-cov)
           command: |
@@ -1227,11 +1137,6 @@ jobs:
       - sccache_setup_unix
       - validate_pins
       - validate_features
-      - ffmpeg_restore_cache:
-          triple: aarch64-apple-darwin
-      - provision_ffmpeg_unix
-      - ffmpeg_save_cache:
-          triple: aarch64-apple-darwin
       - run:
           name: Instalar cargo-nextest (pineado << pipeline.parameters.nextest_pin >>)
           command: |
@@ -1524,8 +1429,6 @@ jobs:
       - restore_cache:
           keys:
             - ort-v5-{{ checksum ".cache-root" }}-win-x64-<< pipeline.parameters.ort_pin >>
-      - ffmpeg_restore_cache:
-          triple: x86_64-pc-windows-msvc
       - engine_restore_cache:
           triple: x86_64-pc-windows-msvc
       # Node fijado: `xtask package` compila la interfaz antes de compilar Rust, así
@@ -1612,17 +1515,14 @@ jobs:
             - ort-bundle
           when: on_success
       - npm_cache_save
-      - ffmpeg_save_cache:
-          triple: x86_64-pc-windows-msvc
       - engine_save_cache:
           triple: x86_64-pc-windows-msvc
       - run:
           # Humo de instalación: instala el artefacto empaquetado en un
           # sandbox con las cuatro raíces reubicadas y comprueba que el
-          # binario instalado arranca y que su bundle carga ONNX Runtime y
-          # trae un FFmpeg válido. `doctor` sale con error sin modelos
-          # provisionados, así que se juzga por sus comprobaciones
-          # `onnx_runtime` y `ffmpeg`, no por su código de salida.
+          # binario instalado arranca y que su bundle carga ONNX Runtime.
+          # `doctor` sale con error sin modelos provisionados, así que se juzga
+          # por su comprobación `onnx_runtime`, no por su código de salida.
           name: Humo de instalación en sandbox (self install)
           command: |
             Write-Host "[STEP] Humo de instalación en sandbox - INICIO"
@@ -1646,15 +1546,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $Installed denoise --help
             if ($LASTEXITCODE -eq 0) { throw "El binario instalado aceptó el comando raíz denoise" }
-            & "$env:EVOLUTIVEX_VOICE_INTERCONNECTOR_INSTALL_DIR\ffmpeg.exe" -hide_banner -version
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $DoctorJson = (& $Installed --json doctor | Out-String)
             # El código de salida de `doctor` no cuenta: sin modelos es distinto de 0
             # y no debe arrastrarse como código de salida del paso.
             $global:LASTEXITCODE = 0
             Write-Host $DoctorJson
             $Doctor = $DoctorJson | ConvertFrom-Json
-            foreach ($Name in @("onnx_runtime", "ffmpeg")) {
+            foreach ($Name in @("onnx_runtime")) {
               $Check = $Doctor.checks | Where-Object { $_.name -eq $Name }
               if (-not $Check -or $Check.ok -ne $true) { throw "La comprobación $Name de doctor no pasó" }
             }
@@ -1671,7 +1569,6 @@ jobs:
           root: artifacts
           paths:
             - evolutivex-voice-interconnector-*-x86_64-windows.zip
-            - ffmpeg-*-buildconf-*.txt
 
   build-linux-x64:
     # Linux x64: el más barato/rápido para la suite, pero el build necesita
@@ -1711,8 +1608,6 @@ jobs:
       - restore_cache:
           keys:
             - ort-v5-{{ checksum ".cache-root" }}-linux-x64-<< pipeline.parameters.ort_pin >>
-      - ffmpeg_restore_cache:
-          triple: x86_64-unknown-linux-gnu
       - engine_restore_cache:
           triple: x86_64-unknown-linux-gnu
       # Node fijado: `xtask package` compila la interfaz antes de compilar Rust, así
@@ -1761,8 +1656,6 @@ jobs:
             - ort-bundle
           when: on_success
       - npm_cache_save
-      - ffmpeg_save_cache:
-          triple: x86_64-unknown-linux-gnu
       - engine_save_cache:
           triple: x86_64-unknown-linux-gnu
       - sandbox_install_unix:
@@ -1777,7 +1670,6 @@ jobs:
           root: artifacts
           paths:
             - evolutivex-voice-interconnector-*-x86_64-linux.tar.gz
-            - ffmpeg-*-buildconf-*.txt
 
   build-linux-arm64:
     # Linux ARM64 nativo (no cross-compile): Docker arm.medium ejecuta
@@ -1818,8 +1710,6 @@ jobs:
       - restore_cache:
           keys:
             - ort-v5-{{ checksum ".cache-root" }}-linux-arm64-<< pipeline.parameters.ort_pin >>
-      - ffmpeg_restore_cache:
-          triple: aarch64-unknown-linux-gnu
       - engine_restore_cache:
           triple: aarch64-unknown-linux-gnu
       # Node fijado: `xtask package` compila la interfaz antes de compilar Rust, así
@@ -1828,7 +1718,7 @@ jobs:
       - install_node_unix
       - run:
           # Comparan las cuentas de NEON con las que no usan instrucciones
-          # especiales, con pesos inventados: no necesitan el modelo ni FFmpeg.
+          # especiales, con pesos inventados: no necesitan el modelo.
           name: Pruebas unitarias de la limpieza de ruido en ARM
           command: |
             echo "[STEP] Pruebas unitarias de la limpieza de ruido en ARM - INICIO"
@@ -1876,8 +1766,6 @@ jobs:
             - ort-bundle
           when: on_success
       - npm_cache_save
-      - ffmpeg_save_cache:
-          triple: aarch64-unknown-linux-gnu
       - engine_save_cache:
           triple: aarch64-unknown-linux-gnu
       - sandbox_install_unix:
@@ -1892,7 +1780,6 @@ jobs:
           root: artifacts
           paths:
             - evolutivex-voice-interconnector-*-arm64-linux.tar.gz
-            - ffmpeg-*-buildconf-*.txt
 
   build-darwin-arm64:
     # macOS ARM64 (Apple Silicon, Xcode 26.4.0): clang nativo, sin cross.
@@ -1947,8 +1834,6 @@ jobs:
       - restore_cache:
           keys:
             - ort-v5-{{ checksum ".cache-root" }}-darwin-arm64-<< pipeline.parameters.ort_pin >>
-      - ffmpeg_restore_cache:
-          triple: aarch64-apple-darwin
       - engine_restore_cache:
           triple: aarch64-apple-darwin
       # Node fijado: `xtask package` compila la interfaz antes de compilar Rust, así
@@ -2001,8 +1886,6 @@ jobs:
             - ort-bundle
           when: on_success
       - npm_cache_save
-      - ffmpeg_save_cache:
-          triple: aarch64-apple-darwin
       - engine_save_cache:
           triple: aarch64-apple-darwin
       - sandbox_install_unix:
@@ -2017,7 +1900,6 @@ jobs:
           root: artifacts
           paths:
             - evolutivex-voice-interconnector-*-arm64-macos.tar.gz
-            - ffmpeg-*-buildconf-*.txt
 
   # ──────────────────────────────────────────────────────────────
   # CD — publicación del GitHub Release (Rust nativo, 4 binarios)
@@ -2099,12 +1981,11 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────
   publish-release:
-    # Recolecta los 4 archivos del paquete y las configuraciones de build de FFmpeg
-    # que persisten los jobs de build (no `gh run download`: determinista, sin token
-    # API CircleCI), descarga las fuentes de FFmpeg verificadas contra los hashes de
-    # `packaging/pins.json`, genera SHA256SUMS.txt y publica el GitHub Release directo
-    # (sin borrador). Usa la imagen con Rust porque el pie de las notas y las fuentes
-    # salen de `cargo xtask`. Solo en tags v*.
+    # Recolecta los 4 archivos del paquete que persisten los jobs de build (no
+    # `gh run download`: determinista, sin token API CircleCI), genera
+    # SHA256SUMS.txt y publica el GitHub Release directo (sin borrador). Usa la
+    # imagen con Rust porque el pie de las notas sale de `cargo xtask`. Solo en
+    # tags v*.
     # Requiere context `github-release` con GH_TOKEN (contents:write).
     docker:
       # Mismo pin por digest que publish-metadata y validate-policy.
@@ -2146,31 +2027,24 @@ jobs:
             done
             echo "[STEP] Estampar la versión en los bootstrap - FIN"
       - run:
-          name: Descargar y verificar las fuentes de FFmpeg
-          command: |
-            echo "[STEP] Descargar fuentes de FFmpeg - INICIO"
-            set -euo pipefail
-            cargo --quiet xtask ffmpeg --sources artifacts
-            echo "[STEP] Descargar fuentes de FFmpeg - FIN"
-      - run:
           name: Generar SHA256SUMS.txt sobre artefactos del workspace
           command: |
             echo "[STEP] Generar SHA256SUMS.txt - INICIO"
             set -euo pipefail
             cp packaging/bootstrap/install.sh packaging/bootstrap/install.ps1 artifacts/
             cd artifacts
-            sha256sum evolutivex-voice-interconnector-* ffmpeg-* install.sh install.ps1 > SHA256SUMS.txt
+            sha256sum evolutivex-voice-interconnector-* install.sh install.ps1 > SHA256SUMS.txt
             cat SHA256SUMS.txt
             echo "Artefactos recolectados:"
-            ls -lh evolutivex-voice-interconnector-* ffmpeg-* install.sh install.ps1 SHA256SUMS.txt
+            ls -lh evolutivex-voice-interconnector-* install.sh install.ps1 SHA256SUMS.txt
             echo "[STEP] Generar SHA256SUMS.txt - FIN"
       - run:
-          name: Verificar los 13 assets antes de publicar
+          name: Verificar los 7 assets antes de publicar
           command: |
-            echo "[STEP] Verificar los 13 assets antes de publicar - INICIO"
+            echo "[STEP] Verificar los 7 assets antes de publicar - INICIO"
             set -euo pipefail
             cargo --quiet xtask release-assets --dir artifacts --version "${CIRCLE_TAG#v}"
-            echo "[STEP] Verificar los 13 assets antes de publicar - FIN"
+            echo "[STEP] Verificar los 7 assets antes de publicar - FIN"
       - run:
           name: Extraer notas de release desde CHANGELOG
           command: |
@@ -2202,18 +2076,18 @@ jobs:
             echo "[STEP] Publicar GitHub Release - INICIO"
             set -euo pipefail
             gh release create "$CIRCLE_TAG" \
-              artifacts/evolutivex-voice-interconnector-* artifacts/ffmpeg-* artifacts/install.sh artifacts/install.ps1 artifacts/SHA256SUMS.txt \
+              artifacts/evolutivex-voice-interconnector-* artifacts/install.sh artifacts/install.ps1 artifacts/SHA256SUMS.txt \
               --title "$CIRCLE_TAG" \
               --notes-file notes.md
             echo "[STEP] Publicar GitHub Release - FIN"
       - run:
-          name: Verificar los 13 assets del Release publicado
+          name: Verificar los 7 assets del Release publicado
           command: |
-            echo "[STEP] Verificar los 13 assets del Release publicado - INICIO"
+            echo "[STEP] Verificar los 7 assets del Release publicado - INICIO"
             set -euo pipefail
             gh release view "$CIRCLE_TAG" --json tagName,assets > release-assets.json
             cargo --quiet xtask release-assets --check release-assets.json --version "${CIRCLE_TAG#v}"
-            echo "[STEP] Verificar los 13 assets del Release publicado - FIN"
+            echo "[STEP] Verificar los 7 assets del Release publicado - FIN"
 
   publish-metadata:
     # Actualiza el Cask de Homebrew tras cada Release (solo macOS). Requiere
@@ -2313,12 +2187,6 @@ jobs:
 #   publica.
 # ══════════════════════════════════════════════════════════════════════
 workflows:
-  # Ningún job declara versión, URL ni hash de FFmpeg: los cuatro jobs de prueba
-  # lo aprovisionan con `cargo xtask ffmpeg` desde packaging/pins.json, y los
-  # build-* lo hacen por el mismo camino dentro de `xtask package`, así que las
-  # pruebas y los cuatro targets distribuidos ejercitan el mismo artefacto
-  # fijado y verificado por su SHA-256.
-
   # ── Pipeline de RELEASE: tests (gate) + empaquetado + publicación en tags `v*` ──
   build-all:
     # CircleCI NO ejecuta un job en un tag salvo que el job Y todas sus
@@ -2471,7 +2339,7 @@ workflows:
             - verify-portability-arm64-alma8
             - verify-portability-arm64-debian
       - publish-metadata:
-          # Depende de las dos verificaciones de los 13 assets (antes y después de
+          # Depende de las dos verificaciones de los 7 assets (antes y después de
           # publicar) a través de `publish-release`: si alguna falla, el Cask no se
           # actualiza hacia un Release defectuoso.
           context:

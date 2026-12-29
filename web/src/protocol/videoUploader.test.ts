@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VideoUploader, type VideoSessionRef } from "./videoUploader";
 import { fakeSockets, type FakeSocket } from "./testing";
 
-const SESSION: VideoSessionRef = { sessionId: "s-1", mimeType: "video/webm;codecs=vp9,opus" };
+const SESSION: VideoSessionRef = { sessionId: "s-1", mimeType: "video/x-matroska;codecs=avc1.64001F,opus" };
 
 function harness(canReopen: () => boolean = () => true) {
   const { sockets, socketFactory } = fakeSockets();
@@ -49,7 +49,7 @@ describe("VideoUploader", () => {
         type: "video.start",
         session_id: "s-1",
         token: "tok",
-        mime_type: "video/webm;codecs=vp9,opus",
+        mime_type: "video/x-matroska;codecs=avc1.64001F,opus",
       }),
     );
     expect(uploader.enqueue(new Uint8Array([1]))).toBe(0);

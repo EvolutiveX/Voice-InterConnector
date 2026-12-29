@@ -1547,7 +1547,7 @@ enum VoiceCommands {
 
 #[derive(Subcommand)]
 enum SpeechCommands {
-    /// Limpia el ruido de la pista de voz en archivos de audio y vídeo (DPDFNet + FFmpeg)
+    /// Limpia el ruido de la pista de voz en archivos WAV y MP4 (DPDFNet)
     #[cfg(feature = "native-denoise")]
     Denoise {
         #[command(flatten)]
@@ -6688,8 +6688,6 @@ async fn handle_doctor(json_mode: bool, repair: bool) -> Result<Outcome, CliErro
     let report = lifecycle::doctor::report(&env, &exe, VERSION);
     #[cfg(feature = "native-stt")]
     let report = with_onnx_runtime_check(report);
-    #[cfg(feature = "native-denoise")]
-    let report = with_ffmpeg_check(report);
     let failed = report.is_failure();
 
     if json_mode {
@@ -6762,7 +6760,6 @@ fn doctor_check_label(name: &str) -> &str {
         "models_provisioned" => "Modelos",
         "models_intact" => "Modelos íntegros",
         "onnx_runtime" => "ONNX Runtime",
-        "ffmpeg" => "FFmpeg",
         other => other,
     }
 }
@@ -6774,7 +6771,6 @@ fn doctor_check_hint(name: &str) -> Option<&'static str> {
         "models_provisioned" => Some("ejecuta `evolutivex-voice-interconnector setup`"),
         "models_intact" => Some("ejecuta `evolutivex-voice-interconnector setup --force-update`"),
         "pending_artifacts" => Some("ejecuta `evolutivex-voice-interconnector doctor --repair`"),
-        "ffmpeg" => Some("reinstala el paquete con el instalador de una línea"),
         _ => None,
     }
 }
@@ -6853,22 +6849,6 @@ fn with_onnx_runtime_check(mut report: lifecycle::doctor::Report) -> lifecycle::
             format!("ONNX Runtime cargada desde {}", path.display()),
         ),
         Err(e) => report.push_check("onnx_runtime", false, e.to_string()),
-    }
-    report
-}
-
-/// Añade al reporte de `doctor` la comprobación `ffmpeg`: localiza el FFmpeg
-/// que trae el paquete junto al ejecutable y exige la versión mínima. Si pasa,
-/// informa la línea de versión y la ruta; si falla, el motivo.
-#[cfg(feature = "native-denoise")]
-fn with_ffmpeg_check(mut report: lifecycle::doctor::Report) -> lifecycle::doctor::Report {
-    let checked = denoise::ffmpeg_io::find_bundled_ffmpeg()
-        .and_then(|path| denoise::ffmpeg_io::verify_ffmpeg(&path).map(|version| (version, path)));
-    match checked {
-        Ok((version, path)) => {
-            report.push_check("ffmpeg", true, format!("{version} en {}", path.display()))
-        }
-        Err(e) => report.push_check("ffmpeg", false, e.to_string()),
     }
     report
 }

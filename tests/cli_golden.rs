@@ -24,8 +24,7 @@
 //! - **Recursos** (`#[ignore = "requiere …"]`): necesitan modelos o motores
 //!   reales y se ejecutan con `cargo xtask resource-gate`, que corre
 //!   `cargo test --workspace --features full --locked -- --ignored --test-threads 1`
-//!   en serie, con ONNX Runtime y FFmpeg fijados (FFmpeg copiado junto al binario
-//!   de prueba). Si falta un recurso, fallan con un mensaje que nombra el comando
+//!   en serie, con ONNX Runtime fijado. Si falta un recurso, fallan con un mensaje que nombra el comando
 //!   que lo aprovisiona: `evolutivex-voice-interconnector setup`, `cargo xtask bootstrap`
 //!   o `cargo xtask resource-gate`. Usan la raíz de modelos real en solo lectura
 //!   y estado y puerto propios (`IsolatedInstance`); el residente reserva su
@@ -3523,42 +3522,6 @@ fn doctor_json_emits_exactly_one_object_even_on_failure() {
     );
 }
 
-/// Con `native-denoise`, `doctor --json` incluye la comprobación `ffmpeg` del
-/// FFmpeg empaquetado en `checks`, con su detalle. Sin FFmpeg junto al binario
-/// de prueba falla y el detalle nombra la ruta buscada; con él pasa e informa
-/// la línea de versión.
-#[cfg(feature = "native-denoise")]
-#[test]
-fn doctor_reports_bundled_ffmpeg_check() {
-    let (_sandbox, envs) = sandbox_unique_state("doctorffmpeg");
-    let envs: Vec<(&str, &str)> = envs.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    let (_code, value) = run_json_env(&["--json", "doctor"], &envs);
-    let check = value["checks"]
-        .as_array()
-        .expect("checks es un array")
-        .iter()
-        .find(|check| check["name"] == "ffmpeg")
-        .unwrap_or_else(|| panic!("falta la comprobación ffmpeg: {value}"))
-        .clone();
-    let detail = check["detail"].as_str().expect("detalle de texto");
-    if check["ok"] == Value::Bool(true) {
-        assert!(detail.contains("ffmpeg version"), "{check}");
-    } else {
-        assert!(
-            detail.contains("FFmpeg") || detail.contains("ffmpeg"),
-            "{check}"
-        );
-        assert!(
-            value["failed"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|name| name == "ffmpeg"),
-            "{value}"
-        );
-    }
-}
-
 /// Con los modelos íntegros `doctor` no marca `models_intact`; al alterar el
 /// contenido de uno, sale en `models.corrupt` y `failed`, no en `missing`, y la
 /// solución del veredicto orienta a `setup --force-update`.
@@ -3752,8 +3715,7 @@ fn doctor_without_flag_leaves_leftovers_and_hints_repair() {
     // Contrato del veredicto: lleva la solución de cada comprobación fallida
     // que tiene indicación, en el orden del informe. Se afirma por fragmentos
     // y orden, no por igualdad exacta de la línea: el mensaje exacto depende
-    // de qué comprobaciones fallen en el entorno (por ejemplo, `ffmpeg` falla
-    // o pasa según haya un FFmpeg integrado junto al binario de prueba).
+    // de qué comprobaciones fallen en el entorno.
     fn assert_doctor_solution(stderr: &str) {
         // La línea de solución puede partirse en varias líneas físicas al
         // superar el ancho de la terminal: se afirma sobre el texto unido.
@@ -9858,9 +9820,8 @@ fn speech_denoise_validation_error_is_a_single_json_envelope() {
     );
 }
 
-/// `speech denoise` no acepta `--version`: la versión de FFmpeg la informa
-/// `doctor`, así que el flag es un error de uso con `--json` como cualquier
-/// otro.
+/// `speech denoise` no acepta `--version`: el flag es un error de uso con
+/// `--json` como cualquier otro.
 #[cfg(feature = "native-denoise")]
 #[test]
 fn speech_denoise_rejects_version_flag() {
@@ -9872,17 +9833,10 @@ fn speech_denoise_rejects_version_flag() {
 /// La ejecución real limpia el WAV de tres segundos con DPDFNet y emite un único envelope.
 #[cfg(feature = "native-denoise")]
 #[test]
-#[ignore = "requiere DPDFNet provisionado y FFmpeg incluido junto al binario"]
+#[ignore = "requiere DPDFNet provisionado"]
 fn speech_denoise_processes_real_wav_and_writes_output() {
     evolutivex_voice_interconnector_store::test_support::require_model(
         evolutivex_voice_interconnector_shared::paths::DPDFNET_MODEL,
-    );
-    let bundled_ffmpeg =
-        std::path::Path::new(BIN).with_file_name(format!("ffmpeg{}", std::env::consts::EXE_SUFFIX));
-    assert!(
-        bundled_ffmpeg.is_file(),
-        "falta FFmpeg junto al binario de prueba ({}): ejecútalo con `cargo xtask resource-gate`, que lo coloca",
-        bundled_ffmpeg.display()
     );
     let input =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("crates/denoise/tests/data/voz_noisy.wav");

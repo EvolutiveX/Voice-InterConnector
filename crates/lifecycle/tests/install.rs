@@ -214,19 +214,22 @@ async fn install_twice_is_idempotent() {
     );
 }
 
-/// La instalación conserva el permiso de ejecución de FFmpeg incluido en el bundle.
+/// La instalación conserva el permiso de ejecución del motor incluido en el bundle.
 #[cfg(unix)]
 #[tokio::test]
-async fn install_sets_bundled_ffmpeg_executable() {
+async fn install_sets_bundled_engine_executable() {
     use std::os::unix::fs::PermissionsExt;
 
-    let sandbox = Sandbox::new("ffmpeg-mode");
+    let sandbox = Sandbox::new("engine-mode");
     let exe = sandbox.write_bundle(&sandbox.staging());
     let section = evolutivex_voice_interconnector_lifecycle::manifest::target_section(
         evolutivex_voice_interconnector_lifecycle::target::host_triple(),
     )
     .expect("el target del host tiene sección en el manifiesto");
-    assert!(section.required.iter().any(|relative| relative == "ffmpeg"));
+    assert!(section
+        .required
+        .iter()
+        .any(|relative| relative == "evolutivex-voice-engine"));
 
     install::install(
         &sandbox.install_env(&exe),
@@ -237,12 +240,12 @@ async fn install_sets_bundled_ffmpeg_executable() {
     .await
     .expect("la instalación se completa");
 
-    let mode = std::fs::metadata(place(&sandbox.program_dir, "ffmpeg"))
-        .expect("FFmpeg está instalado")
+    let mode = std::fs::metadata(place(&sandbox.program_dir, "evolutivex-voice-engine"))
+        .expect("el motor está instalado")
         .permissions()
         .mode()
         & 0o777;
-    assert_eq!(mode, 0o755, "FFmpeg instalado debe ser ejecutable");
+    assert_eq!(mode, 0o755, "el motor instalado debe ser ejecutable");
 }
 
 /// Sondea el reloj hasta que `measured` tenga al menos `RESOLUTION` de antigüedad

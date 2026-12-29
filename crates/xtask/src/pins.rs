@@ -513,9 +513,6 @@ mod tests {
             rust: "1.96.0".to_string(),
             ort: "1.28.0".to_string(),
             ort_nupkg_sha256: String::new(),
-            ffmpeg: "9.0.2".to_string(),
-            ffmpeg_sha256: std::collections::BTreeMap::new(),
-            ffmpeg_source_sha256: std::collections::BTreeMap::new(),
             voice_engine: "1.0.0".to_string(),
             voice_engine_sha256: ENGINE_TRIPLES
                 .iter()
@@ -780,7 +777,7 @@ mod tests {
         std::fs::write(
             dir.join("packaging/pins.json"),
             serde_json::to_string_pretty(&serde_json::json!({
-                "rust": "1.96.0", "ort": "1.28.0", "ort_nupkg_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ffmpeg": "9.0.2", "ffmpeg_sha256": {}, "ffmpeg_source_sha256": {}, "sccache": "0.8.2",
+                "rust": "1.96.0", "ort": "1.28.0", "ort_nupkg_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sccache": "0.8.2",
                 "voice_engine": "1.0.0", "voice_engine_sha256": engine_fixture_hashes(),
                 "ninja": "1.13.2", "bats": "1.14.0", "pwsh": "7.6.6", "pester": "5.8.0",
                 "nextest": "0.9.148", "llvm_cov": "0.9.2", "windows_image": "2026.10.1",
@@ -804,7 +801,7 @@ mod tests {
         std::fs::write(
             dir.join("packaging/pins.json"),
             serde_json::to_string_pretty(&serde_json::json!({
-                "rust": "1.96.0", "ort": "1.28.0", "ort_nupkg_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ffmpeg": "9.0.2", "ffmpeg_sha256": {}, "ffmpeg_source_sha256": {}, "sccache": "0.8.2",
+                "rust": "1.96.0", "ort": "1.28.0", "ort_nupkg_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sccache": "0.8.2",
                 "voice_engine": "1.0.0", "voice_engine_sha256": engine_fixture_hashes(),
                 "ninja": "1.13.2", "bats": "1.14.0", "pwsh": "7.6.6", "pester": "5.8.0",
                 "nextest": "0.9.148", "llvm_cov": "0.9.2", "windows_image": "2026.10.1",

@@ -7,7 +7,7 @@
 //! `xtask doctor`: diagnóstico solo-lectura del entorno de desarrollo.
 //!
 //! La tabla de requisitos se declara una sola vez aquí: los pines (Rust, ONNX
-//! Runtime, FFmpeg, el motor TTS…) se leen de `packaging/pins.json` vía `evolutivex-voice-interconnector-shared`, y de
+//! Runtime, el motor TTS…) se leen de `packaging/pins.json` vía `evolutivex-voice-interconnector-shared`, y de
 //! ahí los consumen `doctor`, `bootstrap` y la CI. Por cada requisito informa
 //! si está correcto, falta o tiene una versión distinta de la fijada; cuando
 //! algo falta, da el comando exacto de instalación para el gestor detectado
@@ -27,7 +27,6 @@ pub(crate) const ROW_IDS: &[&str] = &[
     "c-compiler",
     "cmake",
     "onnx",
-    "ffmpeg",
     "evolutivex-voice-engine",
     "sccache",
     "target-hygiene",
@@ -555,22 +554,6 @@ fn check_onnx(root: &Path, pins: &Pins) -> Row {
     }
 }
 
-/// Sonda FFmpeg: `ffmpeg-bundle/` fresco para el SHA-256 fijado del triple
-/// (ejecutable no vacío y marcador coincidente). Solo lectura: descargarlo es
-/// tarea de `bootstrap`.
-fn check_ffmpeg(root: &Path, pins: &Pins) -> Row {
-    check_pinned_bundle(
-        "ffmpeg",
-        "FFmpeg (versión fijada)",
-        &pins.ffmpeg,
-        &super::package::ffmpeg_bundle_dir(root),
-        |bundle, triple| {
-            let sha = super::package::pinned_ffmpeg_sha256(pins, triple)?;
-            super::package::ffmpeg_bundle_is_fresh(bundle, triple, sha)
-        },
-    )
-}
-
 /// Sonda del motor TTS: `engine-bundle/` fresco para el SHA-256 fijado del
 /// triple (ejecutable no vacío y marcador coincidente). El motor no declara su
 /// versión por sí mismo, así que la frescura se decide por el binario y el
@@ -814,7 +797,6 @@ pub(crate) fn check(root: &Path, pins: &Pins) -> Report {
         check_c_compiler(),
         check_cmake(),
         check_onnx(root, pins),
-        check_ffmpeg(root, pins),
         check_engine_bundle(root, pins),
         check_sccache(pins),
         check_target_hygiene(root),
@@ -864,7 +846,7 @@ pub fn run(json: bool) -> Result<()> {
 }
 
 /// Verifica que estén completos los recursos fijados que asegura `bootstrap`
-/// (ONNX Runtime, FFmpeg y el motor TTS), los modelos, la ausencia de
+/// (ONNX Runtime y el motor TTS), los modelos, la ausencia de
 /// `.incomplete` y la de residuos, sin las comprobaciones del ciclo de vida.
 pub fn verify_resources(json: bool) -> Result<()> {
     use serde_json::json;
@@ -873,11 +855,8 @@ pub fn verify_resources(json: bool) -> Result<()> {
     let pins = load_pins(&root)?;
     let triple = super::package::host_triple()?;
     let models = models_drift();
-    let super::package::PinnedBundles {
-        ort,
-        ffmpeg,
-        engine,
-    } = super::package::pinned_bundles_status(&root, triple, &pins);
+    let super::package::PinnedBundles { ort, engine } =
+        super::package::pinned_bundles_status(&root, triple, &pins);
     let incomplete = find_incomplete_files(&models_cache_root()?);
     let pending = find_pending_resources(&root);
     let mut errors = Vec::new();
@@ -885,13 +864,6 @@ pub fn verify_resources(json: bool) -> Result<()> {
         Ok(ok) => ok,
         Err(error) => {
             errors.push(format!("ONNX Runtime: {error}"));
-            false
-        }
-    };
-    let ffmpeg_ok = match ffmpeg {
-        Ok(ok) => ok,
-        Err(error) => {
-            errors.push(format!("FFmpeg: {error}"));
             false
         }
     };
@@ -920,7 +892,6 @@ pub fn verify_resources(json: bool) -> Result<()> {
     };
     let ok = models.is_empty()
         && ort_ok
-        && ffmpeg_ok
         && engine_ok
         && incomplete.is_empty()
         && pending.is_empty()
@@ -933,7 +904,6 @@ pub fn verify_resources(json: bool) -> Result<()> {
                 "target": triple,
                 "models": { "ok": models.is_empty(), "missing": models },
                 "onnx_runtime": { "ok": ort_ok, "version": pins.ort },
-                "ffmpeg": { "ok": ffmpeg_ok, "version": pins.ffmpeg },
                 "voice_engine": { "ok": engine_ok, "version": pins.voice_engine },
                 "incomplete": incomplete,
                 "pending": pending,
@@ -948,14 +918,6 @@ pub fn verify_resources(json: bool) -> Result<()> {
         println!(
             "  ONNX Runtime: {}",
             if ort_ok {
-                "correcto"
-            } else {
-                "falta o está incompleto"
-            }
-        );
-        println!(
-            "  FFmpeg: {}",
-            if ffmpeg_ok {
                 "correcto"
             } else {
                 "falta o está incompleto"
@@ -1122,9 +1084,6 @@ mod tests {
             rust: "1.96.0".to_string(),
             ort: "1.28.0".to_string(),
             ort_nupkg_sha256: "a".repeat(64),
-            ffmpeg: "9.0.2".to_string(),
-            ffmpeg_sha256: std::collections::BTreeMap::new(),
-            ffmpeg_source_sha256: std::collections::BTreeMap::new(),
             voice_engine: "1.0.0".to_string(),
             voice_engine_sha256: std::collections::BTreeMap::new(),
             sccache: "0.8.2".to_string(),
@@ -1151,7 +1110,6 @@ mod tests {
                 "c-compiler",
                 "cmake",
                 "evolutivex-voice-engine",
-                "ffmpeg",
                 "onnx",
                 "rust",
                 "sccache",
@@ -1374,60 +1332,6 @@ mod tests {
         assert!(row.hint.unwrap().contains("bootstrap"));
     }
 
-    /// Pines de fixture con el SHA-256 de FFmpeg fijado para el triple del host.
-    fn ffmpeg_fixture_pins(sha: &str) -> Pins {
-        let mut pins = fixture_pins();
-        let triple = super::super::package::host_triple().unwrap();
-        pins.ffmpeg_sha256
-            .insert(triple.to_string(), sha.to_string());
-        pins
-    }
-
-    /// Escribe en `ffmpeg-bundle/` un ejecutable no vacío y el marcador dado.
-    fn write_ffmpeg_bundle(root: &Path, marker: &str) {
-        let bundle = super::super::package::ffmpeg_bundle_dir(root);
-        std::fs::create_dir_all(&bundle).unwrap();
-        let triple = super::super::package::host_triple().unwrap();
-        let name = super::super::package::ffmpeg_binary_name(triple).unwrap();
-        std::fs::write(bundle.join(name), b"ffmpeg").unwrap();
-        std::fs::write(bundle.join(super::super::package::FFMPEG_MARKER), marker).unwrap();
-    }
-
-    /// Sin bundle la fila FFmpeg falta; con marcador de otro artefacto es una
-    /// versión distinta; con ejecutable y marcador del hash fijado es correcta.
-    /// Solo la correcta prescinde de la pista de `bootstrap`.
-    #[test]
-    fn ffmpeg_row_reports_missing_mismatch_and_ok() {
-        let sha = "a".repeat(64);
-        let pins = ffmpeg_fixture_pins(&sha);
-        let root = tempfile::tempdir().unwrap();
-        let row = check_ffmpeg(root.path(), &pins);
-        assert_eq!(row.id, "ffmpeg");
-        assert!(row.mandatory);
-        assert_eq!(row.status, Status::Missing);
-        assert_eq!(row.want, Some("9.0.2".to_string()));
-        assert!(row.hint.unwrap().contains("cargo xtask bootstrap"));
-        write_ffmpeg_bundle(root.path(), &"b".repeat(64));
-        let row = check_ffmpeg(root.path(), &pins);
-        assert_eq!(row.status, Status::Mismatch);
-        assert!(row.hint.is_some());
-        write_ffmpeg_bundle(root.path(), &sha);
-        let row = check_ffmpeg(root.path(), &pins);
-        assert_eq!(row.status, Status::Ok);
-        assert!(row.hint.is_none());
-    }
-
-    /// Un bundle presente sin hash de FFmpeg fijado para el triple no se puede
-    /// contrastar: la fila es un error, no una ausencia ni una coincidencia.
-    #[test]
-    fn ffmpeg_row_without_pin_is_an_error() {
-        let root = tempfile::tempdir().unwrap();
-        write_ffmpeg_bundle(root.path(), &"a".repeat(64));
-        let row = check_ffmpeg(root.path(), &fixture_pins());
-        assert_eq!(row.status, Status::Error);
-        assert!(row.found.unwrap().contains("FFmpeg"));
-    }
-
     /// Pines de fixture con el SHA-256 del motor fijado para el triple del host.
     fn engine_fixture_pins(sha: &str) -> Pins {
         let mut pins = fixture_pins();
@@ -1531,22 +1435,6 @@ mod tests {
         std::fs::write(ort_lib, b"").unwrap();
         assert!(
             !super::super::package::ort_bundle_is_fresh(&ort, triple, &pins.ort_nupkg_sha256)
-                .unwrap()
-        );
-
-        let ffmpeg = root.path().join("ffmpeg");
-        std::fs::create_dir_all(&ffmpeg).unwrap();
-        std::fs::write(
-            ffmpeg.join(if triple.contains("windows") {
-                "ffmpeg.exe"
-            } else {
-                "ffmpeg"
-            }),
-            b"",
-        )
-        .unwrap();
-        assert!(
-            !super::super::package::ffmpeg_bundle_is_fresh(&ffmpeg, triple, &"a".repeat(64))
                 .unwrap()
         );
     }

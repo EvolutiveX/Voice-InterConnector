@@ -1,0 +1,27 @@
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+# If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) 2026 Cristián Rojas Arredondo.
+# SPDX-License-Identifier: MPL-2.0
+
+[package]
+name = "evolutivex-voice-interconnector-video"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+publish = false
+description = "Lectura y escritura de vídeo copiando la imagen, con sonido AAC u Opus"
+
+[dependencies]
+# Códecs de sonido en Rust puro. Versión exacta: el sonido que producen no debe
+# cambiar sin comprobarlo.
+rusty_aac = "=2.3.1"
+rusty-opus = "=1.2.4"
+thiserror = "1"
+
+[features]
+# Expone el escritor de grabaciones de prueba a las pruebas de otros crates.
+test-support = []
+
+[dev-dependencies]
+tempfile = "3"

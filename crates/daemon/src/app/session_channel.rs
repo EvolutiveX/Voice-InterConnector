@@ -55,7 +55,7 @@ const COMMAND_QUEUE: usize = 256;
 
 /// Tipo de video con el que se crea la sesión mientras el canal de video no
 /// informa el definitivo.
-const DEFAULT_VIDEO_MIME: &str = "video/webm";
+const DEFAULT_VIDEO_MIME: &str = "video/x-matroska";
 
 pub(super) fn router() -> Router<Arc<DaemonState>> {
     Router::new().route("/app/ws/session", get(upgrade))

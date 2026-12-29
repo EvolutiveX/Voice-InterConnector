@@ -70,7 +70,7 @@ If curation is missing, complete it and **commit it** before the cut. The own `c
 - the code does not pass `cargo fmt --all --check`;
 - `cargo clippy --all-targets -- -D warnings` or its `--features full` variant reports warnings;
 - `cargo nextest` is missing or its version does not match the pin in `packaging/pins.json`;
-- the resource test gate fails: the last and slowest one, which also runs the tests marked `#[ignore]` (models, engine, real installation) with `nextest`. It requires the models provisioned with `cargo xtask bootstrap --models --yes`; the gate re-ensures ONNX Runtime and FFmpeg with the same function as `bootstrap`, so after it it downloads nothing.
+- the resource test gate fails: the last and slowest one, which also runs the tests marked `#[ignore]` (models, engine, real installation) with `nextest`. It requires the models provisioned with `cargo xtask bootstrap --models --yes`; the gate re-ensures ONNX Runtime with the same function as `bootstrap`, so after it it downloads nothing.
 
 The prevalidations and the plan validation run before any gate: a version, curation or carrier error appears in seconds and does not run the suite. If the cut is interrupted mid-write, the next invocation recognizes the state and completes or undoes it; do not undo it by hand.
 
@@ -82,7 +82,7 @@ Before any heavy gate, verify and fix:
 
 - clean tree, last tag and `X.Y.Z` format;
 - curated CHANGELOG: `[No publicado]`, ToC with `—`, comparison link;
-- `ort-bundle/`, `ffmpeg-bundle/`, `engine-bundle/` bundles with their `LICENSE`;
+- `ort-bundle/`, `engine-bundle/` bundles with their `LICENSE`;
 - provisioned models;
 - toolchain and disk space.
 
@@ -102,7 +102,7 @@ cargo xtask clean --repo --yes                 # remove the seed before the cold
 
 Close `rust-analyzer` and product/xtask processes before each repo cleanup. Do not continue on Windows until checking that `target/` and `target.removal-failed.log` disappeared. The repo cleanup can compile and delete the `xtask` that is running; the later seed is only so that `--app` invokes `self uninstall`. `xtask` must be recompiled when running each subsequent Cargo command. The two `--repo` layers do not touch global caches of Cargo, `rustup`, MSYS2 nor `CARGO_HOME/bin`.
 
-If a rehearsal from scratch is not requested, keep the already verified resources. In both cases, provision with the official command, which ensures ONNX Runtime, FFmpeg, the engine and the models:
+If a rehearsal from scratch is not requested, keep the already verified resources. In both cases, provision with the official command, which ensures ONNX Runtime, the engine and the models:
 
 ```bash
 cargo xtask bootstrap --models --yes
@@ -116,7 +116,7 @@ Verify separately the bootstrap resources and the installed diagnosis:
 cargo xtask verify-resources --json
 ```
 
-The resource gate must finish with exit 0 and emit a single object with `ok: true`, all models of `MODEL_REVISIONS` intact, FFmpeg and ONNX Runtime correct, without `*.incomplete`, nor pending residues. Do not use `doctor` as a checker of this bootstrap: it is integral and in `unmanaged` it must fail due to absence of receipt/PATH. `doctor` with exit 0 is required in the E2E of the published artifact, installed and launched from a new terminal. If a gate is not met, do not run the cut. If `verify-resources` gives `ok: false` right after a `bootstrap` finished with code 0, it is a defect of the `xtask` tools: report it to the user and stop the cut; do not go around it with other commands (`resource-gate`, `cargo xtask ffmpeg` or others).
+The resource gate must finish with exit 0 and emit a single object with `ok: true`, all models of `MODEL_REVISIONS` intact, ONNX Runtime correct, without `*.incomplete`, nor pending residues. Do not use `doctor` as a checker of this bootstrap: it is integral and in `unmanaged` it must fail due to absence of receipt/PATH. `doctor` with exit 0 is required in the E2E of the published artifact, installed and launched from a new terminal. If a gate is not met, do not run the cut. If `verify-resources` gives `ok: false` right after a `bootstrap` finished with code 0, it is a defect of the `xtask` tools: report it to the user and stop the cut; do not go around it with other commands (`resource-gate` or others).
 
 ### 4. Run the cut
 
@@ -169,7 +169,7 @@ curl -s -H "Circle-Token: $CIRCLE_TOKEN" \
   https://circleci.com/api/v2/pipeline/{pipeline-id}/workflow | jq '.items[] | {name, status}'
 ```
 
-Select by exact `vcs.tag` and by the tagged revision; `.items[0]` may be the attempt of a different tag or a `main` pipeline. The `publish-release` job verifies the thirteen assets twice with `cargo xtask release-assets`: the `artifacts/` directory before `gh release create` (`--dir`) and the published Release afterwards (`--check` on the `gh release view` JSON). It fails with a non-zero code naming each missing, extra or repeated asset, and a failure of either check stops `publish-metadata`. Confirm that `publish-release` finished in success; do not repeat the check by hand.
+Select by exact `vcs.tag` and by the tagged revision; `.items[0]` may be the attempt of a different tag or a `main` pipeline. The `publish-release` job verifies the seven assets twice with `cargo xtask release-assets`: the `artifacts/` directory before `gh release create` (`--dir`) and the published Release afterwards (`--check` on the `gh release view` JSON). It fails with a non-zero code naming each missing, extra or repeated asset, and a failure of either check stops `publish-metadata`. Confirm that `publish-release` finished in success; do not repeat the check by hand.
 
 Failure recovery:
 
@@ -202,6 +202,6 @@ The release closes an already validated work cycle, so emptying `target/` here r
 - Do these files have the same `X.Y.Z` version: `src/main.rs` (`const VERSION`), `Cargo.toml`, `Cargo.lock`, `tests/golden/cli_version.json`, `SOURCE-OFFER.md` and `CHANGELOG.md`?
 - Does `CHANGELOG.md` have `## [X.Y.Z] — AAAA-MM-DD` without `TODO: curar`, with its index entry pointing to the GitHub anchor and with the `compare` link?
 - Did `cargo xtask cut` finish with code 0 and did `git diff --name-only` return exactly the six files?
-- Did `cargo xtask publish` finish with code 0 (commit, tag, push of `main` and push of the tag), did `build-all` finish in success, including the `publish-release` job that verifies the Release's thirteen assets before and after publishing?
+- Did `cargo xtask publish` finish with code 0 (commit, tag, push of `main` and push of the tag), did `build-all` finish in success, including the `publish-release` job that verifies the Release's seven assets before and after publishing?
 - Was `target/` removed via `cargo xtask clean --repo --yes` after verifying the Release and was it checked that no `target.removal-failed.log` remains?
 <!-- </verification> -->
