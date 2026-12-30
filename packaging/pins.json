@@ -4,10 +4,10 @@
   "ort_nupkg_sha256": "769d1d3ea8ab6cd69f737c9dd4d4462aa4ad0ccfa106eaf506efc40d7bead5db",
   "voice_engine": "1.0.0",
   "voice_engine_sha256": {
-    "x86_64-pc-windows-msvc": "eb2a9a6fae07fd1ba603569c4cd4f5cf00deb92c5310e71372f32e263081cbee",
-    "x86_64-unknown-linux-gnu": "8967746501d42ae745882916e372d650835e5c873868e70b8abff1684f4abede",
-    "aarch64-unknown-linux-gnu": "cc7218f9561e6fc57ab5dd9de3b1247d3183025e3be7d5508e1f5b4d28660f00",
-    "aarch64-apple-darwin": "d101c9a2a36b7a21622cf0f0879b8faea11353ad1276ff8c4391f8822055a04e"
+    "x86_64-pc-windows-msvc": "0afca07018e0a86db4f562a0c7d6a8a374c1623ef13fe6006da88010235abc25",
+    "x86_64-unknown-linux-gnu": "2ad6c87a16aa1ec08a75889dbeaa5429e9374c86399295aa83748e2f44821d52",
+    "aarch64-unknown-linux-gnu": "2949004c3f388437372149cb3ce49b0da15b28461602840384b96231ee0e9a2f",
+    "aarch64-apple-darwin": "80526c1bd8eea63e6c9ed11a415f49ed74ae409a83070ddce709a4c2a0b8f9b0"
   },
   "sccache": "0.8.2",
   "ninja": "1.13.2",
